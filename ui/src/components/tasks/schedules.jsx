@@ -1,0 +1,133 @@
+import { useEffect, useId, useState } from 'react';
+import { CalendarClock, Pencil, Trash2 } from 'lucide-react';
+import { api, ask, go, loadSaved, showError, tell, useApp } from '@/lib/store';
+import { num, plural, size } from '@/lib/format';
+import { useInventory } from '@/lib/inventory';
+import { Act, ErrorNote, Field, Note, Row, useWide } from '@/components/common/bits';
+import { SaveTo } from '@/components/common/folder';
+import { Stream } from '@/components/common/pixels';
+import { Remember } from '@/components/connections/saved';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Switch } from '@/components/ui/switch';
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const when = (at) => new Date(at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const clock = (at) => new Date(`2000-01-01T${at}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const often = (s) => (s.every === 'hours' ? 'every 6 hours' : s.every === 'day' ? `every day at ${clock(s.at)}` : `every ${DAYS[s.weekday]} at ${clock(s.at)}`);
+
+/** The schedules, kept up to date while the page is open. */
+export function useSchedules() {
+  const [list, setList] = useState(null);
+  const running = list?.some((s) => s.running);
+  useEffect(() => {
+    const look = () => api('schedules').then(setList, () => {});
+    look();
+    const timer = setInterval(look, running ? 1000 : 10_000);
+    return () => clearInterval(timer);
+  }, [running]);
+  return [list, setList];
+}
+
+function Select({ label, hint, children, ...props }) {
+  const id = useId();
+  return <div className="grid content-start gap-2 [&_[data-slot=native-select-wrapper]]:w-full"><Label htmlFor={id} className="text-base">{label}</Label><NativeSelect id={id} className="w-full" {...props}>{children}</NativeSelect>{hint && <p className="text-sm text-muted-foreground">{hint}</p>}</div>;
+}
+
+function ScheduleDialog({ entry, prefer, onClose, onSaved }) {
+  const { saved, source, target, folders } = useApp();
+  const [f, setF] = useState(() => (entry ? { ...entry, folder: entry.place, keep: entry.keep ?? 0, one: Boolean(entry.db), db: entry.db ?? '' } : { connection: prefer ?? saved[0]?.id, one: false, db: '', every: 'day', at: '02:00', weekday: 0, keep: 0, folder: '' }));
+  const [remember, setRemember] = useState(true);
+  const [error, setError] = useState(null);
+  const id = useId();
+  const edit = (patch) => setF((old) => ({ ...old, ...patch }));
+  const chosen = saved.find((c) => c.id === f.connection);
+  const live = source?.saved === f.connection ? 'source' : target?.saved === f.connection ? 'target' : null;
+  const { items } = useInventory(live);
+  const locked = chosen?.hasPassword && !chosen.remembered;
+  const ready = chosen && (!f.one || f.db.trim()) && (f.every === 'hours' || f.at) && !(locked && (chosen.needsPassword || !remember));
+  const save = async () => {
+    setError(null);
+    onSaved(await api('schedules/save', { id: entry?.id, connection: f.connection, db: f.one ? f.db.trim() : null, every: f.every, at: f.at, weekday: Number(f.weekday ?? 0), keep: Number(f.keep) || null, folder: f.folder, remember: locked && remember }));
+    loadSaved();
+    tell('Schedule saved');
+    onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{entry ? 'Edit this schedule' : 'Back up automatically'}</DialogTitle><DialogDescription>It runs while MongoMan is open. If the app was closed at that time, the backup starts the next time you open it.</DialogDescription></DialogHeader>
+        <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (ready) save().catch(setError); }}>
+          <Select label="Server" value={f.connection} onChange={(e) => edit({ connection: e.target.value })}>{saved.map((c) => <NativeSelectOption key={c.id} value={c.id}>{c.name}</NativeSelectOption>)}</Select>
+          {locked && (chosen.needsPassword ? <Note kind="warn" title="This connection needs its password" detail="A schedule has to connect without asking you." fix={'Connect to it once with "Remember the password" ticked, then come back.'} /> : <Remember value={remember} onChange={setRemember} />)}
+          <div className="grid gap-5 grid-cols-2">
+            <Select label="What to save" value={f.one ? 'one' : 'all'} onChange={(e) => edit({ one: e.target.value === 'one' })}><NativeSelectOption value="all">All databases</NativeSelectOption><NativeSelectOption value="one">One database</NativeSelectOption></Select>
+            {f.one && <><Field label="Database" list={`${id}-dbs`} value={f.db} onChange={(e) => edit({ db: e.target.value })} /><datalist id={`${id}-dbs`}>{[...new Set(items?.map((i) => i.db))].map((d) => <option key={d} value={d} />)}</datalist></>}
+          </div>
+          <div className="grid gap-5 grid-cols-2">
+            <Select label="How often" value={f.every} onChange={(e) => edit({ every: e.target.value, at: f.at ?? '02:00' })}><NativeSelectOption value="hours">Every 6 hours</NativeSelectOption><NativeSelectOption value="day">Every day</NativeSelectOption><NativeSelectOption value="week">Every week</NativeSelectOption></Select>
+            {f.every === 'week' && <Select label="Day" value={f.weekday ?? 0} onChange={(e) => edit({ weekday: e.target.value })}>{DAYS.map((d, i) => <NativeSelectOption key={d} value={i}>{d}</NativeSelectOption>)}</Select>}
+            {f.every !== 'hours' && <Field label="Time" type="time" value={f.at} onChange={(e) => edit({ at: e.target.value })} />}
+          </div>
+          <Select label="Old backups" value={f.keep} onChange={(e) => edit({ keep: e.target.value })} hint={Number(f.keep) ? 'Older ones made by this schedule are deleted for good, once the newest is checked. Other backups are never touched.' : 'Nothing is deleted. Keep an eye on your disk space.'}>
+            <NativeSelectOption value={0}>Keep all of them</NativeSelectOption>{[...new Set([3, 7, 14, 30, Number(f.keep)])].filter(Boolean).sort((a, b) => a - b).map((n) => <NativeSelectOption key={n} value={n}>Keep the newest {n}</NativeSelectOption>)}
+          </Select>
+          <SaveTo folder={f.folder} fallback={folders.backup} onPick={(folder) => edit({ folder })} />
+          <ErrorNote error={error} />
+          <Row className="justify-end"><Button type="button" variant="outline" onClick={onClose}>Go back</Button><Button type="submit" disabled={!ready}>Save</Button></Row>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Schedule({ s, onList, onEdit }) {
+  const id = useId();
+  const act = (name, body) => async () => onList(await api(`schedules/${name}`, { id: s.id, ...body }));
+  const what = `${s.db ?? 'All databases'} on ${s.name}`;
+  return (
+    <li className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] content-between gap-4 break-words rounded-lg border border-input bg-background p-4">
+      <div className="flex items-start gap-3"><CalendarClock className={`mt-1 size-4 shrink-0 ${s.on ? 'text-good' : 'text-muted-foreground'}`} aria-hidden="true" />
+        <div className="grid min-w-0 flex-1 gap-1"><p className="font-semibold break-words">{what}</p>
+          <p className="text-sm text-muted-foreground">Saved {often(s)}. {s.keep ? `Keeps the newest ${s.keep}` : 'Keeps all of them'}, {num(s.kept)} so far.</p>
+          <p className="text-sm">{s.running ? `Saving now, ${plural(s.running.documents, 'document')} so far` : s.on ? `${s.retrying ? 'Trying again' : 'Next'}: ${when(Math.max(s.next, Date.now()))}` : 'Paused'}</p>
+          {s.last?.ok && <p className="text-sm text-good">Last one worked: {when(s.last.at)}, {size(s.last.size)}</p>}</div>
+        <span className="flex shrink-0 items-center gap-2"><label htmlFor={id} className="sr-only">Run {what} automatically</label><Switch id={id} checked={s.on} onCheckedChange={(on) => act('turn', { on })().catch(showError)} /></span></div>
+      {s.last && !s.last.ok && <Note kind="warn" title={`The last one didn't work: ${s.last.problem.title}`} detail={[when(s.last.at), s.last.problem.detail].filter(Boolean).join('. ')} fix={s.last.problem.fix} />}
+      {s.last?.left?.length > 0 && <Note kind="warn" title="Time-series collections aren't in this backup" detail={s.last.left.join(', ')} />}
+      {s.last?.warning && <Note kind="warn" title={s.last.warning} />}
+      <Row className="gap-1"><Act size="sm" variant="outline" className="mr-auto" disabled={Boolean(s.running)} aria-label={`Back up ${what} now`} onAct={act('run')} onError={showError}>Back up now</Act>
+        <Button size="icon" variant="ghost" aria-label={`Edit the schedule for ${what}`} title="Edit" onClick={onEdit}><Pencil aria-hidden="true" /></Button>
+        <Button size="icon" variant="ghost" aria-label={`Remove the schedule for ${what}`} title="Remove" onClick={() => ask('Remove this schedule?', `${what} won't be saved automatically any more. The backups it made stay where they are.`, 'Remove', async () => { await act('remove')(); tell('Schedule removed'); }, true)}><Trash2 aria-hidden="true" /></Button></Row>
+      {s.running && <Stream />}
+    </li>
+  );
+}
+
+const FACTS = [
+  ['If the app is closed', 'One backup is made the next time you open MongoMan, however many were missed.'],
+  ['If a backup fails', 'It\'s tried twice more, ten minutes apart. The reason is shown here and on Home.'],
+  ['If you keep only the newest', 'The new backup is read back and checked before an old one is deleted. Only files this schedule made are deleted.'],
+  ['While it runs', 'You can keep using the app. The server is only read.'],
+];
+const Facts = () => <dl className="grid content-start gap-x-10 gap-y-5 grid-cols-2">{FACTS.map(([t, d]) => <div key={t}><dt className="font-semibold">{t}</dt><dd className="text-muted-foreground">{d}</dd></div>)}</dl>;
+
+export function Schedules({ list, onList, prefer }) {
+  const wide = useWide(100);
+  const { saved } = useApp();
+  const [editing, setEditing] = useState(null);
+  return (
+    <div className={wide ? 'grid grid-cols-2 gap-10' : 'grid gap-6'}>
+      <div className="grid min-w-0 content-start gap-6">
+      {list.length > 0 ? <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-3">{list.map((s) => <Schedule key={s.id} s={s} onList={onList} onEdit={() => setEditing(s)} />)}</ul>
+        : <p className="max-w-[65ch] text-muted-foreground">Let MongoMan make a backup every day, every week or every 6 hours. It runs while the app is open, and catches up on a missed one the next time you open it.</p>}
+      {saved.length ? <div><Button variant="outline" onClick={() => setEditing({})}>{list.length ? 'Add another schedule' : 'Set up automatic backups'}</Button></div>
+        : <Note title="Save a connection first" detail="A schedule needs one, so it can connect by itself."><Button size="sm" variant="outline" onClick={() => go('connections')}>Go to Connections</Button></Note>}
+      </div>
+      {(wide || !list.length) && <Facts />}
+      {editing && <ScheduleDialog entry={editing.id ? editing : null} prefer={prefer} onSaved={onList} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}

@@ -1,0 +1,24 @@
+{
+  "name": "mongoman",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Explore, move, back up, restore, import and export MongoDB databases, without the command line.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/start.js",
+    "demo": "node test/demo.js",
+    "test": "node --test --test-concurrency=4 --test-timeout=90000 \"test/**/*.test.js\"",
+    "pack": "node scripts/pack.js",
+    "ui:install": "npm --prefix ui ci",
+    "ui:build": "npm --prefix ui run build",
+    "ui:dev": "npm --prefix ui run dev"
+  },
+  "engines": {
+    "node": ">=22.24.0"
+  },
+  "dependencies": {
+    "mongodb": "^8.0.0",
+    "mongodb-connection-string-url": "^8.0.0"
+  }
+}

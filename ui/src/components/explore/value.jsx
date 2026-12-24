@@ -1,0 +1,53 @@
+import { num, size } from '@/lib/format';
+
+/** Extended JSON such as {"$oid": "…"} as something readable. Returns null for ordinary objects. */
+function special(v) {
+  const [key, x] = Object.entries(v)[0] ?? [];
+  switch (key) {
+    case '$oid': return ['id', x];
+    case '$date': { const d = new Date(typeof x === 'string' ? x : Number(x.$numberLong)); return ['date', Number.isNaN(d.getTime()) ? String(x.$numberLong ?? x) : d.toISOString().replace('T', ' ').replace(/(\.000)?Z$/, ' UTC')]; }
+    case '$numberInt': case '$numberLong': case '$numberDouble': case '$numberDecimal': return ['number', x];
+    case '$binary': return ['other', `Binary, ${size(Math.floor((x.base64.length * 3) / 4))}`];
+    case '$regularExpression': return ['other', `/${x.pattern}/${x.options}`];
+    case '$timestamp': return ['other', `Timestamp ${x.t}, ${x.i}`];
+    case '$minKey': case '$maxKey': return ['other', key === '$minKey' ? 'Lowest value' : 'Highest value'];
+    case '$undefined': return ['other', 'undefined'];
+    default: return null;
+  }
+}
+/** [kind, text] for a single value, or null for lists and objects. */
+export function single(v) {
+  if (v === null) return ['other', 'null'];
+  if (typeof v === 'string') return ['text', v];
+  if (typeof v === 'number') return ['number', String(v)];
+  if (typeof v === 'boolean') return ['flag', String(v)];
+  return Array.isArray(v) ? null : special(v);
+}
+const COLOUR = { text: '', number: 'text-to', flag: 'text-violet', id: 'text-muted-foreground', date: 'text-good', other: 'text-muted-foreground' };
+export const describe = (v) => (Array.isArray(v) ? `List of ${num(v.length)}` : `${num(Object.keys(v).length)} ${Object.keys(v).length === 1 ? 'field' : 'fields'}`);
+
+function Line({ name, value, depth }) {
+  const one = single(value);
+  const label = <span className="font-medium text-muted-foreground">{name}</span>;
+  if (one) return <div className="grid grid-cols-[minmax(5rem,14rem)_minmax(0,1fr)] gap-4 py-0.5">{label}<span className={`break-words whitespace-pre-wrap ${COLOUR[one[0]]}`}>{one[1] === '' ? <span className="text-muted-foreground">Empty text</span> : one[1].length > 2000 ? `${one[1].slice(0, 2000)}…` : one[1]}</span></div>;
+  const entries = Object.entries(value);
+  if (!entries.length) return <div className="grid grid-cols-[minmax(5rem,14rem)_minmax(0,1fr)] gap-4 py-0.5">{label}<span className="text-muted-foreground">{Array.isArray(value) ? 'Empty list' : 'Empty object'}</span></div>;
+  return (
+    <details className="py-0.5" open={depth < 1 && entries.length <= 6}>
+      <summary className="rounded-sm hover:bg-muted">{label}<span className="ml-3 text-sm text-muted-foreground">{describe(value)}</span></summary>
+      <div className="ml-1.5 border-l pl-4"><Lines value={value} depth={depth + 1} /></div>
+    </details>
+  );
+}
+export function Lines({ value, depth = 0 }) {
+  const entries = Object.entries(value);
+  return <>{entries.slice(0, 200).map(([k, v]) => <Line key={k} name={Array.isArray(value) ? Number(k) + 1 : k} value={v} depth={depth} />)}{entries.length > 200 && <p className="text-sm text-muted-foreground">And {num(entries.length - 200)} more. Press Edit or Copy to see everything.</p>}</>;
+}
+
+/** The names of the fields in these documents, for suggestions. */
+export function names(docs) {
+  const found = new Set();
+  const look = (v, path, depth) => { for (const [k, x] of Object.entries(v)) { const p = path ? `${path}.${k}` : k; found.add(p); if (depth < 3 && x && typeof x === 'object' && !Array.isArray(x) && !single(x)) look(x, p, depth + 1); } };
+  for (const d of docs) look(d, '', 0);
+  return [...found].slice(0, 200);
+}

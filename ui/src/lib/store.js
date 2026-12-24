@@ -1,0 +1,178 @@
+import { useSyncExternalStore } from 'react';
+import { chime, current } from './settings.js';
+import { verifyPercent } from '@/components/tasks/progress-tree';
+
+export async function api(path, body) {
+  const res = await fetch(`/api/${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'x-mongoman': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body && JSON.stringify(body),
+  }).catch(() => { throw { title: 'MongoMan isn\'t running any more', detail: 'Its window may have been closed.', fix: 'Start it again, then reload this page. Your progress is saved.' }; });
+  const data = await res.json();
+  if (!res.ok) throw data;
+  return data;
+}
+
+const FRESH = { items: null, selected: new Set(), rename: {}, live: false, clash: 'skip', speed: 0, verifyAfter: 'full' };
+let state = {
+  loaded: false, closed: false, update: null, updateLater: null, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
+};
+const listeners = new Set();
+export const get = () => state;
+export function set(patch) { state = { ...state, ...patch }; listeners.forEach((f) => f()); }
+export const useApp = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, get);
+
+export const loadSaved = () => api('connections').then((saved) => set({ saved }), () => {});
+
+// ---------- moving around ----------
+const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'accessibility'];
+export const go = (route) => { window.location.hash = `/${route}`; };
+const focusMain = () => { document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0); };
+export function goStep(step) { set({ step }); requestAnimationFrame(focusMain); if (state.route !== 'move') go('move'); }
+function readRoute(first) {
+  const route = window.location.hash.replace(/^#\/?/, '');
+  set({ route: ROUTES.includes(route) ? route : 'home' });
+  if (first !== true) requestAnimationFrame(focusMain);
+}
+
+// ---------- dialogs ----------
+export const showError = (e) => set({ dialog: { title: e.title ?? 'Something went wrong', text: e.detail ?? e.message ?? '', fix: e.fix } });
+export const ask = (title, text, yes, onYes, danger = false) => set({ dialog: { title, text, yes, onYes, danger } });
+export const say = (message) => set({ message });
+/** Says it, and shows it on screen for a moment. */
+let hide;
+export const tell = (message) => { clearTimeout(hide); set({ message, toast: message }); hide = setTimeout(() => set({ toast: null }), 5000); };
+
+// ---------- progress ----------
+export const ACTIVE = ['copying', 'indexing', 'syncing', 'finishing', 'pausing'];
+export const TITLES = { copying: 'Copying your data', indexing: 'Building indexes', syncing: 'In sync, ready when you are', finishing: 'Copying the last changes', pausing: 'Pausing…', paused: 'Paused', failed: 'The copy stopped', copied: 'Everything is copied' };
+export function jobProgress(job) {
+  const data = job.items.filter((i) => i.type !== 'view');
+  const known = data.every((i) => i.total != null);
+  const total = data.reduce((n, i) => n + Math.max(i.total ?? 0, i.copied), 0);
+  const copied = data.reduce((n, i) => n + i.copied, 0);
+  const share = ['copied', 'indexing', 'syncing', 'finishing'].includes(job.status) ? 1 : total ? copied / total : 0;
+  return { total, copied, known, percent: Math.min(100, Math.floor(share * 100)) };
+}
+export const TASK = {
+  backup: { running: 'Backing up', done: 'Your backup is ready', failed: 'The backup didn\'t finish', cancelled: 'Backup cancelled' },
+  restore: { running: 'Restoring', done: 'Your data is back', failed: 'The restore didn\'t finish', cancelled: 'Restore cancelled' },
+  export: { running: 'Exporting', done: 'Your files are ready', failed: 'Some collections weren\'t exported', cancelled: 'Export cancelled' },
+  edit: { running: 'Changing many documents', done: 'Your documents are changed', failed: 'The change stopped', cancelled: 'Change stopped' },
+  delete: { running: 'Deleting many documents', done: 'The documents are deleted', failed: 'Deleting stopped', cancelled: 'Deleting stopped' },
+  import: { running: 'Importing', done: 'Your documents are in', failed: 'The import didn\'t finish', cancelled: 'Import cancelled' },
+};
+export function taskProgress(task) {
+  // An import reads the whole file before it saves anything, so that's the first part of the bar.
+  if (task.kind === 'import') {
+    const [i] = task.items;
+    const through = i.done + task.report.same + task.report.refused;
+    return { done: i.done, total: i.total ?? 0, percent: task.status === 'done' ? 100 : i.total == null ? Math.floor(i.read * 0.4) : Math.min(99, 40 + Math.floor((through / i.total) * 60)) };
+  }
+  // The backup before a change is the first part of the bar.
+  if (['edit', 'delete'].includes(task.kind)) {
+    const [i] = task.items;
+    const first = task.saved || task.file ? 40 : 0;
+    const share = (done, total) => (total ? Math.min(1, done / total) : 0);
+    return { done: i.done, total: i.total, percent: task.status === 'done' ? 100 : Math.min(99, Math.floor(task.saved ? 40 * share(task.saved.done, task.saved.total) : first + (100 - first) * share(i.done, i.total))) };
+  }
+  const known = task.items.length > 0 && task.items.every((i) => i.total != null || i.type === 'view');
+  const total = task.items.reduce((n, i) => n + Math.max(i.total ?? 0, i.done), 0);
+  const done = task.items.reduce((n, i) => n + i.done, 0);
+  return { done, total, percent: task.status === 'done' ? 100 : known && total ? Math.min(99, Math.floor((done / total) * 100)) : null };
+}
+
+// ---------- keeping up to date ----------
+let polling = false;
+let lost = false;
+let samples = [];
+let spoken = 0;
+function finishedNews(title, good) {
+  say(title);
+  chime(good);
+  if (window.Notification?.permission === 'granted' && document.hidden) new Notification('MongoMan', { body: title });
+}
+function speakProgress(name, percent) {
+  const every = Number(current().announce);
+  if (!every || percent == null) return;
+  const mark = Math.floor(percent / every) * every;
+  if (mark < spoken) spoken = 0;
+  if (mark > spoken && mark < 100) { spoken = mark; say(`${name}, ${mark} percent`); }
+}
+export async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const next = await api('state');
+    lost = false;
+    const { job: oldJob, task: oldTask } = state;
+    const { job, task } = next;
+    let rate = 0;
+    if (job?.status === 'copying') {
+      samples.push([Date.now(), jobProgress(job).copied]);
+      if (samples.length > 15) samples.shift();
+      const [a, b] = [samples[0], samples.at(-1)];
+      rate = b[0] > a[0] ? Math.max(0, ((b[1] - a[1]) / (b[0] - a[0])) * 1000) : 0;
+      speakProgress('Copying', jobProgress(job).percent);
+    } else samples = [];
+    if (job?.verify?.status === 'running') speakProgress('Comparing', verifyPercent(job.verify));
+    set({ source: next.source, target: next.target, job, task, unlocked: next.unlocked, folders: next.folders, rate });
+    if (job && oldJob?.id === job.id && oldJob.status !== job.status) {
+      if (['copied', 'failed', 'syncing'].includes(job.status)) finishedNews(TITLES[job.status], job.status !== 'failed');
+      else say(TITLES[job.status]);
+      if (job.status === 'copied' && job.verifyAfter && state.step === 'copy') set({ step: 'verify' });
+    }
+    if (oldJob?.verify?.status === 'running' && job?.verify?.status === 'done') finishedNews(job.verify.report.ok ? 'Both sides match' : 'Some things don\'t match', job.verify.report.ok);
+    if (task?.status === 'running') speakProgress(TASK[task.kind].running, taskProgress(task).percent);
+    if (oldTask?.status === 'running' && task && task.status !== 'running') finishedNews(TASK[task.kind][task.status], task.status === 'done');
+  } catch (e) { if (!lost && !state.closed && !state.update?.work) { lost = true; showError(e); } } finally { polling = false; }
+}
+let updateTimer;
+let gone = 0; // Since when the app hasn't answered during an update.
+/** Follows an update closely while there is one, and otherwise asks now and then. A new start of the app loads the page again. */
+export async function loadUpdate() {
+  clearTimeout(updateTimer);
+  const before = state.update;
+  try {
+    const next = await api('update');
+    gone = 0;
+    if (before && next && next.id !== before.id) { window.location.reload(); return; }
+    if (next && !before?.work !== !next.work) say(next.work ? 'The update has started' : next.error?.title ?? 'The update was cancelled');
+    set({ update: next });
+  } catch {
+    if (before?.work) {
+      gone ||= Date.now();
+      if (Date.now() - gone < 120_000) set({ update: { ...before, work: { ...before.work, phase: 'restarting' } } });
+      else { set({ update: null }); showError({ title: 'MongoMan didn\'t come back', detail: 'It should have started again by now.', fix: 'Look at its window for a message. If it\'s closed, start MongoMan again, then reload this page.' }); }
+    }
+  }
+  updateTimer = setTimeout(loadUpdate, state.update?.work ? 700 : 60_000);
+}
+/** Asks GitHub right away. The result is shown on the Help page, where the update can be started. */
+export async function checkUpdate() {
+  const update = await api('update/check', {});
+  set({ update });
+  if (update.latest) go('help'); else tell(`You have the newest version, ${update.version}`);
+}
+export async function begin() {
+  readRoute(true);
+  window.addEventListener('hashchange', readRoute);
+  await Promise.all([poll(), loadSaved(), loadUpdate()]);
+  const { job } = state;
+  set({ loaded: true, ...(job ? { step: job.status === 'copied' ? 'verify' : 'copy' } : {}) });
+  setInterval(() => { if (!state.closed && (state.job || state.task?.status === 'running')) poll(); }, 1000);
+}
+
+// ---------- actions ----------
+export const forgetSource = () => set({ items: null, selected: new Set(), rename: {} });
+export async function resume(id) {
+  const job = await api('resume', { id });
+  samples = [];
+  set({ job, resumeId: null });
+  goStep('copy');
+}
+export async function startOver() {
+  try { await api('close', {}); } catch (e) { return showError(e); }
+  set({ job: null, ...FRESH, selected: new Set(), rename: {} });
+  return goStep('connect');
+}

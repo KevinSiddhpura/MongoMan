@@ -1,0 +1,27 @@
+# Publishes a version when a tag such as v1.1.0 is pushed. Everyone's MongoMan then offers it.
+name: Release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  publish:
+    needs: test
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+      - run: npm run pack
+      - name: Publish
+        run: gh release create "$GITHUB_REF_NAME" release/*.tar.gz --verify-tag --title "MongoMan ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

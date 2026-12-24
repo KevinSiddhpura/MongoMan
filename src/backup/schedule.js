@@ -1,0 +1,175 @@
+// Backups that start by themselves while the app is open. One that was missed runs the next time it's opened.
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { backupFolder, BackupJob, EXTENSION, verifyBackup } from './backup.js';
+import { connect, Problem, scrub } from '../shared/connection.js';
+import { inventory } from '../shared/inventory.js';
+import { readList, writeList } from '../shared/list-file.js';
+import { count } from '../shared/log.js';
+
+const HOUR = 3600_000;
+const RETRY = 10 * 60_000;
+const TRIES = 3;
+const EVERY = ['hours', 'day', 'week'];
+
+/** The first moment after `from` that a schedule is due, in this computer's own time. */
+export function nextRun({ every, at, weekday }, from) {
+  if (every === 'hours') return from + 6 * HOUR;
+  const [h, m] = at.split(':').map(Number);
+  const d = new Date(from);
+  for (let i = 0; ; i++) {
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, h, m);
+    if (day.getTime() > from && (every === 'day' || day.getDay() === weekday)) return day.getTime();
+  }
+}
+
+export class Schedules {
+  #running = null;
+  #stopped = false;
+
+  /** `free` tells whether a backup may start now. `now` and `open` can be replaced in tests. */
+  constructor(dir, connections, { log = () => {}, free = () => true, now = Date.now, tick = 15_000, open = (uri) => connect(uri, { role: 'source' }) } = {}) {
+    fs.mkdirSync(dir, { recursive: true });
+    Object.assign(this, { file: path.join(dir, 'schedules.json'), connections, log, free, now, open });
+    this.list = readList(this.file);
+    this.timer = setInterval(() => this.check(), tick);
+    this.timer.unref();
+  }
+
+  #write() { writeList(this.file, this.list); }
+  #get(id) {
+    const s = this.list.find((x) => x.id === id);
+    if (!s) throw new Problem('That schedule doesn\'t exist any more');
+    return s;
+  }
+
+  files() { return this.list.flatMap((s) => s.files.map((f) => f.file)); }
+
+  view() {
+    return this.list.map(({ files, tries, ...s }) => {
+      const run = this.#running?.id === s.id ? this.#running : null;
+      const items = run?.job?.state.items ?? [];
+      return { ...s, name: this.connections.name(s.connection), place: s.folder, folder: s.folder || backupFolder(), kept: files.length, retrying: tries > 0, running: run && { documents: items.reduce((n, i) => n + i.done, 0), total: items.reduce((n, i) => n + (i.total ?? 0), 0) } };
+    });
+  }
+
+  save({ id, connection, db, folder, every, at, weekday, keep }) {
+    const entry = this.connections.list().find((c) => c.id === connection);
+    if (!entry) throw new Problem('Choose a saved connection first', '', 'A schedule needs one, so it can connect by itself.');
+    if (entry.hasPassword && !entry.remembered) throw new Problem(`The password for ${entry.name} isn't remembered`, 'A schedule has to connect without asking you.', 'Edit the connection and tick "Remember the password".');
+    if (!EVERY.includes(every)) throw new Problem('Choose how often it should run');
+    if (every !== 'hours' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) throw new Problem('Choose a time', '', 'For example 02:00.');
+    if (every === 'week' && !(Number.isInteger(weekday) && weekday >= 0 && weekday <= 6)) throw new Problem('Choose a day of the week');
+    if (keep !== null && !(Number.isInteger(keep) && keep >= 1 && keep <= 1000)) throw new Problem('Choose how many backups to keep');
+    const place = String(folder ?? '').trim();
+    if (place && (!path.isAbsolute(place) || !fs.existsSync(place))) throw new Problem('That folder doesn\'t exist', place, 'Create it first, or choose another one.');
+    const next = { connection, db: db ? String(db) : null, folder: place, every, at: every === 'hours' ? null : at, weekday: every === 'week' ? weekday : null, keep };
+    next.next = nextRun(next, this.now());
+    if (id) {
+      const s = this.#get(id);
+      // Backups of something else don't make way for the new ones. They simply stay.
+      if (s.connection !== next.connection || s.db !== next.db) s.files = [];
+      Object.assign(s, next, { tries: 0 });
+    }
+    else this.list.push({ id: randomUUID(), on: true, last: null, files: [], tries: 0, ...next });
+    this.#write();
+  }
+
+  turn(id, on) {
+    const s = this.#get(id);
+    Object.assign(s, { on: Boolean(on), tries: 0, next: nextRun(s, this.now()) });
+    this.#write();
+  }
+
+  /** Stops it. The backups it made stay where they are. */
+  remove(id) {
+    if (this.#running?.id === id) this.#running.job?.cancel();
+    this.list = this.list.filter((s) => s.id !== id);
+    this.#write();
+  }
+  forget(connection) { for (const s of this.list.filter((x) => x.connection === connection)) this.remove(s.id); }
+
+  /** Starts whatever is due, one at a time. */
+  check() {
+    if (this.#running || this.#stopped || !this.free()) return null;
+    const due = this.list.filter((s) => s.on && s.next <= this.now()).sort((a, b) => a.next - b.next)[0];
+    return due ? this.#start(due) : null;
+  }
+  get running() { return Boolean(this.#running); }
+  runNow(id) {
+    const s = this.#get(id);
+    if (this.#running) throw new Problem('Another scheduled backup is running', '', 'Let it finish first.');
+    if (!this.free()) throw new Problem('Something else is running', '', 'Let it finish first.');
+    this.#start(s);
+  }
+
+  #start(s) {
+    const run = { id: s.id, job: null };
+    this.#running = run;
+    run.done = this.#run(s, run).catch((err) => this.log(`Scheduled backup: ${err.message}`, { bad: true })).finally(() => { this.#running = null; });
+    return run.done;
+  }
+
+  async #run(s, run) {
+    const name = this.connections.name(s.connection) ?? 'a removed connection';
+    const what = `${s.db ?? 'all databases'} on ${name}`;
+    this.log(`Scheduled backup started: ${what}`);
+    let link; let uri; let last;
+    try {
+      uri = await this.connections.open(s.connection);
+      link = await this.open(uri);
+      const items = (await inventory(link.client)).filter((c) => !s.db || c.db === s.db);
+      if (this.#stopped || !this.list.includes(s)) return;
+      if (!items.length) throw new Problem(s.db ? `There's no database called ${s.db} on this server` : 'There is nothing to back up', '', s.db ? 'Check the name, or remove this schedule.' : '');
+      run.job = new BackupJob({ link, items, label: `${name}, ${s.db ?? 'all databases'}`, folder: s.folder });
+      await run.job.start().done;
+      const { status, error, file, bytes, left } = run.job.state;
+      if (this.#stopped || !this.list.includes(s)) return; // Still due, so it runs again the next time the app is opened.
+      if (status !== 'done') throw new Problem(error?.title ?? 'The backup didn\'t finish', error?.detail, error?.fix);
+      s.files.push({ file, size: fs.statSync(file).size });
+      last = { at: this.now(), ok: true, file, size: bytes, left, problem: null };
+      s.tries = 0;
+      this.log(`Scheduled backup finished: ${what}, ${count(run.job.state.items.reduce((n, i) => n + i.done, 0), 'document')}, saved in ${file}`);
+    } catch (err) {
+      const clean = (t) => scrub(t ?? '', uri);
+      last = { at: this.now(), ok: false, problem: { title: clean(err.title ?? 'The backup didn\'t finish'), detail: clean(err.title ? err.detail : err.message), fix: clean(err.fix) } };
+      s.tries += 1;
+      this.log(`Scheduled backup failed: ${what}. ${last.problem.title}. ${last.problem.detail}`, { bad: true });
+    } finally { await link?.client.close().catch(() => {}); }
+    if (this.#stopped || !this.list.includes(s)) return;
+    // A laptop that just woke up may not be online yet, so a failure gets a few more tries.
+    const again = !last.ok && s.tries < TRIES;
+    if (!again) s.tries = 0;
+    Object.assign(s, { last, next: again ? Math.min(this.now() + RETRY, nextRun(s, this.now())) : nextRun(s, this.now()) });
+    this.#write();
+    if (last.ok) await this.#tidy(s);
+  }
+
+  /** Deletes the oldest ones, only if this schedule made them, and only once the newest is proven to be readable. */
+  async #tidy(s) {
+    // A file that's gone is forgotten, unless its whole folder is away, such as on a USB drive.
+    s.files = s.files.filter(({ file }) => fs.existsSync(file) || !fs.existsSync(path.dirname(file)));
+    const old = s.keep ? s.files.slice(0, -s.keep) : [];
+    if (old.length) try {
+      await verifyBackup(s.files.at(-1).file);
+      for (const f of old) {
+        if (this.#stopped || !fs.existsSync(f.file)) continue;
+        // One that was replaced or changed by somebody is no longer ours to delete.
+        if (f.file.endsWith(EXTENSION) && fs.statSync(f.file).size === f.size) { fs.rmSync(f.file); this.log(`Deleted an old scheduled backup: ${f.file}`); }
+        s.files = s.files.filter((x) => x !== f);
+      }
+    } catch (err) {
+      s.last.warning = 'Old backups were kept, because tidying up didn\'t work.';
+      this.log(`Old backups were kept. ${err.title ?? err.message}`, { bad: true });
+    }
+    if (this.list.includes(s)) this.#write();
+  }
+
+  async stop() {
+    this.#stopped = true;
+    clearInterval(this.timer);
+    // Without a job it's still connecting, and there's nothing to clean up that's worth waiting for.
+    if (this.#running?.job) { this.#running.job.cancel(); await this.#running.done; }
+  }
+}

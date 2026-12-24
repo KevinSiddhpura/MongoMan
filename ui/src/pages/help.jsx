@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { Field, Intro } from '@/components/common/bits';
+import { StartUp, Updates } from '@/components/common/update';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+
+const TOPICS = [
+  ['The basics', [
+    ['What does MongoMan do?', 'It lets you look through your MongoDB data, move databases from one server to another, make and restore backups, import CSV and JSON files, and save collections as files. When it copies from a server, that server is only read, never changed.'],
+    ['Where are my passwords kept?', 'In memory while the app is open. If you tick "Remember the password", it\'s also kept in the data folder, encrypted. The key is locked by your own sign-in on this computer, using Windows data protection, the Mac Keychain or the Linux keyring. Passwords are only ever sent to your own servers.'],
+    ['How do I make it forget a password?', 'Press the pencil next to the connection, untick "Remember the password" and save. Removing the connection does it too.'],
+    ['What is stored when I save a connection?', 'Its name, address and username, in the data folder next to the app. The password is kept too if you tick "Remember the password", but encrypted. Otherwise you type it once each time you start MongoMan.'],
+    ['Can I close the browser?', 'Yes. The work runs in the MongoMan window. If you close that window, a move pauses and you can resume it from Past moves. A backup, restore, import or export has to be started again.'],
+    ['Can MongoMan start by itself?', 'Yes. Turn on "Start MongoMan when I sign in to this computer" at the top of this page. It then runs without a window. Start it the usual way to open it in your browser, and close it with the power button at the top. What it does is listed in background.log in the data folder.'],
+    ['How do I get a new version?', 'MongoMan tells you on the home screen when there is one. Press "Update now" and it does the rest. If something is still running, it waits for that first. Your saved connections, passwords, backups and past moves aren\'t touched.'],
+    ['What if a new version doesn\'t work?', 'If it doesn\'t start, MongoMan puts the version from before back by itself and tells you. Each download is also checked against the fingerprint GitHub gives for it, so a damaged one is never installed.'],
+    ['Does MongoMan send anything over the internet?', 'Only to the servers you connect. Once a day it also asks GitHub for the number of the newest version, without anything about you or your data. Like any website, GitHub sees your internet address. You can turn this off at the top of this page.']]],
+  ['Exploring', [
+    ['Can I change something by accident?', 'Not while "Allow changes" is off. It starts off every time you connect. Once it\'s on, deleting always asks first.'],
+    ['Can I undo a change?', 'No. Edits and deletions are saved on the server right away, so make a backup first if the data matters.'],
+    ['Why can\'t I save my edit?', 'Usually because someone, or your app, changed the same document while you were editing. Search again to get the newest version, then make your change.'],
+    ['Why can\'t I edit a document in a view?', 'A view is a saved search on another collection. Open that collection to edit the document.'],
+    ['What is an aggregation?', 'A list of steps that documents go through, such as "keep the open orders", then "add up the total for each city". The result is only shown, not saved.']]],
+  ['Moving', [
+    ['What is a replica set?', 'Several MongoDB servers that hold the same data, so one can take over if another fails. Atlas always uses one. Live sync needs one on the source side, even if it has just a single member.'],
+    ['What is a standalone server?', 'A single MongoDB server on its own. It copies fine, but only as a one-time copy.'],
+    ['How do I know if a server is healthy?', 'Open Health. It connects to all your saved servers by itself, reads their memory, connections, load, disk space and slow operations every 5 seconds, and says what each one means and what to do. It only reads, and disconnects about a minute after you leave the page.'],
+    ['Why does a server in Health need its password?', 'You didn\'t tick "Remember the password" for it, so it can\'t connect by itself. Choose it, type the password and tick that box. A wrong password is never tried twice, because some servers lock you out.'],
+    ['Why does Health say something can\'t be seen?', 'MongoDB only shows these figures to users with the "clusterMonitor" role, which an admin can add. Smaller Atlas plans leave some out for everyone.'],
+    ['Can I change or delete many documents at once?', 'Yes. In Explore, turn on "Allow changes", search for the documents, then press "Change all" or "Delete all". You see how many match, with examples, before anything happens. You can have the collection backed up first.'],
+    ['Can I undo a change to many documents?', 'Not directly. If you left the backup ticked, restore that file under a new database name, then compare or move the documents you need.'],
+    ['Can I keep a search for later?', 'Yes. In Explore, fill in a search and press "Save this search". It becomes a button on that collection, and works the same for aggregations. The last 15 you ran are under Recent, where you can also clear them.'],
+    ['Where are my searches kept?', 'In the data folder on this computer, as readable text, including the values you searched for. They\'re removed when you delete them, or when you remove that saved connection.'],
+    ['What is an index?', 'A lookup list that makes searches fast. Indexes are copied for you.'],
+    ['What isn\'t copied?', 'Sharding settings, and Atlas extras such as Search indexes and triggers. Users and roles are copied on their own page, under Move.'],
+    ['How do I copy users and roles?', 'Open Users and roles in the Move menu, tick the users and press Copy. Custom roles they need come along, and someone who\'s already on the new server is left as they are.'],
+    ['Do copied users keep their password?', 'Yes, if your login on both servers is allowed to do that, for example with the root role. The password is copied in scrambled form, so nobody sees it. Otherwise you can set a new one for each user.'],
+    ['Can I copy users to or from Atlas?', 'No. Atlas keeps its users on its own website, under Database Access, so they have to be added there.']]],
+  ['Backups and files', [
+    ['Should I back up or export?', 'Back up to keep a safe copy you can restore later. Export when you want to open the data in another program, such as a spreadsheet.'],
+    ['Can backups run by themselves?', 'Yes. On the Back up page, set up automatic backups for a saved connection. They run while MongoMan is open, so it helps to let it start when you sign in, which you can turn on at the top of this page. If it was closed at the chosen time, one backup is made the next time you open it.'],
+    ['Are old automatic backups deleted?', 'Only if you choose to keep the newest few. The new backup is read back and checked first, and only files made by that schedule are ever deleted.'],
+    ['Can I restore a backup without MongoMan?', 'Yes. The file works with MongoDB\'s own mongorestore tool, using its --gzip and --archive options.'],
+    ['Will restoring overwrite my data?', 'No. A collection that already exists is skipped. To restore it anyway, give the database a different name.'],
+    ['Why do some cells in my CSV start with an apostrophe?', 'Text that starts with =, +, - or @ could run as a formula in a spreadsheet. The apostrophe stops that, and importing the file here takes it off again.'],
+    ['How do I import an Excel file?', 'In Excel, choose File, Save As, and pick "CSV UTF-8". Then choose that file under Import. Each row becomes a document, and each column a field.'],
+    ['Can an import change data I already have?', 'No, it only adds documents. One whose _id is already used is left out, and you\'re told how many were.'],
+    ['What happens if my file has a mistake in it?', 'The whole file is checked first. If something can\'t be read, you\'re told which line it\'s on, and nothing is saved.'],
+    ['How does it know what a column holds?', 'It looks at every value. A column only becomes numbers or dates if all its values are. Codes such as 007 stay text. You can change each column yourself.']]],
+];
+export function Help() {
+  const [text, setText] = useState('');
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = TOPICS.map(([title, list]) => [title, list.filter(([q, a]) => words.every((w) => `${title} ${q} ${a}`.toLowerCase().includes(w)))]).filter(([, list]) => list.length);
+  return (
+    <>
+      <Intro title={<>Help <span className="text-to">and answers</span></>} art="help">Short answers to common questions.</Intro>
+      <div className="cells border-b *:bg-background" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 52rem), 1fr))' }}><Updates /><StartUp /></div>
+      <div className="grid gap-3 border-b py-6 px-10"><Field className="max-w-xl" type="search" label="Find an answer" placeholder="For example, password" value={text} onChange={(e) => setText(e.target.value)} />
+        <p role="status" className={shown.length ? 'sr-only' : ''}>{words.length ? (shown.length ? `${shown.reduce((n, [, l]) => n + l.length, 0)} answers found` : 'Nothing matches. Try another word.') : ''}</p></div>
+      <div className="cells border-b" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 28rem), 1fr))' }}>
+        {shown.map(([title, list]) => <section key={title} aria-label={title} className="grid content-start gap-2 bg-background py-8 px-10"><h2 className="display text-2xl">{title}</h2>
+          <Accordion type="multiple">{list.map(([q, a]) => <AccordionItem key={q} value={q}><AccordionTrigger className="text-base">{q}</AccordionTrigger><AccordionContent className="max-w-[65ch] text-muted-foreground">{a}</AccordionContent></AccordionItem>)}</Accordion></section>)}
+      </div>
+    </>
+  );
+}

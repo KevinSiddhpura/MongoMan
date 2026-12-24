@@ -1,0 +1,270 @@
+<p align="center"><img src="docs/images/banner.png" alt="MongoMan. MongoDB, without the command line. Look through your data, move it between servers, keep backups, and bring files in or out."></p>
+
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> &nbsp;&nbsp;
+  <a href="#explore-your-data">Explore</a> &nbsp;&nbsp;
+  <a href="#check-your-servers-health">Health</a> &nbsp;&nbsp;
+  <a href="#move-databases-between-servers">Move</a> &nbsp;&nbsp;
+  <a href="#back-up-and-restore">Back up</a> &nbsp;&nbsp;
+  <a href="#import-and-export-files">Files</a> &nbsp;&nbsp;
+  <a href="#your-data-is-safe">Safety</a> &nbsp;&nbsp;
+  <a href="#for-developers">For developers</a>
+</p>
+
+MongoMan is a free app for people who use MongoDB but would rather not type commands. It runs on your own computer and opens in your browser. You fill in a form, press a button, and it explains anything that goes wrong in plain words.
+
+It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or in MongoDB Atlas.
+
+<p><img src="docs/images/explore.png" alt="The Explore screen, showing open orders in a table, with saved searches above it"></p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/icons/explore.svg" width="36" height="36" alt=""><br><b>Explore your data</b><br>Search, sort and edit documents, one at a time or thousands at once.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/health.svg" width="36" height="36" alt=""><br><b>Check your servers</b><br>Memory, connections, load, disk space and slow operations, each explained.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/icons/move.svg" width="36" height="36" alt=""><br><b>Move databases</b><br>Copy to another server, keep both in sync, then prove that everything arrived.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/users.svg" width="36" height="36" alt=""><br><b>Copy users and roles</b><br>Bring logins to the new server, with the passwords they have now.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/icons/backup.svg" width="36" height="36" alt=""><br><b>Back up</b><br>One click, or every night by itself.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/restore.svg" width="36" height="36" alt=""><br><b>Restore</b><br>Put a backup back on any server, without replacing what's there.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/icons/import.svg" width="36" height="36" alt=""><br><b>Import files</b><br>Turn CSV and JSON into documents, and see them before they're saved.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/export.svg" width="36" height="36" alt=""><br><b>Export files</b><br>Save collections as CSV, JSON, JSON Lines or BSON.</td>
+</tr>
+</table>
+
+<sub>The shop, its customers and its server addresses in these pictures are made up.</sub>
+
+## Get started
+
+MongoMan is made for laptops and desktops running Windows.
+
+1. **Install Node.js.** Download the LTS version from [nodejs.org](https://nodejs.org/en/download) and run the installer.
+2. **Download MongoMan.** On this page, press the green **Code** button, then **Download ZIP**. Unzip it somewhere you'll find again.
+3. **Start it.**
+   - **Windows:** double-click `windows.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
+
+The first start takes about a minute. Your browser then opens by itself. Keep the small window open while you use the app. It lists what the app is doing, such as connections, copied collections and problems, and never shows passwords.
+
+## Save your connections
+
+<p><img src="docs/images/connections.png" alt="The Connections page, with a production server, an Atlas cluster, a staging server and a laptop"></p>
+
+Give a connection a name when you connect, such as "Shop production", and next time it's one click away on the home screen and everywhere you pick a server. The **Connections** page lists them all: open, rename, disconnect or remove them there, or add a new one.
+
+Tick "Remember the password" and you won't be asked for it again. Without that, you type it once after starting MongoMan, and it's forgotten when you close it. To make the app forget a password, press the pencil next to the connection.
+
+## Explore your data
+
+Explore opens on an overview of the server: its databases, their sizes and the largest collections. **Switch connection** at the top moves between your connected and saved servers without leaving the page, and a saved one opens where you left it.
+
+- **Search** by picking a field, a comparison and a value, or write a MongoDB filter yourself. Save the searches you use often.
+- **View** documents as a list or a table, and edit, add, duplicate or delete them.
+- **Change or delete many at once**, after seeing what will happen.
+- **Look deeper** with fields, indexes and aggregations.
+
+<table><tr>
+<td width="50%" valign="top"><img src="docs/images/bulk.png" alt="Changing 4,206 returned orders to refunded, with the first three shown before and after"></td>
+<td width="50%" valign="top"><img src="docs/images/aggregation.png" alt="An aggregation with three steps that adds up delivered orders for each city"></td>
+</tr></table>
+
+Explore starts as read-only. Nothing can be changed until you turn on **Allow changes**, and it turns off again each time you connect. If someone else changed a document while you were editing it, your save is refused so their change isn't lost.
+
+<details>
+<summary><b>Everything Explore can do</b></summary>
+<br>
+
+- **Search** by picking a field, a comparison and a value. You can also write a MongoDB filter yourself.
+- **Save searches** you use often and run them again in one click, or pick one of your last 15 under **Recent**. This works for aggregations too. They're kept for each connection and collection.
+- **View** documents as a list or a table, and sort them.
+- **Edit, add, duplicate and delete** documents.
+- **Change or delete many at once.** Set, rename or remove a field, or add to a number, in every document that matches your search. You see how many match and the first few before and after. The collection is backed up first unless you untick that, and you type its name to confirm.
+- **Fields** shows which fields your documents have, what they hold and their most common values.
+- **Indexes** lists each index with its size and how often it's used. Add or remove them there, and press **How fast is this?** on any search to see if it needs one.
+- **Aggregation** builds a pipeline step by step, with an example for each step.
+- **Collections and databases** can be created and deleted. To delete one, you type its name first.
+
+</details>
+
+## Check your servers' health
+
+<p><img src="docs/images/health.png" alt="The Health page, with four servers doing fine and the figures of the production server"></p>
+
+**Health** connects to all your saved servers by itself and shows how each one is doing right now. It says in plain words whether a figure is a problem and what to do about it. It reads again every 5 seconds, changes nothing, and disconnects about a minute after you leave the page. A server whose password isn't remembered waits until you type it.
+
+- **Memory:** how full MongoDB's working memory is, and how much is waiting to be saved to disk.
+- **Connections:** how many are open, and how close that is to the most the server allows.
+- **Load:** reads and writes a second, how long they take, and whether work is waiting in line.
+- **Disk space:** how much is free on the disk that holds the data.
+- **Slow operations:** everything that has been running for more than a second, which collection it's on, and whether it reads the whole collection. Only field names are shown, never the values someone searched for.
+
+MongoDB shows most of these only to users with the `clusterMonitor` role. Anything your user can't see is marked as not known, never as healthy.
+
+## Move databases between servers
+
+1. **Connect.** Fill in a form or paste a connection address. Works with your own computer, another server, replica sets, sharded clusters and MongoDB Atlas.
+2. **Check.** Finds problems before anything is copied, and tells you how to fix them.
+3. **Choose.** Pick databases or single collections, and rename databases on the way.
+4. **Copy.** Copies documents, indexes, collection settings, validation rules and views. Pause and resume whenever you like, even after closing the app.
+5. **Verify.** Compares both sides and gives you a report to download.
+
+<table><tr>
+<td width="50%" valign="top"><img src="docs/images/sync.png" alt="A production server and an Atlas cluster in sync, with the steps to switch over"></td>
+<td width="50%" valign="top"><img src="docs/images/verify.png" alt="The Verify screen, showing that every collection matches on both sides"></td>
+</tr></table>
+
+It also has:
+
+- **Live sync.** Your app keeps running while its data is copied. When you're ready, stop the app, press **Finish the move**, and switch over.
+- **Replica set help.** If a replica set gives out addresses your computer can't reach, which is common with Docker, it explains why and offers a direct connection.
+- **A speed limit**, so a busy server isn't slowed down.
+- **Users and roles**, to copy logins to the new server with the passwords they have now, or with new ones. Custom roles come along, and users that are already there aren't changed. Atlas manages its users on its own website, so this doesn't work with Atlas.
+- **Past moves**, to resume a paused move or download a report again as a web page, CSV or JSON.
+- **Swap sides**, if you connected the two servers the wrong way round.
+
+<p><img src="docs/images/people.png" alt="The Users and roles page, with two logins ticked to be copied to a new server"></p>
+
+## Back up and restore
+
+<p><img src="docs/images/backup.png" alt="The Back up page, with a choice of server and a button for each database"></p>
+
+- **Back up in one click.** Save one database, or everything on a server, to a single compressed file. It holds documents, indexes, settings and views.
+- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open, and a missed one is made the next time you open it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them.
+- **Easy to find.** Backups go in the `Backups` folder inside the MongoMan folder, unless you choose another one. Git ignores it, so your data is never published with the code. If you delete or replace the MongoMan folder, move your backups out first.
+- **Restore anywhere.** Each backup is checked for damage as it's read. Collections that already exist are skipped, and you can restore a database under a new name.
+- **No lock-in.** Backups use MongoDB's own archive format, so they also work with the official tools: `mongorestore --gzip --archive="your file"`. Files made by `mongodump --archive` can be restored in MongoMan too.
+
+## Import and export files
+
+<p><img src="docs/images/import.png" alt="The Import screen, with the columns of a CSV file and what each of them holds"></p>
+
+### Import
+
+Turn a spreadsheet or a JSON file into documents. CSV, JSON and JSON Lines work, also when compressed as `.gz`.
+
+- **See it first.** The first documents are shown the way they'll be saved. Rename a column, leave one out, or change what it holds.
+- **Data types are worked out for you**, from every value in the file. Codes such as `007` stay text.
+- **All or nothing.** The whole file is checked before anything is saved. A mistake is reported with its line number.
+- **Only adds.** Documents that are already there are never changed. If an `_id` is already used, the new document is left out and counted.
+
+For an Excel file, choose **File > Save As > CSV UTF-8** in Excel first.
+
+### Export
+
+| Format | Good for |
+| --- | --- |
+| CSV | Excel, Numbers and Google Sheets. Nested fields get their own columns, such as `address.city`. |
+| JSON | Almost any other program |
+| JSON Lines | Large collections and scripts |
+| BSON | Exact copies with their indexes, for `mongorestore` |
+
+Pick any collections, compress the files, limit how many documents to save, or export only the ones that match a filter.
+
+## Start with your computer
+
+At the top of **Help**, turn on **Start MongoMan when I sign in to this computer**. It then runs without a window, so automatic backups happen on time. To see it, start MongoMan the usual way. To close it, press the power button at the top of the page. It's off until you turn it on. If you ever delete the MongoMan folder, turn it off first.
+
+## Updates
+
+When there's a new version, MongoMan says so on the home screen. Press **Update now** and it downloads the new version, checks it, closes for a few seconds and comes back by itself. If something is still running, it waits for that first.
+
+- **Your things stay.** Saved connections, passwords, past moves and backups aren't touched.
+- **It can go back.** If the new version doesn't start, the one from before is put back by itself.
+- **It's checked.** The download is compared with the fingerprint GitHub gives for it, and only used if they match.
+- **It's your choice.** Nothing is installed until you press the button. To stop the daily check, turn it off at the top of **Help**. **Check for updates** at the bottom of every page checks right away.
+
+## Accessibility
+
+<table><tr>
+<td width="50%" valign="top"><img src="docs/images/accessibility.png" alt="The accessibility options, with colours, text size and contrast"></td>
+<td width="50%" valign="top"><img src="docs/images/light.png" alt="The Explore screen in light colours"></td>
+</tr></table>
+
+- Light, dark or your device's colours, and a high contrast mode
+- Text from 100% to 175%, wider spacing, and the easy-to-read Atkinson Hyperlegible font
+- Labels without capital letters, underlined links, and bigger buttons
+- Reduced movement, which also turns off the drifting pixels
+- Progress read out by screen readers, and an optional sound when something finishes
+- Everything can be used with only a keyboard
+
+## Your data is safe
+
+- Exploring is read-only until you turn on **Allow changes**.
+- Moving, backing up and exporting only read from the server your data is on.
+- A move replaces nothing on the target unless you confirm it by typing "replace". A restore or an import never replaces anything.
+- Passwords stay in memory while the app is open. They're only saved if you tick "Remember the password", and never as readable text. Each one is encrypted (AES-256-GCM), and the key is kept by Windows data protection. A copy of the `data` folder can't be opened on another computer or by another user. Programs running under your own account could still open it, so leave the box unticked on a shared account.
+- The app can only be reached from your own computer, and only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Help**.
+
+Backup and export files aren't encrypted, so keep them somewhere safe. Make a backup before any migration, whichever tool you use.
+
+## Good to know
+
+- **MongoDB versions:** 4.4 to 9.0, the range the official MongoDB driver supports.
+- **Live sync needs a replica set or sharded cluster as the source.** A standalone server gets a one-time copy, so stop your app from saving data while it runs.
+- **Backups aren't a single moment in time.** Stop your app first if that matters.
+- **Atlas manages its users on its own website**, so they can't be copied from here.
+
+<details>
+<summary><b>All the limits, in detail</b></summary>
+<br>
+
+- **MongoDB versions:** 4.4 to 9.0, the range the official MongoDB driver supports.
+- **Live sync needs a replica set or sharded cluster as the source.** A standalone server gets a one-time copy, so stop your app from saving data while it runs.
+- **Not copied:** sharding settings, Atlas Search indexes, Atlas triggers, and collections that use Queryable Encryption.
+- **Time-series collections** are copied once and aren't kept in sync.
+- **During live sync,** new collections and new indexes on the source aren't picked up. Verify points them out.
+- **Backups aren't a single moment in time.** If your app saves data while a backup runs, each collection is saved at a slightly different moment. Stop the app first if that matters.
+- **Time-series collections** can be exported as JSON or CSV, but not backed up or exported as BSON.
+- **Changing many documents at once isn't all or nothing.** If it stops halfway, the documents already changed stay changed. The app tells you how many, and the backup made before it is there to compare with.
+- **CSV can't hold everything.** Data types are simplified, and text that could run as a formula gets an apostrophe in front. Use a backup for a safe copy.
+- **Dates in a CSV** are recognised when they're written like `2026-12-24` or `2026-12-24T18:30:00Z`. Others, such as `24/12/2026`, stay text, because the day and month could be mixed up.
+- **If an import into an existing collection is cancelled or cut off,** the documents added so far stay, and you're told how many. A collection the import made itself is removed again.
+- **Views and time-series collections** can be explored, but their documents can't be edited.
+- **Aggregations can't save their results.** Steps that write to the server (`$out` and `$merge`) are refused.
+- The `data` folder holds the progress of your moves. It also holds your saved connections, backup schedules, and saved and recent searches, including the values you searched for. It never contains readable passwords, but it does contain server names, usernames, collection names and some document IDs, so don't share it.
+
+</details>
+
+## Report a problem or suggest something
+
+Found a problem, want a new feature, or think an existing one should work differently? [Open an issue on GitHub](https://github.com/KevinSiddhpura/MongoMan/issues/new). You need a free GitHub account.
+
+- **For a problem,** say what you did, what you expected and what happened instead. Add your MongoDB version and a screenshot if you can.
+- **For a new feature or a change,** say what you're trying to get done and how you'd like it to work.
+
+Issues are public, so leave out passwords, connection addresses and private data.
+
+## For developers
+
+```sh
+npm install
+npm run demo   # opens the app next to two throwaway servers with sample data
+npm test       # runs every test against real, temporary MongoDB servers
+```
+
+Both need `mongod` installed. If it isn't found, set `MONGOD` to its full path. Set `PORT` to use a port other than 4321.
+
+[How MongoMan is put together](docs/architecture.md) explains the folders and the rules the code keeps to. The engine is in `src`. The interface is in `ui`, made with React, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com). Its built files are in `public` and are part of the repository, so people who only use the app never have to build anything.
+
+To change the interface:
+
+```sh
+npm run ui:install
+npm run ui:dev     # live preview. Run "npm start" next to it
+npm run ui:build   # writes the files in public. Commit them with your change
+```
+
+To publish a new version, change `version` in `package.json`, then push a tag with the same number, such as `v1.1.0`. GitHub runs the tests, packs the app and publishes it, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
+
+## Made by
+
+[Kevin Siddhpura](https://github.com/KevinSiddhpura/)
+
+## License
+
+[MIT](LICENSE). The fonts and libraries inside the interface have their own licences, listed in [licenses.txt](public/licenses.txt).
+
+The look is inspired by [ArtCraft](https://getartcraft.com). MongoMan isn't connected to ArtCraft or to MongoDB, Inc.

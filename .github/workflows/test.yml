@@ -1,0 +1,40 @@
+name: Tests
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mongodb: ['7.0.14', '8.0.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Download MongoDB ${{ matrix.mongodb }}
+        run: |
+          curl -fsSL "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-${{ matrix.mongodb }}.tgz" | tar xz -C "$RUNNER_TEMP"
+          echo "MONGOD=$RUNNER_TEMP/mongodb-linux-x86_64-ubuntu2204-${{ matrix.mongodb }}/bin/mongod" >> "$GITHUB_ENV"
+      - run: npm test
+  interface:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm run ui:install
+      - run: npm run ui:build

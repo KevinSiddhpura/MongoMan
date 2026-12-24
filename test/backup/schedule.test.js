@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { inspectBackup, listBackups, verifyBackup } from '../../src/backup/backup.js';
+import { nextRun, Schedules } from '../../src/backup/schedule.js';
+import { startMongod, tempDir } from '../helpers/harness.js';
+
+let server; let uri;
+const made = [];
+before(async () => { server = await startMongod(); uri = server.uri; await server.client.db('shop').collection('orders').insertMany(Array.from({ length: 50 }, (_, n) => ({ n }))); await server.client.db('blog').collection('posts').insertOne({}); });
+after(async () => { await Promise.all(made.map((s) => s.stop())); await server?.stop(); });
+
+const at = (...a) => new Date(...a).getTime();
+const entry = { id: 'c1', name: 'Shop', hasPassword: false, remembered: false };
+const saved = { list: () => [entry], name: () => 'Shop', open: async () => uri };
+function setup({ dir = tempDir(), start = at(2026, 0, 5, 12), connections = saved, ...rest } = {}) {
+  const clock = { now: start };
+  const s = new Schedules(dir, connections, { now: () => clock.now, tick: 1e9, ...rest });
+  made.push(s);
+  return { s, clock, dir };
+}
+const daily = (folder, more) => ({ connection: 'c1', db: null, folder, every: 'day', at: '02:00', weekday: null, keep: null, ...more });
+const files = (folder) => fs.readdirSync(folder).sort();
+
+test('the next time is worked out in local time', () => {
+  assert.equal(nextRun({ every: 'day', at: '02:00' }, at(2026, 0, 5, 1, 59)), at(2026, 0, 5, 2));
+  assert.equal(nextRun({ every: 'day', at: '02:00' }, at(2026, 0, 5, 2)), at(2026, 0, 6, 2));
+  assert.equal(nextRun({ every: 'week', at: '09:30', weekday: 1 }, at(2026, 0, 5, 9, 30)), at(2026, 0, 12, 9, 30)); // A Monday
+  assert.equal(nextRun({ every: 'week', at: '09:30', weekday: 0 }, at(2026, 11, 29)), at(2027, 0, 3, 9, 30));
+  assert.equal(nextRun({ every: 'hours' }, at(2026, 0, 5)), at(2026, 0, 5, 6));
+});
+
+test('runs when due, keeps the newest, and only deletes what it made', async () => {
+  const folder = tempDir();
+  const { s, clock } = setup();
+  fs.writeFileSync(path.join(folder, 'Shop, all databases 2020-01-01 00.00.00.archive.gz'), 'mine');
+  s.save(daily(folder, { keep: 2 }));
+  assert.equal(s.check(), null, 'not due yet');
+  for (let day = 6; day <= 9; day++) { clock.now = at(2026, 0, day, 2, 0, 1); await s.check(); }
+  const [v] = s.view();
+  assert.equal(v.last.ok, true);
+  assert.equal(v.last.warning, undefined);
+  assert.equal(v.kept, 2);
+  assert.equal(v.next, at(2026, 0, 10, 2));
+  assert.equal(files(folder).length, 3);
+  assert.equal(listBackups(s.files()).filter((b) => b.file.startsWith(folder)).length, 2, 'they are listed wherever they were saved');
+  assert.ok(files(folder)[0].includes('2020-01-01'), 'a file it did not make is left alone');
+  assert.deepEqual((await inspectBackup(v.last.file)).map((c) => c.db).sort(), ['blog', 'shop']);
+  await verifyBackup(v.last.file);
+  s.save({ ...daily(folder, { keep: 1, db: 'blog' }), id: v.id });
+  clock.now = at(2026, 0, 10, 2); await s.check();
+  assert.equal(files(folder).length, 4, 'after choosing another database, the earlier backups stay');
+  s.remove(v.id);
+  assert.equal(files(folder).length, 4, 'removing a schedule keeps its backups');
+});
+
+test('a missed backup runs once after opening again, and pausing stops it', async () => {
+  const folder = tempDir();
+  const first = setup();
+  first.s.save(daily(folder, { db: 'shop' }));
+  await first.s.stop();
+  const { s } = setup({ dir: first.dir, start: at(2026, 0, 20, 15) });
+  await s.check();
+  assert.equal(s.check(), null, 'two weeks away still means one backup');
+  assert.equal(files(folder).length, 1);
+  assert.deepEqual((await inspectBackup(s.view()[0].last.file)).map((c) => c.db), ['shop']);
+  const { id } = s.view()[0];
+  s.turn(id, false);
+  s.now = () => at(2026, 1, 20);
+  assert.equal(s.check(), null);
+  s.turn(id, true);
+  assert.equal(s.view()[0].next, at(2026, 1, 20, 2), 'turning it on again does not make up for the pause');
+});
+
+test('a failure is tried three times, never deletes anything, and shows no password', async () => {
+  const folder = tempDir();
+  let broken = false;
+  const { s, clock } = setup({ connections: { ...saved, open: async () => (broken ? 'mongodb://me:hunter2@127.0.0.1:1/' : uri) } });
+  s.save(daily(folder, { keep: 1 }));
+  clock.now = at(2026, 0, 6, 2); await s.check();
+  broken = true;
+  s.open = async (u) => { throw new Error(`could not reach ${u}`); };
+  clock.now = at(2026, 0, 7, 2); await s.check();
+  assert.equal(s.view()[0].next, clock.now + 600_000);
+  clock.now += 600_000; await s.check();
+  clock.now += 600_000; await s.check();
+  const [v] = s.view();
+  assert.equal(v.next, at(2026, 0, 8, 2));
+  assert.equal(v.last.ok, false);
+  assert.doesNotMatch(JSON.stringify(v), /hunter2/);
+  assert.doesNotMatch(fs.readFileSync(s.file, 'utf8'), /hunter2/);
+  assert.equal(files(folder).length, 1);
+});
+
+test('closing during a backup leaves nothing half done, and it is still due', async () => {
+  const folder = tempDir();
+  const { s, clock, dir } = setup();
+  s.save(daily(folder));
+  clock.now = at(2026, 0, 6, 2);
+  s.check();
+  await s.stop();
+  assert.deepEqual(files(folder), []);
+  assert.ok(setup({ dir }).s.view()[0].next <= clock.now);
+});
+
+test('damage in a backup is noticed, and wrong choices are refused', async () => {
+  const folder = tempDir();
+  const { s, clock } = setup();
+  s.save(daily(folder));
+  clock.now = at(2026, 0, 6, 2); await s.check();
+  const { file } = s.view()[0].last;
+  const bytes = fs.readFileSync(file);
+  fs.writeFileSync(file, bytes.subarray(0, bytes.length - 40));
+  await assert.rejects(() => verifyBackup(file), { title: /damaged/ });
+  const no = (patch, title) => assert.throws(() => s.save(daily(folder, patch)), { title });
+  no({ at: '25:00' }, /time/); no({ every: 'week' }, /day/); no({ keep: 0 }, /how many/); no({ folder: 'relative' }, /folder/); no({ connection: 'x' }, /saved connection/);
+  const locked = setup({ connections: { ...saved, list: () => [{ ...entry, hasPassword: true }] } });
+  assert.throws(() => locked.s.save(daily(folder)), { title: /isn't remembered/ });
+});
