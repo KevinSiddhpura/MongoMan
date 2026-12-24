@@ -20,6 +20,7 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 | `test/` | Tests, in the same groups as `src/`. `recovery.test.js` is about things going wrong halfway. `helpers/` starts throwaway databases, `demo.js` opens the app with sample data |
 | `ui/` | The source of the interface: `pages/`, `components/` and `lib/` |
 | `public/` | The built interface. Made by `npm run ui:build`, so don't edit it by hand |
+| `site/` | The landing page. Plain HTML, CSS and one small script, so there's nothing to build. It isn't part of the app or its updates |
 | `docs/` | This page and the pictures in the README |
 | `data/`, `backups/` | Made while using the app. Private, never committed, and never touched by an update |
 | `.update/` | A new version before it's installed, and the version from before |

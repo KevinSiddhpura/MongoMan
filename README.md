@@ -255,7 +255,7 @@ Backup and export files aren't encrypted, so keep them somewhere safe. Make a ba
 
 ## Report a problem or suggest something
 
-Found a problem, want a new feature, or think an existing one should work differently? [Open an issue on GitHub](https://github.com/KevinSiddhpura/MongoMan/issues/new). You need a free GitHub account.
+Found a problem, want a new feature, or think an existing one should work differently? [Open an issue on GitHub](https://github.com/KevinSiddhpura/MongoMan/issues/new/choose). You need a free GitHub account.
 
 - **For a problem,** say what you did, what you expected and what happened instead. Add your MongoDB version, the MongoMan version from the bottom of the page, and a screenshot if you can. Lines from **Show log** help too, but take out server names and addresses first.
 - **For a new feature or a change,** say what you're trying to get done and how you'd like it to work.
