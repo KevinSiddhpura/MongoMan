@@ -1,10 +1,10 @@
 // Puts a new version in place, and takes it out again if it doesn't start. This runs between two versions,
-// in start.js, so it only uses what comes with Node.js and never loads anything later on.
+// in supervise.js, so it only uses what comes with Node.js and never loads anything later on.
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-/** What an update may replace. Everything else in the folder stays as it is, above all data and Backups. */
+/** What an update may replace. Everything else in the folder stays as it is, above all data and backups. */
 export const PARTS = ['src', 'public', 'node_modules', 'docs', 'package.json', 'package-lock.json', 'README.md', 'LICENSE', 'windows.cmd', 'linux.command'];
 /** The server closes with this code when a new version is ready to be put in place. */
 export const UPDATE = 75;

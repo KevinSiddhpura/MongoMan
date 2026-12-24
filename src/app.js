@@ -34,7 +34,7 @@ function openFolder(folder) {
 
 const WRITING = { restore: 'A restore', import: 'An import', edit: 'A change to many documents', delete: 'Deleting many documents' };
 
-export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, updates = null, login = null }) {
+export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, updates = null, login = null, desktop = null }) {
   const store = new Store(dataDir);
   const connections = new Connections(dataDir, keeper);
   const searches = new Searches(dataDir);
@@ -85,12 +85,14 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
 
   let asked = 0; // Requests that are being answered right now, because one may be changing something.
   let leaving = false;
-  const working = () => {
+  /** Work that somebody would miss if the app closed now. */
+  const work = () => {
     if (busy()) return 'a move';
     if (task?.running) return { backup: 'a backup', restore: 'a restore', import: 'an import', export: 'an export', edit: 'a change to many documents', delete: 'deleting many documents' }[task.state.kind];
     if (schedules.running) return 'an automatic backup';
-    return asked ? 'something small' : null;
+    return null;
   };
+  const working = () => work() ?? (asked ? 'something small' : null);
   const updater = updates && new Updater({ ...updates, dataDir, log, working, restart: updates.restart && (async () => { leaving = true; await shutdown(); await updates.restart(); }) });
   updater?.watch();
 
@@ -337,10 +339,17 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       'POST /api/update/seen': () => { updater.seen(); return updater.view(); },
     } : { 'GET /api/update': () => null }),
     'GET /api/login': () => login?.view() ?? null,
-    'POST /api/login': ({ on }) => {
+    'POST /api/login': async ({ on }) => {
       if (!login?.view().can) throw new Problem('MongoMan can\'t start by itself on this computer');
-      try { login.turn(on === true); } catch (err) { throw new Problem('This couldn\'t be changed', err.message, 'Check that you may change files in your own user folder.'); }
+      try { await login.turn(on === true); } catch (err) { throw new Problem('This couldn\'t be changed', err.message, 'Check that you may change files in your own user folder.'); }
       return login.view();
+    },
+    // Outside the Windows app there's no window to talk about.
+    'GET /api/desktop': () => (desktop ? { tray: desktop.tray, busy: work() } : null),
+    'POST /api/desktop': ({ tray }) => {
+      if (!desktop) throw new Problem('This is only for the Windows app');
+      desktop.turn(tray === true);
+      return { tray: desktop.tray, busy: work() };
     },
     'POST /api/quit': async () => { setTimeout(async () => { await shutdown(); onQuit(); }, 100); return {}; },
   };

@@ -237,7 +237,9 @@ export async function verifyBackup(file) {
 export function listBackups(others = []) {
   const folder = backupFolder();
   const here = fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => f.endsWith(EXTENSION)).map((f) => path.join(folder, f)) : [];
-  return [...new Set([...here, ...others.filter((f) => fs.existsSync(f))])].map((file) => {
+  // Windows doesn't tell upper and lower case apart, so one file can be known by two names.
+  const same = (f) => (process.platform === 'win32' ? f.toLowerCase() : f);
+  return [...new Map([...others.filter((f) => fs.existsSync(f)), ...here].map((f) => [same(f), f])).values()].map((file) => {
     const { size, mtimeMs } = fs.statSync(file);
     return { file, name: path.basename(file).slice(0, -EXTENSION.length), size, at: mtimeMs };
   }).sort((a, b) => b.at - a.at);

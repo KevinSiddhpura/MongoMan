@@ -96,3 +96,14 @@
   animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
 }
 @media (forced-colors: active) { [data-slot='progress-indicator'], .badge { forced-color-adjust: none; } }
+
+/* The Windows app has no title bar of its own. The top bar moves the window, and leaves room for the buttons of Windows. */
+[data-bar] .title-bar { app-region: drag; }
+[data-bar] .title-bar :is(a, button, nav) { app-region: no-drag; }
+[data-bar] header.title-bar { padding-right: calc(100% - env(titlebar-area-width, 100%)); background: var(--background); backdrop-filter: none; }
+/* Those buttons would cover the top of the scrollbar, so it starts below them. */
+html[data-bar] { scrollbar-color: auto; }
+[data-bar]::-webkit-scrollbar { width: 14px; }
+[data-bar]::-webkit-scrollbar-track { margin-top: 48px; }
+[data-bar]::-webkit-scrollbar-thumb { background: var(--input); border: 4px solid var(--background); border-radius: 7px; }
+[data-bar]::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }

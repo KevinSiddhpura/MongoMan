@@ -1,26 +1,27 @@
 # How MongoMan is put together
 
-MongoMan is a small Node.js server that only this computer can reach, and an interface that opens in the browser.
+MongoMan is a small Node.js server that only this computer can reach, and an interface that talks to it. The Windows app shows that interface in its own window, with Electron. It can also run in a console and the browser.
 
 ## Folders
 
 | Folder | What's in it |
 | --- | --- |
-| `windows.cmd`, `linux.command` | What people double-click to start the app |
-| `src/` | The server. `start.js` runs it and puts updates in place, `server.js` opens it, `app.js` answers the interface, `login.js` lets it start when somebody signs in, `paths.js` says where files are kept |
+| `desktop/` | The Windows app. `main.js` is the window, the icon next to the clock and what starts the server. `pack.js` makes `MongoMan.exe` and the .zip |
+| `windows.cmd`, `linux.command` | Start the app in a console and the browser instead, with Node.js |
+| `src/` | The server. `start.js` runs it in a console, `server.js` opens it, `app.js` answers the interface, `login.js` lets it start when somebody signs in, `desktop.js` keeps the setting of the Windows app, `paths.js` says where files are kept |
 | `src/move/` | Copying between servers: checks, copying, live sync, comparing, reports and saved progress |
 | `src/backup/` | Backups, restoring and schedules |
 | `src/files/` | Importing, exporting and choosing folders |
 | `src/explore/` | Looking at and changing data, bulk edit and delete, saved searches |
 | `src/servers/` | Saved connections, encrypted passwords, health, users and roles |
-| `src/update/` | Looking for a new version, downloading, checking and installing it |
+| `src/update/` | Looking for a new version, downloading, checking and installing it. `supervise.js` runs the server and puts updates in place |
 | `scripts/` | `pack.js` packs the app for a release |
 | `src/shared/` | What the rest builds on: connecting, reading documents exactly, listing collections, saving files safely, the log |
 | `test/` | Tests, in the same groups as `src/`. `recovery.test.js` is about things going wrong halfway. `helpers/` starts throwaway databases, `demo.js` opens the app with sample data |
 | `ui/` | The source of the interface: `pages/`, `components/` and `lib/` |
 | `public/` | The built interface. Made by `npm run ui:build`, so don't edit it by hand |
 | `docs/` | This page and the pictures in the README |
-| `data/`, `Backups/` | Made while using the app. Private, never committed, and never touched by an update |
+| `data/`, `backups/` | Made while using the app. Private, never committed, and never touched by an update |
 | `.update/` | A new version before it's installed, and the version from before |
 
 ## Rules the code keeps to
@@ -38,18 +39,34 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 - **Finishing a sync.** The source's own clock is read after writes stop, and the sync ends once the stream has passed it.
 - **Validators go last,** so old documents that break them are still copied.
 
+## The Windows app
+
+```
+MongoMan/
+  MongoMan.exe, *.dll ...   Electron
+  resources/app/            desktop/main.js, with its own copy of supervise.js and install.js
+  app/                      src, public, node_modules and package.json. Updates replace this
+  data/, backups/           made while using the app
+```
+
+- **The server is a separate process.** `MongoMan.exe` starts `app/src/server.js` with the Node.js inside Electron, and tells it through `MONGOMAN_HOME` where `data` and `backups` go. When the window's process is gone, the server saves its progress and closes.
+- **The page gets no special rights.** It's sandboxed and has no preload script. The window asks the server through `/api/desktop` whether something is running, and learns the colours for its buttons from the page's `theme-color`.
+- **There's no title bar.** The top bar of the page moves the window (`app-region` in `index.css`), and Windows draws its three buttons over the corner.
+
 ## Updates
 
 1. `update.js` asks GitHub for the newest release. It only accepts a `MongoMan-x.y.z.tar.gz` from this repository that has a SHA-256 fingerprint.
 2. After **Update now**, the file is downloaded, compared with the fingerprint, and unpacked in `.update/new`. It has to hold the right version and nothing outside the list in `install.js`.
-3. Once nothing is running, the server closes with exit code 75. `start.js`, which has been waiting behind it, moves the old parts to `.update/old` and the new ones into place.
+3. Once nothing is running, the server closes with exit code 75. `supervise.js`, which has been waiting behind it, moves the old parts to `.update/old` and the new ones into place.
 4. The new version has 60 seconds to show that it answers. If it doesn't, or the power goes, the old parts are moved back.
 
 Keep this in mind when changing the app:
 
 - An old version may be put back, so a new version must not change files in `data` in a way that the one before can't read.
-- `start.js` and `install.js` run while files are being replaced. They only use what comes with Node.js, and import everything at the start.
+- `supervise.js` and `install.js` run while files are being replaced. They only use what comes with Node.js, and import everything at the start.
 - A copy with a `.git` folder or `ui/node_modules` never updates itself, so nobody's work is replaced.
+
+- An update can't replace `MongoMan.exe`, Electron or `desktop/main.js`. If a new version of the server needs a newer one, raise `desktop` in `package.json` and `SHELL` in `desktop/main.js` together. Older Windows apps then ask for a full download. A higher `engines.node` does the same. Raise it for security updates of Electron too.
 
 To publish a version, change `version` in `package.json` and push a tag with the same number, such as `v1.1.0`. `.github/workflows/release.yml` does the rest.
 
@@ -61,4 +78,6 @@ npm test            # needs MongoDB installed, uses throwaway databases only
 npm run demo        # opens the app with sample data
 npm run ui:install  # once, only to change the interface
 npm run ui:build    # after changing ui/
+npm run desktop:install  # once, only for the Windows app
+npm run desktop     # opens the Windows app from the source
 ```

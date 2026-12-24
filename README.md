@@ -11,7 +11,7 @@
   <a href="#for-developers">For developers</a>
 </p>
 
-MongoMan is a free app for people who use MongoDB but would rather not type commands. It runs on your own computer and opens in your browser. You fill in a form, press a button, and it explains anything that goes wrong in plain words.
+MongoMan is a free app for people who use MongoDB but would rather not type commands. It's a Windows app that runs on your own computer, with nothing else to install. You fill in a form, press a button, and it explains anything that goes wrong in plain words.
 
 It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or in MongoDB Atlas.
 
@@ -42,12 +42,26 @@ It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or i
 
 MongoMan is made for laptops and desktops running Windows.
 
-1. **Install Node.js.** Download the LTS version from [nodejs.org](https://nodejs.org/en/download) and run the installer.
-2. **Download MongoMan.** On this page, press the green **Code** button, then **Download ZIP**. Unzip it somewhere you'll find again.
-3. **Start it.**
-   - **Windows:** double-click `windows.cmd`. If Windows shows a warning, choose **More info**, then **Run anyway**.
+1. **Download it.** On the [releases page](https://github.com/KevinSiddhpura/MongoMan/releases/latest), choose the file that ends in `-windows.zip`. It's about 150 MB.
+2. **Unzip it.** Right-click the file and choose **Extract All**. Put the `MongoMan` folder somewhere you may save files, such as Documents, and not in Program Files.
+3. **Open `MongoMan.exe`** in that folder. If Windows shows a warning, choose **More info**, then **Run anyway**. It appears because the app isn't signed with a paid certificate.
 
-The first start takes about a minute. Your browser then opens by itself. Keep the small window open while you use the app. It lists what the app is doing, such as connections, copied collections and problems, and never shows passwords.
+Everything MongoMan keeps is inside that folder, so you can move it as a whole. Closing the window leaves MongoMan running next to the clock, so moves and automatic backups go on. Click its icon to open it again, or right-click it to quit. If you'd rather have it quit when you close the window, turn off **Keep running when I close the window** at the top of **Help**. It then asks first if something is still running.
+
+<details>
+<summary><b>Coming from the version that opens in your browser</b></summary>
+<br>
+
+1. If MongoMan starts when you sign in, turn that off in **Help**.
+2. Close the old MongoMan with the power button at the top of the page.
+3. Move the `data` and `Backups` folders from the old MongoMan folder into the new one, next to `MongoMan.exe`. MongoMan renames `Backups` to `backups` by itself. Do this before you open the new one for the first time.
+4. Open `MongoMan.exe`. Your connections, past moves and remembered passwords are there, as long as it's the same computer and Windows account. Choose your colours and text size once more, because those were kept by your browser.
+
+An automatic backup that saves in the old folder keeps doing so, until you choose another folder on the **Back up** page.
+
+You can also keep using the old version. It gets the same updates.
+
+</details>
 
 ## Save your connections
 
@@ -133,7 +147,7 @@ It also has:
 
 - **Back up in one click.** Save one database, or everything on a server, to a single compressed file. It holds documents, indexes, settings and views.
 - **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open, and a missed one is made the next time you open it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them.
-- **Easy to find.** Backups go in the `Backups` folder inside the MongoMan folder, unless you choose another one. Git ignores it, so your data is never published with the code. If you delete or replace the MongoMan folder, move your backups out first.
+- **Easy to find.** Backups go in the `backups` folder inside the MongoMan folder, unless you choose another one. If you delete or replace the MongoMan folder, move your backups out first.
 - **Restore anywhere.** Each backup is checked for damage as it's read. Collections that already exist are skipped, and you can restore a database under a new name.
 - **No lock-in.** Backups use MongoDB's own archive format, so they also work with the official tools: `mongorestore --gzip --archive="your file"`. Files made by `mongodump --archive` can be restored in MongoMan too.
 
@@ -165,7 +179,7 @@ Pick any collections, compress the files, limit how many documents to save, or e
 
 ## Start with your computer
 
-At the top of **Help**, turn on **Start MongoMan when I sign in to this computer**. It then runs without a window, so automatic backups happen on time. To see it, start MongoMan the usual way. To close it, press the power button at the top of the page. It's off until you turn it on. If you ever delete the MongoMan folder, turn it off first.
+At the top of **Help**, turn on **Start MongoMan when I sign in to this computer**. It then starts without a window, so automatic backups happen on time. To see it, click its icon next to the clock. It's off until you turn it on. If you move the MongoMan folder, turn it on again afterwards, and if you delete the folder, turn it off first.
 
 ## Updates
 
@@ -174,6 +188,7 @@ When there's a new version, MongoMan says so on the home screen. Press **Update 
 - **Your things stay.** Saved connections, passwords, past moves and backups aren't touched.
 - **It can go back.** If the new version doesn't start, the one from before is put back by itself.
 - **It's checked.** The download is compared with the fingerprint GitHub gives for it, and only used if they match.
+- **Now and then it needs a full download,** because it comes with a newer `MongoMan.exe`. MongoMan tells you. Quit it, then unzip the new download over the same folder. Your `data` and `backups` folders stay.
 - **It's your choice.** Nothing is installed until you press the button. To stop the daily check, turn it off at the top of **Help**. **Check for updates** at the bottom of every page checks right away.
 
 ## Accessibility
@@ -247,6 +262,17 @@ npm test       # runs every test against real, temporary MongoDB servers
 
 Both need `mongod` installed. If it isn't found, set `MONGOD` to its full path. Set `PORT` to use a port other than 4321.
 
+To work on the Windows app:
+
+```sh
+npm run desktop:install
+npm run desktop        # opens the window from the source
+npm run desktop:pack   # makes release/MongoMan and the .zip. Only on Windows
+node --test test/desktop/smoke.js   # tries out what was packed
+```
+
+Without the window, `npm start` opens the app in your browser.
+
 [How MongoMan is put together](docs/architecture.md) explains the folders and the rules the code keeps to. The engine is in `src`. The interface is in `ui`, made with React, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com). Its built files are in `public` and are part of the repository, so people who only use the app never have to build anything.
 
 To change the interface:
@@ -257,7 +283,7 @@ npm run ui:dev     # live preview. Run "npm start" next to it
 npm run ui:build   # writes the files in public. Commit them with your change
 ```
 
-To publish a new version, change `version` in `package.json`, then push a tag with the same number, such as `v1.1.0`. GitHub runs the tests, packs the app and publishes it, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
+To publish a new version, change `version` in `package.json`, then push a tag with the same number, such as `v1.1.0`. GitHub runs the tests, packs the update and the Windows app, tries that out and publishes both, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
 
 ## Made by
 

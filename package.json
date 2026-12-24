@@ -10,10 +10,14 @@
     "demo": "node test/demo.js",
     "test": "node --test --test-concurrency=4 --test-timeout=90000 \"test/**/*.test.js\"",
     "pack": "node scripts/pack.js",
+    "desktop": "npm --prefix desktop exec -- electron desktop/main.js",
+    "desktop:install": "npm --prefix desktop ci",
+    "desktop:pack": "node desktop/pack.js",
     "ui:install": "npm --prefix ui ci",
     "ui:build": "npm --prefix ui run build",
     "ui:dev": "npm --prefix ui run dev"
   },
+  "desktop": 1,
   "engines": {
     "node": ">=22.24.0"
   },

@@ -17,6 +17,10 @@ const system = { dark: media('(prefers-color-scheme: dark)'), reduce: media('(pr
 export const isDark = () => settings.theme === 'dark' || (settings.theme === 'system' && system.dark.matches);
 export const isStill = () => settings.motion === 'reduced' || (settings.motion === 'system' && system.reduce.matches);
 
+/** In the Windows app the top bar is also the top of the window, with the buttons of Windows in its corner. */
+export const inBar = Boolean(navigator.windowControlsOverlay?.visible);
+document.documentElement.toggleAttribute('data-bar', inBar);
+
 const listeners = new Set();
 function apply() {
   const el = document.documentElement;
@@ -26,6 +30,8 @@ function apply() {
     contrast: settings.contrast === 'high' || (settings.contrast === 'system' && system.contrast.matches) ? 'high' : 'normal',
     motion: isStill() ? 'reduced' : 'full', font: settings.font, caps: settings.caps, spacing: settings.spacing, targets: settings.targets, links: settings.links,
   });
+  // The Windows app gives the corner with its buttons this colour.
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(el).getPropertyValue('--background').trim());
 }
 export function change(patch) {
   settings = { ...settings, ...patch };
