@@ -7,7 +7,7 @@
   --ink: #12151b; --raised: #191d25; --line: #323844; --text: #f1f2f4; --quiet: #a4a9b3; --from: #dda56c; --to: #6fa3ff;
   --top: 3.5rem; --edge: clamp(1rem, 3.5vw, 3.5rem); --rail: 0rem; --pad: clamp(1.25rem, 2.6vw, 2.75rem);
   --wide: min(100vw - 2 * var(--edge) - var(--rail), 112rem);
-  --left: max(var(--edge), (100vw - 112rem) / 2);
+  --left: calc((100vw - var(--wide) - var(--rail)) / 2); /* The frame and the names beside it are centred together. */
 }
 * { box-sizing: border-box; margin: 0; }
 html { scroll-padding-top: var(--top); }
