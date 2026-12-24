@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useApp } from '@/lib/store';
 import { Field, Intro } from '@/components/common/bits';
 import { StartUp, Updates } from '@/components/common/update';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -47,10 +48,23 @@ const TOPICS = [
     ['What happens if my file has a mistake in it?', 'The whole file is checked first. If something can\'t be read, you\'re told which line it\'s on, and nothing is saved.'],
     ['How does it know what a column holds?', 'It looks at every value. A column only becomes numbers or dates if all its values are. Codes such as 007 stay text. You can change each column yourself.']]],
 ];
+/** The answers that are different in the Windows app, which has a window of its own instead of a browser. */
+const IN_APP = {
+  'Can I close the browser?': ['Can I close the window?', 'Yes. MongoMan stays next to the clock and goes on with its work. Click that icon to open it again, or right-click it to quit. If you\'d rather have it quit when you close the window, turn off "Keep running when I close the window" at the top of this page. It then asks first if something is still running.'],
+  'Can MongoMan start by itself?': ['Can MongoMan start by itself?', 'Yes. Turn on "Start MongoMan when I sign in to this computer" at the top of this page. It then starts without a window. Click its icon next to the clock to open it.'],
+  'What if a new version doesn\'t work?': ['What if a new version doesn\'t work?', 'If it doesn\'t start, MongoMan puts the version from before back by itself and tells you. Each download is also checked against the fingerprint GitHub gives for it, so a damaged one is never installed. Now and then a version needs a full download, because it comes with a newer MongoMan.exe. Then close MongoMan and unzip the new one over the same folder. Your data and backups folders stay.'],
+};
+/** Only the Windows app has these. */
+const ONLY_APP = [
+  ['Where does MongoMan keep my things?', 'In the data and backups folders, next to MongoMan.exe. To move MongoMan to another place, quit it and move the whole folder. If you start it when you sign in, turn that on again afterwards. Saved passwords only open for you, on this computer.'],
+  ['Where can I see what MongoMan did?', 'Right-click its icon next to the clock and choose Show log. Passwords are never in it.'],
+];
 export function Help() {
+  const { desktop } = useApp();
+  const topics = desktop ? TOPICS.map(([title, list], i) => [title, [...list.map((one) => IN_APP[one[0]] ?? one), ...(i ? [] : ONLY_APP)]]) : TOPICS;
   const [text, setText] = useState('');
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = TOPICS.map(([title, list]) => [title, list.filter(([q, a]) => words.every((w) => `${title} ${q} ${a}`.toLowerCase().includes(w)))]).filter(([, list]) => list.length);
+  const shown = topics.map(([title, list]) => [title, list.filter(([q, a]) => words.every((w) => `${title} ${q} ${a}`.toLowerCase().includes(w)))]).filter(([, list]) => list.length);
   return (
     <>
       <Intro title={<>Help <span className="text-to">and answers</span></>} art="help">Short answers to common questions.</Intro>

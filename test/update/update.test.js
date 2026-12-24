@@ -15,7 +15,7 @@ const tiny = (version, more = [], about = {}) => pack([
 ]);
 function home(version = '1.0.0') {
   const root = tempDir();
-  for (const [name, body] of [['package.json', JSON.stringify({ name: 'mongoman', version })], ['src/start.js', 'old'], ['src/gone.js', 'old'], ['public/index.html', 'old'], ['README.md', 'old'], ['data/connections.json', 'mine'], ['Backups/shop.archive.gz', 'mine'], ['notes.txt', 'mine']]) {
+  for (const [name, body] of [['package.json', JSON.stringify({ name: 'mongoman', version })], ['src/start.js', 'old'], ['src/gone.js', 'old'], ['public/index.html', 'old'], ['README.md', 'old'], ['data/connections.json', 'mine'], ['backups/shop.archive.gz', 'mine'], ['notes.txt', 'mine']]) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.writeFileSync(path.join(root, name), body);
   }
@@ -48,7 +48,7 @@ test('installing only replaces the app, and undoing brings everything back', asy
   await lay(root, tiny('1.1.0', [text('LICENSE', 'new')]));
   await install(root);
   const now = all(root);
-  for (const mine of ['data/connections.json=mine', 'Backups/shop.archive.gz=mine', 'notes.txt=mine', 'README.md=old', 'LICENSE=new', 'src/server.js=new']) assert.ok(now.includes(mine), mine);
+  for (const mine of ['data/connections.json=mine', 'backups/shop.archive.gz=mine', 'notes.txt=mine', 'README.md=old', 'LICENSE=new', 'src/server.js=new']) assert.ok(now.includes(mine), mine);
   assert.ok(!now.some((f) => f.startsWith('src/gone.js')), 'files the new version doesn\'t have are gone');
   assert.equal(await undo(root), true);
   assert.deepEqual(all(root), before);

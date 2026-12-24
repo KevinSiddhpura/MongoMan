@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Accessibility, ArrowUpRight, Check, ChevronDown, Menu, Moon, Power, Sun, X } from 'lucide-react';
 import { cn } from 'cn';
-import { change, isDark, isStill, useSettings } from '@/lib/settings';
-import { ACTIVE, api, ask, checkUpdate, go, goStep, jobProgress, set, showError, TASK, taskProgress, TITLES, useApp } from '@/lib/store';
+import { change, inBar, isDark, isStill, useSettings } from '@/lib/settings';
+import { ACTIVE, api, ask, checkUpdate, go, goStep, jobProgress, opens, set, showError, TASK, taskProgress, TITLES, useApp } from '@/lib/store';
 import { AUTHOR } from '@/lib/author';
 import { openAt } from '@/lib/places';
 import { BADGE, MENU, PAGE } from '@/lib/pages';
@@ -46,7 +46,7 @@ export function TopNav() {
   const { route, job } = useApp();
   useSettings();
   // The links fold into a menu in a narrow window, or when the text is made much larger.
-  const wide = useWide(74);
+  const wide = useWide(inBar ? 84 : 74);
   const [open, setOpen] = useState(false);
   const running = useRunning();
   useEffect(() => setOpen(false), [route, wide]);
@@ -64,7 +64,7 @@ export function TopNav() {
     </button>
   );
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-sm">
+    <header className="title-bar sticky top-0 z-40 border-b bg-background/95 backdrop-blur-sm">
       <div className="flex min-h-12 items-stretch">
         <a href="#/home" className="flex items-center gap-3 border-r px-5" aria-label="MongoMan, home">
           <img src="/icon.svg" alt="" className="size-7" /><span className="display text-base">MongoMan</span>
@@ -89,9 +89,9 @@ export function Footer() {
   const { update } = useApp();
   return (
     <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t px-10 py-5 text-sm text-muted-foreground">
-      <p>Made by <a href={AUTHOR.github} target="_blank" rel="noreferrer" aria-label={`${AUTHOR.name} on GitHub, opens in a new tab`} className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{AUTHOR.name}</a></p>
+      <p>Made by <a href={AUTHOR.github} target="_blank" rel="noreferrer" aria-label={`${AUTHOR.name} on GitHub, ${opens()}`} className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{AUTHOR.name}</a></p>
       {update && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><p>Version {update.version}</p>{update.latest && !update.work ? <a href="#/help" className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Version {update.latest.version} is ready</a> : !update.work && <Act size="sm" variant="outline" busy="Checking…" onAct={checkUpdate} onError={showError}>Check for updates</Act>}</div>}
-      <a href={AUTHOR.project} target="_blank" rel="noreferrer" aria-label="MongoMan on GitHub, opens in a new tab" className="flex items-center gap-1.5 text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">GitHub<ArrowUpRight className="size-4" aria-hidden="true" /></a>
+      <a href={AUTHOR.project} target="_blank" rel="noreferrer" aria-label={`MongoMan on GitHub, ${opens()}`} className="flex items-center gap-1.5 text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">GitHub<ArrowUpRight className="size-4" aria-hidden="true" /></a>
     </footer>
   );
 }

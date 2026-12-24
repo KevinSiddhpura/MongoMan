@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Int32 } from 'mongodb';
-import { backupFolder, BackupJob, Crc64, inspectBackup, RestoreJob } from '../../src/backup/backup.js';
+import { backupFolder, BackupJob, Crc64, inspectBackup, listBackups, RestoreJob } from '../../src/backup/backup.js';
+import { backupsIn } from '../../src/paths.js';
 import { inventory } from '../../src/shared/inventory.js';
 import { tempDir } from '../helpers/harness.js';
 import { dst, link, solo } from '../helpers/setup.js';
@@ -91,6 +92,27 @@ test('backups work both ways with the official MongoDB tools', { skip: !exe('mon
   assert.deepEqual(await raw(dst, 'shop', 'users'), await raw(solo, 'shop', 'users'));
 });
 
-test('backups go in the Backups folder inside the MongoMan folder unless another is chosen', () => {
-  assert.equal(backupFolder(), path.join(import.meta.dirname, '..', '..', 'Backups'));
+test('a folder with the old name, Backups, stays in use with everything in it', () => {
+  const home = tempDir();
+  fs.mkdirSync(path.join(home, 'Backups'));
+  fs.writeFileSync(path.join(home, 'Backups', 'shop.archive.gz'), 'mine');
+  const elsewhere = backupsIn(home, 'linux');
+  assert.equal(path.basename(elsewhere), 'Backups');
+  if (process.platform === 'win32') {
+    assert.equal(path.basename(backupsIn(home)), 'backups');
+    assert.deepEqual(fs.readdirSync(home), ['backups']);
+    assert.equal(fs.readFileSync(path.join(elsewhere, 'shop.archive.gz'), 'utf8'), 'mine', 'the old path still works');
+  }
+  assert.equal(path.basename(backupsIn(tempDir())), 'backups');
+  assert.equal(path.basename(backupsIn(path.join(home, 'nowhere'))), 'backups');
+});
+
+test('a backup known by two spellings is listed once on Windows', { skip: process.platform !== 'win32' }, () => {
+  const file = path.join(tempDir(), 'Shop.archive.gz');
+  fs.writeFileSync(file, 'x');
+  assert.equal(listBackups([file, file.toUpperCase()]).filter((b) => b.file.toLowerCase() === file.toLowerCase()).length, 1);
+});
+
+test('backups go in the backups folder inside the MongoMan folder unless another is chosen', () => {
+  assert.equal(backupFolder(), path.join(import.meta.dirname, '..', '..', 'backups'));
 });

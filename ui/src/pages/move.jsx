@@ -154,7 +154,7 @@ function Review({ checks, plan, close }) {
 
 // ---------- 4. copy ----------
 function Copy() {
-  const { job, rate } = useApp();
+  const { job, rate, desktop } = useApp();
   const p = jobProgress(job);
   const active = ACTIVE.includes(job.status);
   const copying = job.status === 'copying';
@@ -163,7 +163,7 @@ function Copy() {
   const act = (name) => async () => { await api(name, {}); await poll(); };
   const rows = copyRows(job, active);
   const text = {
-    copying: 'You can close this browser tab. The copy keeps going as long as the MongoMan window stays open.', indexing: 'All documents are copied. Large indexes can take a while.', paused: 'Your progress is saved. Resume whenever you like.',
+    copying: !desktop ? 'You can close this browser tab. The copy keeps going as long as the MongoMan window stays open.' : desktop.tray ? 'You can close this window. The copy keeps going, and the icon next to the clock brings the window back.' : 'You can go on working. If you close the window, MongoMan asks whether to keep copying.', indexing: 'All documents are copied. Large indexes can take a while.', paused: 'Your progress is saved. Resume whenever you like.',
     copied: job.verifyAfter ? 'Next, see whether both sides match.' : 'Next, make sure both sides match.', finishing: 'This usually takes up to 15 seconds.', syncing: 'There\'s no rush. It stays in sync for as long as MongoMan is open.',
   }[job.status];
   return (

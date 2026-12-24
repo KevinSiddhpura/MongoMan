@@ -1,4 +1,4 @@
-// Looks for a new version on GitHub, downloads it and checks it. Putting it in place happens in start.js, once this has closed.
+// Looks for a new version on GitHub, downloads it and checks it. Putting it in place happens in supervise.js, once this has closed.
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,9 +35,9 @@ export class Updater {
   #checking = null;
   #checkedAt = null;
 
-  /** `restart` closes the app for start.js. Without it, or in a copy somebody develops in, nothing can be installed. */
-  constructor({ root, dataDir, feed = FEED, files = FILES, restart = null, working = () => null, log = () => {} }) {
-    Object.assign(this, { root, feed, files, restart, working, log, file: path.join(dataDir, 'updates.json') });
+  /** `restart` closes the app for supervise.js, and `desktop` is the number of the Windows app this runs in. Without `restart`, or in a copy somebody develops in, nothing can be installed. */
+  constructor({ root, dataDir, feed = FEED, files = FILES, restart = null, desktop = null, working = () => null, log = () => {} }) {
+    Object.assign(this, { root, feed, files, restart, desktop, working, log, file: path.join(dataDir, 'updates.json') });
     this.version = readJson(path.join(root, 'package.json')).version;
     this.on = readJson(this.file).check !== false;
   }
@@ -142,8 +142,11 @@ export class Updater {
     if (NEEDED.some((name) => !files.some((f) => f.name === name))) throw wrong('Part of it is missing.');
     const about = JSON.parse(files.find((f) => f.name === 'package.json').body.toString('utf8'));
     if (about.name !== 'mongoman' || about.version !== version) throw wrong('It isn\'t the version it says it is.');
+    // An update replaces the app folder, not MongoMan.exe with the Node.js inside it.
+    const full = () => new Problem(`Version ${version} needs a full download`, 'It comes with a newer MongoMan.exe, which can\'t be replaced while it runs.', 'Nothing was changed. Download the Windows file from GitHub, close MongoMan, and unzip it over this folder. Your data and backups folders stay.');
+    if (this.desktop && about.desktop > this.desktop) throw full();
     const node = /(\d+\.\d+\.\d+)/.exec(about.engines?.node ?? '')?.[1];
-    if (node && newer(node, process.versions.node)) throw new Problem(`Version ${version} needs a newer Node.js`, `It needs ${node}, and this computer has ${process.versions.node}.`, 'Install the LTS version from nodejs.org, start MongoMan again, then update.');
+    if (node && newer(node, process.versions.node)) throw this.desktop ? full() : new Problem(`Version ${version} needs a newer Node.js`, `It needs ${node}, and this computer has ${process.versions.node}.`, 'Install the LTS version from nodejs.org, start MongoMan again, then update.');
     const { next } = places(this.root);
     fs.rmSync(next, { recursive: true, force: true });
     for (const { name, mode, body } of files) {

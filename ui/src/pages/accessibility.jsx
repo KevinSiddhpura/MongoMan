@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { change, chime, DEFAULTS, PRESETS, useSettings } from '@/lib/settings';
-import { say } from '@/lib/store';
+import { say, useApp } from '@/lib/store';
 import { Bar, Intro, Row, Section, useWide } from '@/components/common/bits';
 import { Segments } from '@/components/connections/server';
 import { Button } from '@/components/ui/button';
@@ -19,9 +19,10 @@ function Pick({ name, title, text, options }) {
 
 export function AccessibilityPage() {
   const roomy = useWide(100);
+  const { desktop } = useApp();
   return (
     <>
-      <Intro title={<>Make it <span className="text-to">comfortable</span></>} art="accessibility">Changes apply straight away, and are remembered in this browser.</Intro>
+      <Intro title={<>Make it <span className="text-to">comfortable</span></>} art="accessibility">Changes apply straight away, and are remembered {desktop ? 'on this computer' : 'in this browser'}.</Intro>
       <Section title="Quick set-ups">
         <Row>{Object.entries(PRESETS).map(([name, patch]) => <Button key={name} variant="outline" onClick={() => { change(patch); say(`${name} is on`); }}>{name}</Button>)}</Row>
         <p className="text-sm text-muted-foreground">Each one changes a few of the options below. You can combine them.</p>

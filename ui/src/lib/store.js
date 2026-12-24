@@ -7,7 +7,7 @@ export async function api(path, body) {
     method: body ? 'POST' : 'GET',
     headers: { 'x-mongoman': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body && JSON.stringify(body),
-  }).catch(() => { throw { title: 'MongoMan isn\'t running any more', detail: 'Its window may have been closed.', fix: 'Start it again, then reload this page. Your progress is saved.' }; });
+  }).catch(() => { throw { title: 'MongoMan isn\'t running any more', detail: state.desktop ? 'It may have been closed.' : 'Its window may have been closed.', fix: state.desktop ? 'Open MongoMan again. Your progress is saved.' : 'Start it again, then reload this page. Your progress is saved.' }; });
   const data = await res.json();
   if (!res.ok) throw data;
   return data;
@@ -15,7 +15,7 @@ export async function api(path, body) {
 
 const FRESH = { items: null, selected: new Set(), rename: {}, live: false, clash: 'skip', speed: 0, verifyAfter: 'full' };
 let state = {
-  loaded: false, closed: false, update: null, updateLater: null, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
+  loaded: false, closed: false, desktop: null, update: null, updateLater: null, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
 };
 const listeners = new Set();
 export const get = () => state;
@@ -23,6 +23,11 @@ export function set(patch) { state = { ...state, ...patch }; listeners.forEach((
 export const useApp = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, get);
 
 export const loadSaved = () => api('connections').then((saved) => set({ saved }), () => {});
+
+/** Only the Windows app has this: whether closing its window leaves MongoMan running. */
+const loadDesktop = () => api('desktop').then((desktop) => set({ desktop }), () => {});
+/** Where a link to another website goes, for people who can't see that happen. */
+export const opens = () => (state.desktop ? 'opens in your browser' : 'opens in a new tab');
 
 // ---------- moving around ----------
 const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'accessibility'];
@@ -90,7 +95,10 @@ let spoken = 0;
 function finishedNews(title, good) {
   say(title);
   chime(good);
-  if (window.Notification?.permission === 'granted' && document.hidden) new Notification('MongoMan', { body: title });
+  if (window.Notification?.permission === 'granted' && document.hidden) {
+    // The Windows app opens its hidden window when the page asks for itself.
+    new Notification('MongoMan', { body: title }).onclick = () => (state.desktop ? window.open('/') : window.focus());
+  }
 }
 function speakProgress(name, percent) {
   const every = Number(current().announce);
@@ -143,7 +151,7 @@ export async function loadUpdate() {
     if (before?.work) {
       gone ||= Date.now();
       if (Date.now() - gone < 120_000) set({ update: { ...before, work: { ...before.work, phase: 'restarting' } } });
-      else { set({ update: null }); showError({ title: 'MongoMan didn\'t come back', detail: 'It should have started again by now.', fix: 'Look at its window for a message. If it\'s closed, start MongoMan again, then reload this page.' }); }
+      else { set({ update: null }); showError({ title: 'MongoMan didn\'t come back', detail: 'It should have started again by now.', fix: state.desktop ? 'Close MongoMan and open it again. If that doesn\'t help, right-click its icon next to the clock and choose Show log.' : 'Look at its window for a message. If it\'s closed, start MongoMan again, then reload this page.' }); }
     }
   }
   updateTimer = setTimeout(loadUpdate, state.update?.work ? 700 : 60_000);
@@ -157,7 +165,7 @@ export async function checkUpdate() {
 export async function begin() {
   readRoute(true);
   window.addEventListener('hashchange', readRoute);
-  await Promise.all([poll(), loadSaved(), loadUpdate()]);
+  await Promise.all([poll(), loadSaved(), loadUpdate(), loadDesktop()]);
   const { job } = state;
   set({ loaded: true, ...(job ? { step: job.status === 'copied' ? 'verify' : 'copy' } : {}) });
   setInterval(() => { if (!state.closed && (state.job || state.task?.status === 'running')) poll(); }, 1000);

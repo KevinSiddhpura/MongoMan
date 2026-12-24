@@ -7,6 +7,8 @@ import { replaceFile } from './shared/list-file.js';
 
 const xml = (t) => t.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 
+const startup = (env) => path.join(env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+
 /** Where the file goes and what's in it. `mark` is how this copy of MongoMan recognises its own. */
 export function entry(root, { platform = process.platform, env = process.env, home = os.homedir(), node = process.execPath } = {}) {
   const start = path.join(root, 'src', 'start.js');
@@ -14,10 +16,11 @@ export function entry(root, { platform = process.platform, env = process.env, ho
   if (platform === 'win32') {
     if (!env.APPDATA) return null;
     const quote = (t) => `"${t.replaceAll('%', '%%')}"`;
+    const file = path.join(startup(env), 'MongoMan.cmd');
     const [n, s] = [quote(node), quote(start)];
     // Does nothing if the MongoMan folder is gone.
     const text = ['@echo off', 'chcp 65001 >nul', 'rem Starts MongoMan in the background when you sign in. Turn this off in MongoMan, under Help.', ...(port ? [`set "PORT=${port}"`] : []), `if not exist ${s} exit /b`, `if exist ${n} (${n} ${s} --background) else (node ${s} --background)`, 'exit', ''].join('\r\n');
-    return { file: path.join(env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'MongoMan.cmd'), text, mark: s };
+    return { file, text, mark: s };
   }
   if (platform === 'darwin') {
     const s = `<string>${xml(start)}</string>`;
@@ -54,5 +57,31 @@ export class Login {
   turn(on) {
     if (on) { fs.mkdirSync(path.dirname(this.entry.file), { recursive: true }); replaceFile(this.entry.file, this.entry.text); }
     else if (this.view().on) fs.rmSync(this.entry.file, { force: true });
+  }
+}
+
+/**
+ * The same for the Windows app: a shortcut to MongoMan.exe, so Windows lists it with its own name and icon.
+ * `make(file)` writes that shortcut. Only the window's process can, so server.js asks it to.
+ */
+export class AppLogin {
+  constructor(exe, make, { env = process.env } = {}) {
+    Object.assign(this, { exe, make, folder: env.APPDATA ? startup(env) : null });
+    if (this.folder) [this.file, this.script] = ['MongoMan.lnk', 'MongoMan.cmd'].map((name) => path.join(this.folder, name));
+  }
+  view() {
+    if (!this.folder) return { can: false, on: false, other: false };
+    let now = null;
+    try { now = fs.readFileSync(this.file); } catch { /* It's off. */ }
+    const on = Boolean(now?.includes(Buffer.from(this.exe, 'utf16le')));
+    // A copy that runs in a console has a script there instead.
+    return { can: true, on, other: !on && (now !== null || fs.existsSync(this.script)) };
+  }
+  async turn(on) {
+    if (on) {
+      fs.mkdirSync(this.folder, { recursive: true });
+      await this.make(this.file);
+      fs.rmSync(this.script, { force: true }); // Otherwise two would start.
+    } else if (this.view().on) fs.rmSync(this.file, { force: true });
   }
 }

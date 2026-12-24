@@ -8,8 +8,27 @@ permissions:
 jobs:
   test:
     uses: ./.github/workflows/test.yml
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+      - run: npm run desktop:install
+      - run: npm run desktop:pack
+      - name: Try out what was packed
+        run: node --test --test-timeout=120000 test/desktop/smoke.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: release/*-windows.zip
+          if-no-files-found: error
+          compression-level: 0
   publish:
-    needs: test
+    needs: [test, windows]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -21,7 +40,11 @@ jobs:
           node-version: 24
       - run: npm ci --omit=dev
       - run: npm run pack
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: release
       - name: Publish
-        run: gh release create "$GITHUB_REF_NAME" release/*.tar.gz --verify-tag --title "MongoMan ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/*-windows.zip --verify-tag --title "MongoMan ${GITHUB_REF_NAME#v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

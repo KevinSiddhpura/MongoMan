@@ -1,7 +1,13 @@
 // A pretend GitHub on this computer, for testing updates.
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { after } from 'node:test';
+import { pack } from '../../src/update/archive.js';
+import { PARTS } from '../../src/update/install.js';
+
+const ROOT = path.join(import.meta.dirname, '../..');
 
 /** Things to stop once the tests in a file are done. */
 export const running = new Set();
@@ -24,3 +30,10 @@ export async function release(version, packed, { digest = createHash('sha256').u
   return { base, asked, feed: `${base}/latest`, files: `${base}/` };
 }
 export const text = (name, body) => ({ name, body: Buffer.from(body) });
+/** This project as a release, with another version number and, if asked, other files. */
+export function packApp(version, change = {}) {
+  const walk = (name) => (fs.statSync(path.join(ROOT, name)).isDirectory() ? fs.readdirSync(path.join(ROOT, name)).flatMap((f) => (f === '.bin' ? [] : walk(`${name}/${f}`))) : [{ name, body: fs.readFileSync(path.join(ROOT, name)) }]);
+  const about = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const other = { 'package.json': JSON.stringify({ ...about, version }), ...change };
+  return pack(PARTS.flatMap(walk).map((f) => (other[f.name] === undefined ? f : text(f.name, other[f.name]))));
+}
