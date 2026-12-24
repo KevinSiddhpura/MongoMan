@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MongoMan: MongoDB without the command line</title>
+<meta name="description" content="A free Windows app for people who use MongoDB but would rather not type commands. Look through your data, move it between servers, keep backups, and bring files in or out.">
+<meta name="theme-color" content="#12151b">
+<link rel="canonical" href="https://kevinsiddhpura.github.io/MongoMan/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MongoMan: MongoDB without the command line">
+<meta property="og:description" content="A free Windows app for people who use MongoDB but would rather not type commands.">
+<meta property="og:url" content="https://kevinsiddhpura.github.io/MongoMan/">
+<meta property="og:image" content="https://kevinsiddhpura.github.io/MongoMan/images/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.svg">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="script.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="brand" href="#main"><img src="images/icon.svg" alt="" width="30" height="30">MongoMan</a>
+  <nav aria-label="On this page">
+    <a href="#look">What it does</a>
+    <a href="#safe">Safety</a>
+    <a href="#start">Get started</a>
+    <a href="https://github.com/KevinSiddhpura/MongoMan">GitHub</a>
+  </nav>
+  <a class="get" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest">Download</a>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero" data-name="MongoMan" data-shape="mark">
+    <div class="words">
+      <h1>MongoDB, without the <em>command line.</em></h1>
+      <p>A free Windows app for people who use MongoDB but would rather not type commands. You fill in a form and press a button. If something goes wrong, it explains what and how to fix it.</p>
+      <a class="button" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest">Download for Windows</a>
+      <p class="small">64-bit Windows 10 or 11. About 150 MB, with nothing else to install.</p>
+    </div>
+    <div class="stage"><img src="images/icon.svg" alt="" width="300" height="300"></div>
+  </section>
+
+  <section id="look" class="job" data-name="Look up" data-shape="look" aria-labelledby="look-title">
+    <div class="pin">
+      <p class="bar"><span>01 / <b>Look up</b></span></p>
+      <div class="words">
+        <h2 id="look-title">Find it <em>without a query.</em></h2>
+        <div class="typed"><p>You'd type this</p><pre tabindex="0"><code>db.orders.find({ status: "open" }).sort({ placed: -1 }).limit(20)</code></pre></div>
+        <p>Pick a field, a comparison and a value. See the results as a list or a table, and save the searches you use often.</p>
+      </div>
+      <div class="stage"><img src="images/explore.webp" width="1600" height="1000" alt="MongoMan showing open orders in a table, with the search written as three boxes: status, is, open"></div>
+    </div>
+  </section>
+
+  <section id="move" class="job" data-name="Move" data-shape="move" aria-labelledby="move-title">
+    <div class="pin">
+      <p class="bar"><span>02 / <b>Move</b></span></p>
+      <div class="words">
+        <h2 id="move-title">Change servers, <em>keep running.</em></h2>
+        <div class="typed"><p>You'd type this</p><pre tabindex="0"><code>mongodump <span>--uri="mongodb://old.example"</span> <span>--archive</span> | mongorestore <span>--uri="mongodb+srv://new.example"</span> <span>--archive</span></code></pre></div>
+        <p>Connect both servers and choose what to copy. MongoMan keeps them in sync while your app runs, then compares both sides to show that everything arrived.</p>
+      </div>
+      <div class="stage"><img src="images/sync.webp" width="1600" height="1000" alt="MongoMan with two servers in sync, and three steps for switching over"></div>
+    </div>
+  </section>
+
+  <section id="backup" class="job" data-name="Back up" data-shape="backup" aria-labelledby="backup-title">
+    <div class="pin">
+      <p class="bar"><span>03 / <b>Back up</b></span></p>
+      <div class="words">
+        <h2 id="backup-title">A backup <em>every night.</em></h2>
+        <div class="typed"><p>You'd type this, then set up something to run it each night</p><pre tabindex="0"><code>mongodump <span>--uri="mongodb://shop.example"</span> <span>--db=shop</span> <span>--gzip</span> <span>--archive=shop.archive.gz</span></code></pre></div>
+        <p>Press one button for a backup now, or choose a time and how many to keep. Old ones are only deleted after the new one has been checked.</p>
+      </div>
+      <div class="stage"><img src="images/backup.webp" width="1600" height="1000" alt="The Back up page, with a choice of server and a button for each database"></div>
+    </div>
+  </section>
+
+  <section id="health" class="job" data-name="Health" data-shape="health" aria-labelledby="health-title">
+    <div class="pin">
+      <p class="bar"><span>04 / <b>Health</b></span></p>
+      <div class="words">
+        <h2 id="health-title">See <em>why it's slow.</em></h2>
+        <div class="typed"><p>You'd type this</p><pre tabindex="0"><code>db.currentOp({ active: true, secs_running: { $gt: 1 } })</code></pre></div>
+        <p>Memory, connections, load, disk space and slow operations for all your saved servers. Each figure says whether it's a problem, and what to do about it.</p>
+      </div>
+      <div class="stage"><img src="images/health.webp" width="1600" height="1000" alt="The Health page, with four servers doing fine and the figures of one of them"></div>
+    </div>
+  </section>
+
+  <section id="import" class="job" data-name="Import" data-shape="import" aria-labelledby="import-title">
+    <div class="pin">
+      <p class="bar"><span>05 / <b>Import</b></span></p>
+      <div class="words">
+        <h2 id="import-title">Spreadsheet in, <em>documents out.</em></h2>
+        <div class="typed"><p>You'd type this</p><pre tabindex="0"><code>mongoimport <span>--uri="mongodb://shop.example"</span> <span>--db=shop</span> <span>--collection=customers</span> <span>--type=csv</span> <span>--headerline</span> <span>--file=customers.csv</span></code></pre></div>
+        <p>See the first documents the way they'll be saved, and rename or leave out columns first. The whole file is checked, so one mistake doesn't leave you with half of it.</p>
+      </div>
+      <div class="stage"><img src="images/import.webp" width="1600" height="1000" alt="The Import screen, with the columns of a CSV file and what each of them holds"></div>
+    </div>
+  </section>
+
+  <section id="more" class="more" data-name="And more" aria-labelledby="more-title">
+    <p class="bar"><span>06 / <b>And more</b></span></p>
+    <h2 id="more-title">All the <em>other jobs.</em></h2>
+    <ul>
+      <li>Change or delete thousands of documents at once, after showing you what will happen</li>
+      <li>Restore a backup on any server, without replacing what's there</li>
+      <li>Copy users and roles, with the passwords they have now</li>
+      <li>Export to CSV, JSON, JSON Lines or BSON</li>
+      <li>Build aggregations step by step, with an example for each step</li>
+      <li>Work with MongoDB 4.4 to 9.0, on your computer, on a server or in Atlas</li>
+    </ul>
+    <p class="small">The shop, its customers and its server addresses in the pictures are made up.</p>
+  </section>
+
+  <section id="safe" class="safe" data-name="Safety" data-shape="lock" aria-labelledby="safe-title">
+    <p class="bar"><span>07 / <b>Safety</b></span></p>
+    <div class="lead"><h2 id="safe-title">Careful with <em>your data.</em></h2><div class="stage"></div></div>
+    <dl>
+      <div><dt>Looking can't break anything</dt><dd>Exploring is read-only until you turn on <b>Allow changes</b>, and it turns off again each time you connect.</dd></div>
+      <div><dt>Nothing is replaced by surprise</dt><dd>A restore or an import never replaces what's there. A move only does if you type "replace" to confirm.</dd></div>
+      <div><dt>Passwords stay on your computer</dt><dd>They're forgotten when you quit. If you ask MongoMan to remember one, it's encrypted, and only your Windows account can open it.</dd></div>
+      <div><dt>It doesn't report on you</dt><dd>It only talks to the servers you connect. Once a day it asks GitHub for the newest version, and you can turn that off.</dd></div>
+    </dl>
+  </section>
+
+  <section id="start" class="start" data-name="Get started" data-shape="mark" aria-labelledby="start-title">
+    <p class="bar"><span>08 / <b>Get started</b></span></p>
+    <div class="lead"><div><h2 id="start-title">Ready in <em>three steps.</em></h2><a class="button" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest">Download for Windows</a></div><div class="stage"></div></div>
+    <ol>
+      <li><h3>Download it</h3><p>On the releases page, choose the file that ends in <code>-windows.zip</code>.</p></li>
+      <li><h3>Unzip it</h3><p>Right-click the file and choose <b>Extract All</b>. Put the folder somewhere like Documents, not in Program Files.</p></li>
+      <li><h3>Open MongoMan.exe</h3><p>If Windows shows a warning, choose <b>More info</b>, then <b>Run anyway</b>. It appears because the app isn't signed with a paid certificate.</p></li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <p>Made by <a href="https://github.com/KevinSiddhpura">Kevin Siddhpura</a>. Free and open source, under the <a href="https://github.com/KevinSiddhpura/MongoMan/blob/main/LICENSE">MIT licence</a>. The fonts have <a href="https://github.com/KevinSiddhpura/MongoMan/blob/main/public/licenses.txt">their own</a>.</p>
+  <p><a href="https://github.com/KevinSiddhpura/MongoMan/issues/new">Report a problem</a></p>
+  <p>MongoMan isn't connected to MongoDB, Inc.</p>
+</footer>
+</body>
+</html>
