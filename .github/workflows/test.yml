@@ -24,7 +24,9 @@ jobs:
       - name: Download MongoDB ${{ matrix.mongodb }}
         run: |
           curl -fsSL "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-${{ matrix.mongodb }}.tgz" | tar xz -C "$RUNNER_TEMP"
-          echo "MONGOD=$RUNNER_TEMP/mongodb-linux-x86_64-ubuntu2204-${{ matrix.mongodb }}/bin/mongod" >> "$GITHUB_ENV"
+          bin="$RUNNER_TEMP/mongodb-linux-x86_64-ubuntu2204-${{ matrix.mongodb }}/bin"
+          echo "MONGOD=$bin/mongod" >> "$GITHUB_ENV"
+          echo "MONGOS=$bin/mongos" >> "$GITHUB_ENV"
       - run: npm test
   interface:
     runs-on: ubuntu-22.04

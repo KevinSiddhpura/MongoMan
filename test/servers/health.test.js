@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
@@ -92,10 +92,11 @@ test('a real server: figures, a slow search without its values, and a user who m
   await assert.rejects(health({ client: new MongoClient(db.uri, { serverSelectionTimeoutMS: 500 }), uri: db.uri, info: {} }), (e) => { assert.ok(e.title, String(e)); return true; });
 });
 
-test('a sharded cluster says what it can', async () => {
+test('a sharded cluster says what it can', async (t) => {
+  const exe = process.env.MONGOS ?? (process.platform === 'win32' ? path.join('C:/Program Files/MongoDB/Server', '9.0', 'bin', 'mongos.exe') : 'mongos');
+  if (spawnSync(exe, ['--version'], { windowsHide: true }).error) return t.skip('This needs mongos. Set MONGOS to its full path.');
   const [config, shard] = await Promise.all([startMongod({ replSet: 'cfg', args: ['--configsvr'] }), startMongod({ replSet: 'sh1', args: ['--shardsvr'] })]);
   const port = config.port > 60000 ? config.port - 7 : config.port + 7;
-  const exe = process.env.MONGOS ?? (process.platform === 'win32' ? path.join('C:/Program Files/MongoDB/Server', '9.0', 'bin', 'mongos.exe') : 'mongos');
   const router = spawn(exe, ['--configdb', `cfg/${config.addr}`, '--port', String(port), '--bind_ip', '127.0.0.1'], { windowsHide: true, stdio: 'ignore' });
   let l;
   try {
