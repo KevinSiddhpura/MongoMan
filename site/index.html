@@ -28,7 +28,7 @@
     <a href="#start">Get started</a>
     <a href="https://github.com/KevinSiddhpura/MongoMan">GitHub</a>
   </nav>
-  <a class="get" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest">Download</a>
+  <a class="get" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest"><span class="computer">Download</span><span class="handheld">GitHub Release</span></a>
 </header>
 
 <main id="main" tabindex="-1">
@@ -36,8 +36,10 @@
     <div class="words">
       <h1>MongoDB, without the <em>command line.</em></h1>
       <p>A free Windows app for people who use MongoDB but would rather not type commands. You fill in a form and press a button. If something goes wrong, it explains what and how to fix it.</p>
-      <a class="button" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest">Download for Windows</a>
+      <button type="button" class="button send" hidden>Send it to my computer</button>
+      <a class="button" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest"><span class="computer">Download for Windows</span><span class="handheld">GitHub Release</span></a>
       <p class="small">64-bit Windows 10 or 11. About 150 MB, with nothing else to install.</p>
+      <p class="sent" role="status"></p>
     </div>
     <div class="stage"><img src="images/icon.svg" alt="" width="300" height="300"></div>
   </section>
@@ -47,10 +49,10 @@
       <p class="bar"><span>01 / <b>Look up</b></span></p>
       <div class="words">
         <h2 id="look-title">Find it <em>without a query.</em></h2>
-        <div class="typed"><p>You'd type this</p><pre tabindex="0"><code>db.orders.find({ status: "open" }).sort({ placed: -1 }).limit(20)</code></pre></div>
+        <div class="typed"><p>Without MongoMan, you'd type this</p><pre tabindex="0"><code>db.orders.find({ status: "open" }).sort({ placed: -1 }).limit(20)</code></pre></div>
         <p>Pick a field, a comparison and a value. See the results as a list or a table, and save the searches you use often.</p>
       </div>
-      <div class="stage"><img src="images/explore.webp" width="1600" height="1000" alt="MongoMan showing open orders in a table, with the search written as three boxes: status, is, open"></div>
+      <div class="stage"><picture><source media="(max-width: 60rem)" srcset="images/phone/explore.webp" width="900" height="900"><img src="images/explore.webp" width="1600" height="1000" alt="MongoMan showing open orders in a table, with the search written as three boxes: status, is, open"></picture></div>
     </div>
   </section>
 
@@ -59,10 +61,10 @@
       <p class="bar"><span>02 / <b>Move</b></span></p>
       <div class="words">
         <h2 id="move-title">Change servers, <em>keep running.</em></h2>
-        <div class="typed"><p>You'd type this</p><pre tabindex="0"><code>mongodump <span>--uri="mongodb://old.example"</span> <span>--archive</span> | mongorestore <span>--uri="mongodb+srv://new.example"</span> <span>--archive</span></code></pre></div>
+        <div class="typed"><p>Without MongoMan, you'd type this</p><pre tabindex="0"><code>mongodump <span>--uri="mongodb://old.example"</span> <span>--archive</span> | mongorestore <span>--uri="mongodb+srv://new.example"</span> <span>--archive</span></code></pre></div>
         <p>Connect both servers and choose what to copy. MongoMan keeps them in sync while your app runs, then compares both sides to show that everything arrived.</p>
       </div>
-      <div class="stage"><img src="images/sync.webp" width="1600" height="1000" alt="MongoMan with two servers in sync, and three steps for switching over"></div>
+      <div class="stage"><picture><source media="(max-width: 60rem)" srcset="images/phone/sync.webp" width="900" height="900"><img src="images/sync.webp" width="1600" height="1000" alt="MongoMan with two servers in sync, and three steps for switching over"></picture></div>
     </div>
   </section>
 
@@ -71,10 +73,10 @@
       <p class="bar"><span>03 / <b>Back up</b></span></p>
       <div class="words">
         <h2 id="backup-title">A backup <em>every night.</em></h2>
-        <div class="typed"><p>You'd type this, then set up something to run it each night</p><pre tabindex="0"><code>mongodump <span>--uri="mongodb://shop.example"</span> <span>--db=shop</span> <span>--gzip</span> <span>--archive=shop.archive.gz</span></code></pre></div>
+        <div class="typed"><p>Without MongoMan, you'd type this, then set up something to run it each night</p><pre tabindex="0"><code>mongodump <span>--uri="mongodb://shop.example"</span> <span>--db=shop</span> <span>--gzip</span> <span>--archive=shop.archive.gz</span></code></pre></div>
         <p>Press one button for a backup now, or choose a time and how many to keep. Old ones are only deleted after the new one has been checked.</p>
       </div>
-      <div class="stage"><img src="images/backup.webp" width="1600" height="1000" alt="The Back up page, with a choice of server and a button for each database"></div>
+      <div class="stage"><picture><source media="(max-width: 60rem)" srcset="images/phone/backup.webp" width="900" height="900"><img src="images/backup.webp" width="1600" height="1000" alt="The Back up page, with a choice of server and a button for each database"></picture></div>
     </div>
   </section>
 
@@ -83,10 +85,10 @@
       <p class="bar"><span>04 / <b>Health</b></span></p>
       <div class="words">
         <h2 id="health-title">See <em>why it's slow.</em></h2>
-        <div class="typed"><p>You'd type this</p><pre tabindex="0"><code>db.currentOp({ active: true, secs_running: { $gt: 1 } })</code></pre></div>
+        <div class="typed"><p>Without MongoMan, you'd type this</p><pre tabindex="0"><code>db.currentOp({ active: true, secs_running: { $gt: 1 } })</code></pre></div>
         <p>Memory, connections, load, disk space and slow operations for all your saved servers. Each figure says whether it's a problem, and what to do about it.</p>
       </div>
-      <div class="stage"><img src="images/health.webp" width="1600" height="1000" alt="The Health page, with four servers doing fine and the figures of one of them"></div>
+      <div class="stage"><picture><source media="(max-width: 60rem)" srcset="images/phone/health.webp" width="900" height="900"><img src="images/health.webp" width="1600" height="1000" alt="The Health page, with four servers doing fine and the figures of one of them"></picture></div>
     </div>
   </section>
 
@@ -95,10 +97,10 @@
       <p class="bar"><span>05 / <b>Import</b></span></p>
       <div class="words">
         <h2 id="import-title">Spreadsheet in, <em>documents out.</em></h2>
-        <div class="typed"><p>You'd type this</p><pre tabindex="0"><code>mongoimport <span>--uri="mongodb://shop.example"</span> <span>--db=shop</span> <span>--collection=customers</span> <span>--type=csv</span> <span>--headerline</span> <span>--file=customers.csv</span></code></pre></div>
+        <div class="typed"><p>Without MongoMan, you'd type this</p><pre tabindex="0"><code>mongoimport <span>--uri="mongodb://shop.example"</span> <span>--db=shop</span> <span>--collection=customers</span> <span>--type=csv</span> <span>--headerline</span> <span>--file=customers.csv</span></code></pre></div>
         <p>See the first documents the way they'll be saved, and rename or leave out columns first. The whole file is checked, so one mistake doesn't leave you with half of it.</p>
       </div>
-      <div class="stage"><img src="images/import.webp" width="1600" height="1000" alt="The Import screen, with the columns of a CSV file and what each of them holds"></div>
+      <div class="stage"><picture><source media="(max-width: 60rem)" srcset="images/phone/import.webp" width="900" height="900"><img src="images/import.webp" width="1600" height="1000" alt="The Import screen, with the columns of a CSV file and what each of them holds"></picture></div>
     </div>
   </section>
 
@@ -129,7 +131,7 @@
 
   <section id="start" class="start" data-name="Get started" data-shape="mark" aria-labelledby="start-title">
     <p class="bar"><span>08 / <b>Get started</b></span></p>
-    <div class="lead"><div><h2 id="start-title">Ready in <em>three steps.</em></h2><a class="button" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest">Download for Windows</a></div><div class="stage"></div></div>
+    <div class="lead"><div><h2 id="start-title">Ready in <em>three steps.</em></h2><button type="button" class="button send" hidden>Send it to my computer</button><a class="button" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest"><span class="computer">Download for Windows</span><span class="handheld">GitHub Release</span></a></div><div class="stage"></div></div>
     <ol>
       <li><h3>Download it</h3><p>On the releases page, choose the file that ends in <code>-windows.zip</code>.</p></li>
       <li><h3>Unzip it</h3><p>Right-click the file and choose <b>Extract All</b>. Put the folder somewhere like Documents, not in Program Files.</p></li>

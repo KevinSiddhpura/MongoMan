@@ -1,8 +1,9 @@
 // Each part plays once when it comes into view: loose squares gather into a shape for the job, cover the place of
-// its picture, and let go again once the picture is there. Without room for it, or for people who turned movement
-// off, the page is plain.
+// its picture, and let go again once the picture is there. On phones that happens inside the place of the picture.
+// For people who turned movement off, the page is plain.
 const root = document.documentElement;
 const roomy = window.matchMedia('(min-width: 68rem) and (min-height: 36rem) and (prefers-reduced-motion: no-preference)');
+const narrow = window.matchMedia('(max-width: 60rem) and (prefers-reduced-motion: no-preference)');
 const [BLUE, AMBER, WHITE] = ['#6fa3ff', '#dda56c', '#f1f2f4'];
 const [COLUMNS, ROWS] = [32, 20]; // As wide and high as a picture.
 const COUNT = COLUMNS * ROWS;
@@ -193,9 +194,110 @@ function frame(now) {
   for (let i = 0; i < steps; i++) { draw.fillStyle = i < done - 1 ? BLUE : i < done ? AMBER : '#2a303b'; draw.fillRect(width - 14, top + 6 + i * 14, 6, 6); }
 }
 
+// ---------- phones: every part has its own squares, so they never lag behind the scrolling ----------
+const SIDE = 20; // Squares along each side of a picture.
+let watcher = null;
+function playSmall(part) {
+  const { el, stage, shape, job, moves } = part;
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  stage.querySelector('canvas')?.remove();
+  stage.append(canvas);
+  const draw = canvas.getContext('2d');
+  const accent = getComputedStyle(el).getPropertyValue('--accent').trim() || BLUE;
+  const own = moves ? BLUE : accent; // A move keeps both colours: from orange to blue.
+  const count = job ? SIDE * SIDE : shape.list.length + 24;
+  const dots = squares.slice(0, count).map((s, i) => ({ ...s, place: i, cover: s.cover === BLUE ? own : s.cover }));
+  for (let i = count - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [dots[i].place, dots[j].place] = [dots[j].place, dots[i].place]; }
+  const long = job ? PLAY : GATHER * 1.3;
+  let time = 0;
+  let last = performance.now();
+  const step = (now) => {
+    if (!canvas.isConnected) return;
+    const [width, height] = [stage.clientWidth, stage.clientHeight];
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) { canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale); }
+    draw.setTransform(scale, 0, 0, scale, 0, 0);
+    draw.clearRect(0, 0, width, height);
+    time += Math.min(now - last, 50);
+    last = now;
+    const p = clamp(time / long);
+    const [gather, sent, spread, free] = job ? [ease(0, 0.32, p), ease(0.26, 0.58, p), ease(0.54, 0.8, p), ease(0.8, 1, p)] : [p, 0, 0, 0];
+    if (job && p >= 0.8) el.classList.add('shown');
+    const size = Math.min((width * 0.8) / shape.w, (height * 0.86) / shape.h, 22);
+    const [x, y] = [(width - shape.w * size) / 2, (height - shape.h * size) / 2];
+    if (moves) {
+      draw.strokeStyle = '#3b4250';
+      draw.globalAlpha = gather * (1 - spread);
+      for (const [cx, cy] of shape.list) for (const over of [0, 18]) draw.strokeRect(x + (cx + over) * size + 1, y + cy * size + 1, size - 3, size - 3);
+    }
+    dots.forEach((s, i) => {
+      const cell = shape.list[i];
+      const near = cell ? ease(s.late * 0.45, 0.55 + s.late * 0.45, gather) : 0;
+      let at = [s.x * width, s.y * height];
+      let side = s.size;
+      let colour = s.loose === BLUE ? own : s.loose;
+      let alpha = cell ? 0.6 : 0.35;
+      if (cell) {
+        let [cx, cy, c] = cell;
+        if (moves) { const k = i / shape.list.length; const t = ease(k * 0.7, k * 0.7 + 0.3, sent); cx += 18 * t; cy += Math.sin(t * Math.PI) * (s.late - 0.5) * 5; if (t > 0.5) c = BLUE; }
+        at = [mix(at[0], x + cx * size, near), mix(at[1], y + cy * size, near)];
+        side = mix(side, size - 1, near);
+        alpha = mix(alpha, 1, near);
+        if (near > 0.35) colour = c === BLUE && el.classList.contains('hero') ? BLUE : c === BLUE ? own : c;
+      }
+      const over = ease(s.late * 0.4, 0.6 + s.late * 0.4, spread);
+      if (over > 0) {
+        const cover = width / SIDE;
+        const full = mix(side, cover + 0.8, over) * (1 - ease(s.late * 0.6, 0.4 + s.late * 0.6, free));
+        const inset = free ? (cover + 0.8 - full) / 2 : 0;
+        at = [mix(at[0], (s.place % SIDE) * cover, over) + inset, mix(at[1], Math.floor(s.place / SIDE) * cover, over) + inset];
+        side = full;
+        alpha = mix(alpha, 1, over);
+        if (over > 0.6) colour = s.cover;
+      }
+      if (side < 0.2) return;
+      draw.globalAlpha = alpha;
+      draw.fillStyle = colour;
+      draw.fillRect(at[0], at[1], side, side);
+    });
+    if (p < 1) requestAnimationFrame(step); else if (job) canvas.remove();
+  };
+  requestAnimationFrame(step);
+}
+function arrangeSmall(on) {
+  watcher?.disconnect();
+  root.classList.toggle('phone', on);
+  for (const { el, stage } of parts) { stage?.querySelector('canvas')?.remove(); el.classList.remove('shown'); }
+  if (!on) return;
+  watcher = new IntersectionObserver((seen) => {
+    for (const { target, isIntersecting } of seen) if (isIntersecting) { watcher.unobserve(target); playSmall(parts.find((p) => p.stage === target)); }
+  }, { threshold: 0.35 });
+  for (const { stage, shape, el } of parts) if (shape && el.id !== 'start') watcher.observe(stage);
+}
+parts[0].stage.addEventListener('click', () => { if (root.classList.contains('phone')) playSmall(parts[0]); });
+
+// MongoMan runs on Windows, so on a phone the useful thing is to send the link to a computer.
+if (window.matchMedia('(pointer: coarse)').matches && !/Windows/.test(navigator.userAgent) && (navigator.share || navigator.clipboard)) {
+  const said = document.querySelector('.sent');
+  for (const button of document.querySelectorAll('.send')) {
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const link = document.querySelector('link[rel=canonical]').href;
+      try {
+        if (navigator.share) { await navigator.share({ title: 'MongoMan', text: 'MongoDB without the command line, for Windows', url: link }); return; }
+        await navigator.clipboard.writeText(link);
+        button.textContent = 'Link copied';
+        said.textContent = 'Paste it in a message to yourself, then open it on your computer.';
+      } catch (e) { if (e.name !== 'AbortError') said.textContent = `Open ${link.replace('https://', '')} on your computer.`; }
+    });
+  }
+}
+
 function arrange() {
   cancelAnimationFrame(running);
   root.classList.toggle('live', roomy.matches);
+  arrangeSmall(narrow.matches);
   if (!roomy.matches) { canvas.remove(); rail.remove(); return; }
   document.body.append(canvas, rail);
   before = performance.now();
@@ -204,4 +306,5 @@ function arrange() {
   running = requestAnimationFrame(frame);
 }
 roomy.addEventListener('change', arrange);
+narrow.addEventListener('change', arrange);
 arrange();
