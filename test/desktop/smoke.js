@@ -18,7 +18,7 @@ const left = (home) => spawnSync(path.join(windows, 'System32/WindowsPowerShell/
 after(() => { for (const home of made) { for (const id of left(home)) try { process.kill(id); } catch { /* gone */ } fs.rmSync(path.dirname(home), { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }); } });
 
 function unzipped() {
-  const home = path.join(tempDir(), 'My 100% apps é & co', 'MongoMan');
+  const home = path.join(tempDir(), 'My 100% apps é મોંગો & co', 'MongoMan');
   fs.cpSync(PACKED, home, { recursive: true });
   made.push(home);
   return home;

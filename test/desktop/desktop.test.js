@@ -52,33 +52,24 @@ test('the page and the window can ask for the setting, but only in the Windows a
   }
 });
 
-test('starting at sign-in uses a shortcut with the name and icon of MongoMan.exe', { skip: process.platform !== 'win32' && 'Shortcuts are for Windows' }, async () => {
+test('starting at sign-in uses one shortcut to MongoMan.exe, and leaves another copy\'s alone', async () => {
   const env = { APPDATA: tempDir() };
-  const home = path.join(tempDir(), '100% me & $co é');
-  fs.mkdirSync(home);
-  const exe = path.join(home, 'MongoMan.exe');
-  fs.writeFileSync(exe, '');
   const folder = path.join(env.APPDATA, 'Microsoft/Windows/Start Menu/Programs/Startup');
-  const old = new Login('C:\\old', { platform: 'win32', env, node: 'C:\\node.exe' });
-  old.turn(true);
-  const app = new AppLogin(exe, { env });
+  // The window's process makes the real one. smoke.js tries that.
+  const copy = (exe) => new AppLogin(exe, async (file) => fs.writeFileSync(file, Buffer.from(`x${exe}`, 'utf16le')), { env });
+  const [app, other] = [copy('C:\\મોંગો 100%\\MongoMan.exe'), copy('C:\\elsewhere\\MongoMan.exe')];
+  assert.deepEqual(app.view(), { can: true, on: false, other: false });
+  new Login('C:\\old', { platform: 'win32', env, node: 'C:\\node.exe' }).turn(true);
   assert.deepEqual(app.view(), { can: true, on: false, other: true });
   await app.turn(true);
   assert.deepEqual(fs.readdirSync(folder), ['MongoMan.lnk'], 'only one of them starts');
   assert.deepEqual(app.view(), { can: true, on: true, other: false });
-  const read = '$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:MM_FILE); [Console]::OutputEncoding=[Text.Encoding]::UTF8; $s.TargetPath; $s.Arguments; $s.IconLocation';
-  assert.deepEqual(spawnSync('powershell.exe', ['-NoProfile', '-Command', read], { env: { ...process.env, MM_FILE: path.join(folder, 'MongoMan.lnk') }, encoding: 'utf8' }).stdout.trim().split(/\r?\n/), [exe, '--background', `${exe},0`]);
-  const other = new AppLogin('C:\\elsewhere\\MongoMan.exe', { env });
   assert.deepEqual(other.view(), { can: true, on: false, other: true });
   await other.turn(false);
   assert.equal(app.view().on, true, 'another copy can\'t turn it off');
   await app.turn(false);
   assert.deepEqual(fs.readdirSync(folder), []);
-  // The script that the first Windows app made becomes a shortcut by itself.
-  fs.writeFileSync(path.join(folder, 'MongoMan.cmd'), `start "" "${exe.replaceAll('%', '%%')}" --background`);
-  await new AppLogin(exe, { env }).ready;
-  assert.deepEqual(fs.readdirSync(folder), ['MongoMan.lnk']);
-  assert.equal(new AppLogin(exe, { env: {} }).view().can, false);
+  assert.equal(new AppLogin('C:\\MongoMan.exe', null, { env: {} }).view().can, false);
 });
 
 test('an update that needs a newer Windows app is refused, with a way to get it', async () => {

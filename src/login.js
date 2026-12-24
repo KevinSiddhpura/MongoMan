@@ -1,6 +1,5 @@
 // Starting with the computer: one small file in the place where Windows, macOS or Linux looks when somebody signs in.
 // It needs no admin rights, and deleting that file turns it off too.
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -61,33 +60,27 @@ export class Login {
   }
 }
 
-/** Paths go through the environment, so nothing in them can be taken for a command. */
-const SHORTCUT = "$ErrorActionPreference='Stop'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:MM_FILE); $s.TargetPath=$env:MM_EXE; $s.Arguments='--background'; $s.WorkingDirectory=Split-Path $env:MM_EXE; $s.IconLocation=$env:MM_EXE+',0'; $s.Description='Starts MongoMan without a window'; $s.Save()";
-function shortcut(file, exe) {
-  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  return new Promise((done, fail) => { execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', SHORTCUT], { windowsHide: true, timeout: 30_000, env: { ...process.env, MM_FILE: file, MM_EXE: exe } }, (err) => (err ? fail(new Error('Windows couldn\'t make the shortcut.')) : done())); });
-}
-
-/** The same for the Windows app: a shortcut to MongoMan.exe, so Windows lists it with its own name and icon. */
+/**
+ * The same for the Windows app: a shortcut to MongoMan.exe, so Windows lists it with its own name and icon.
+ * `make(file)` writes that shortcut. Only the window's process can, so server.js asks it to.
+ */
 export class AppLogin {
-  constructor(exe, { env = process.env } = {}) {
-    Object.assign(this, { exe, folder: env.APPDATA ? startup(env) : null });
-    if (!this.folder) return;
-    [this.file, this.script] = ['MongoMan.lnk', 'MongoMan.cmd'].map((name) => path.join(this.folder, name));
-    // The first Windows app used a script, which Windows lists as "MongoMan.cmd" without an icon.
-    this.ready = this.#script()?.includes(`"${exe.replaceAll('%', '%%')}"`) ? this.turn(true).catch(() => {}) : Promise.resolve();
+  constructor(exe, make, { env = process.env } = {}) {
+    Object.assign(this, { exe, make, folder: env.APPDATA ? startup(env) : null });
+    if (this.folder) [this.file, this.script] = ['MongoMan.lnk', 'MongoMan.cmd'].map((name) => path.join(this.folder, name));
   }
-  #script() { try { return fs.readFileSync(this.script, 'utf8'); } catch { return null; } }
   view() {
+    if (!this.folder) return { can: false, on: false, other: false };
     let now = null;
     try { now = fs.readFileSync(this.file); } catch { /* It's off. */ }
-    const on = Boolean(now?.includes(Buffer.from(`${this.exe},0`, 'utf16le')) || now?.includes(Buffer.from(this.exe, 'utf16le')));
-    return { can: Boolean(this.folder), on, other: !on && (Boolean(now) || this.#script() !== null) };
+    const on = Boolean(now?.includes(Buffer.from(this.exe, 'utf16le')));
+    // A copy that runs in a console has a script there instead.
+    return { can: true, on, other: !on && (now !== null || fs.existsSync(this.script)) };
   }
   async turn(on) {
     if (on) {
       fs.mkdirSync(this.folder, { recursive: true });
-      await shortcut(this.file, this.exe);
+      await this.make(this.file);
       fs.rmSync(this.script, { force: true }); // Otherwise two would start.
     } else if (this.view().on) fs.rmSync(this.file, { force: true });
   }

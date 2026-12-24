@@ -25,7 +25,12 @@ const quit = async () => { log('MongoMan is closed'); await log.flush(); process
 const restart = process.send && (async () => { await log.flush(); process.exit(UPDATE); });
 // Tests use a pretend release on this computer.
 const feed = process.env.MONGOMAN_TEST_RELEASES?.startsWith('http://127.0.0.1:') ? { feed: `${process.env.MONGOMAN_TEST_RELEASES}/latest`, files: `${process.env.MONGOMAN_TEST_RELEASES}/` } : {};
-const { server, shutdown } = createApp({ dataDir, log, onQuit: quit, updates: { root: ROOT, restart, desktop, ...feed }, login: desktop ? new AppLogin(process.execPath) : new Login(ROOT), desktop: desktop && new Desktop(dataDir) });
+/** Only the window's process can make a shortcut. */
+const shortcut = (file) => new Promise((done, fail) => {
+  process.once('message', (m) => (m.shortcut ? done() : fail(new Error('Windows couldn\'t make the shortcut.'))));
+  process.send({ shortcut: file });
+});
+const { server, shutdown } = createApp({ dataDir, log, onQuit: quit, updates: { root: ROOT, restart, desktop, ...feed }, login: desktop ? new AppLogin(process.execPath, shortcut) : new Login(ROOT), desktop: desktop && new Desktop(dataDir) });
 /** Whether the page and the app behind it really answer. A new version is only kept once they do. */
 async function works() {
   const [page, state] = await Promise.all([fetch(`http://127.0.0.1:${port}/`), fetch(`http://127.0.0.1:${port}/api/state`, { headers: { 'x-mongoman': '1' } })]);

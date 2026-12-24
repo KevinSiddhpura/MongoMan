@@ -95,7 +95,10 @@ let spoken = 0;
 function finishedNews(title, good) {
   say(title);
   chime(good);
-  if (window.Notification?.permission === 'granted' && document.hidden) new Notification('MongoMan', { body: title });
+  if (window.Notification?.permission === 'granted' && document.hidden) {
+    // The Windows app opens its hidden window when the page asks for itself.
+    new Notification('MongoMan', { body: title }).onclick = () => (state.desktop ? window.open('/') : window.focus());
+  }
 }
 function speakProgress(name, percent) {
   const every = Number(current().announce);

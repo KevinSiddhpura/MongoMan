@@ -26,6 +26,8 @@ let up = false; // Whether the server answers.
 let updating = false;
 let leaving = false;
 let asking = false;
+let wanted = !process.argv.includes(BACKGROUND); // Whether the window opens once it's there.
+let again = false; // Somebody opened MongoMan while it was closing.
 let wake = []; // Waiting for an update to be over, one way or the other.
 let lines = null;
 
@@ -66,15 +68,23 @@ function start(port, env) {
     env: { ...rest, ...env, NO_OPEN: '1', PORT: String(port), ELECTRON_RUN_AS_NODE: '1', MONGOMAN_HOME: HOME, MONGOMAN_DESKTOP: String(SHELL) },
   });
   child.once('exit', () => { up = false; });
+  // The server asks for the shortcut that starts MongoMan at sign-in, because only this process can make one.
+  child.on('message', (m) => {
+    if (!m?.shortcut) return;
+    const made = shell.writeShortcutLink(m.shortcut, { target: process.execPath, args: BACKGROUND, cwd: HOME, icon: process.execPath, iconIndex: 0, description: 'Starts MongoMan without a window' });
+    child.send({ shortcut: made });
+  });
   return child;
 }
-/** What the server says about the setting and about running work, or null when it doesn't answer. */
+/** The setting for closing the window, and what's running now. */
 async function status() {
-  if (!up) return null;
-  try {
+  if (up) try {
     const res = await fetch(`${url}/api/desktop`, { headers: { 'x-mongoman': '1' }, signal: AbortSignal.timeout(3000) });
-    return res.ok ? await res.json() : null;
-  } catch { return null; }
+    if (res.ok) return await res.json();
+  } catch { /* It may be too busy to answer, so that counts as running. */ }
+  let tray = true;
+  try { tray = JSON.parse(fs.readFileSync(path.join(DATA, 'desktop.json'), 'utf8')).tray !== false; } catch { /* Nobody changed it. */ }
+  return { tray, busy: up ? 'unknown' : null };
 }
 const settled = () => { updating = false; for (const go of wake) go(); wake = []; };
 
@@ -83,7 +93,12 @@ async function serve(port) {
     const { code } = await supervise({
       root: ROOT, say: write, start: (env) => start(port, env),
       onUpdate: () => { updating = true; },
-      onReady: () => { up = true; settled(); if (win?.isVisible() && !loaded) load(); },
+      onReady: () => {
+        up = true;
+        settled();
+        if (leaving) { if (child.connected) child.disconnect(); } // Somebody quit while this version was starting.
+        else if (win.isVisible() && !loaded) load();
+      },
     });
     settled();
     if (leaving || code === 0) return;
@@ -102,7 +117,8 @@ async function tell(options) {
 }
 function load() { loaded = true; win.loadURL(url).catch(() => { loaded = false; }); }
 function open() {
-  if (!win || leaving) return;
+  if (leaving) return;
+  if (!win) { wanted = true; return; }
   if (up && !loaded) load();
   if (win.isMinimized()) win.restore();
   if (notes.maximized && !win.isVisible()) win.maximize();
@@ -130,13 +146,12 @@ function makeWindow() {
   const allowed = (permission) => ['notifications', 'clipboard-sanitized-write'].includes(permission);
   page.session.setPermissionRequestHandler((_, permission, answer, about) => answer(allowed(permission) && ours(about.requestingUrl)));
   page.session.setPermissionCheckHandler((_, permission, origin) => allowed(permission) && ours(origin));
-  page.setWindowOpenHandler((about) => { if (!ours(about.url)) outside(about.url); return { action: 'deny' }; });
+  page.setWindowOpenHandler((about) => { if (ours(about.url)) open(); else outside(about.url); return { action: 'deny' }; }); // The page asks for itself when its notification is clicked.
   for (const event of ['will-navigate', 'will-redirect']) page.on(event, (e) => { if (!ours(e.url)) { e.preventDefault(); outside(e.url); } });
   page.on('did-change-theme-color', (_, next) => { if (!/^#[0-9a-f]{6}/i.test(next ?? '')) return; const now = next.slice(0, 7); win.setTitleBarOverlay(bar(now)); win.setBackgroundColor(now); if (now !== notes.color) note({ color: now }); });
   page.on('render-process-gone', (_, { reason }) => { if (!leaving && reason !== 'clean-exit') { loaded = false; if (up && win.isVisible()) load(); } });
   win.on('close', (e) => { remember(); if (!leaving) { e.preventDefault(); close(); } });
-  // Windows is shutting down. It doesn't wait for long, and must not be held up.
-  win.on('query-session-end', () => { leaving = true; });
+  // Windows is really shutting down. It doesn't wait for long, and must not be held up.
   win.on('session-end', () => { leaving = true; if (child?.connected) child.disconnect(); });
 }
 function remember() { if (win.isVisible() && !win.isMinimized()) note({ bounds: win.getNormalBounds(), maximized: win.isMaximized() }); }
@@ -150,7 +165,7 @@ function hide() {
   tray.displayBalloon({ title: 'MongoMan is still running', content: 'Click this icon to open it again. You can change this under Help.', icon: ICON, iconType: 'custom' });
 }
 const WHAT = { 'a move': 'Its progress is saved if you stop it now, and you can resume it from Past moves.', 'a change to many documents': 'If you stop it now, documents that are already changed stay changed.', 'deleting many documents': 'If you stop it now, documents that are already deleted stay deleted.' };
-const about = (work) => ({ type: 'question', message: `${work[0].toUpperCase()}${work.slice(1)} is still running`, detail: WHAT[work] ?? 'If you stop it now, it has to be started again.' });
+const about = (work) => (work === 'unknown' ? { type: 'question', message: 'MongoMan isn\'t answering right now', detail: 'It may still be working. If you stop it now, that work may have to be started again.' } : { type: 'question', message: `${work[0].toUpperCase()}${work.slice(1)} is still running`, detail: WHAT[work] ?? 'If you stop it now, it has to be started again.' });
 
 /** The window's own close button. */
 async function close() {
@@ -158,8 +173,8 @@ async function close() {
   asking = true;
   try {
     const now = await status();
-    if (updating || now?.tray) return hide();
-    if (now?.busy) {
+    if (updating || now.tray) return hide();
+    if (now.busy) {
       const choice = await tell({ ...about(now.busy), buttons: ['Keep running', 'Stop and quit', 'Cancel'], defaultId: 0, cancelId: 2 });
       if (choice === 0) return hide();
       if (choice === 2) return;
@@ -173,7 +188,7 @@ async function askQuit() {
   asking = true;
   try {
     const now = await status();
-    if (now?.busy && await tell({ ...about(now.busy), buttons: ['Stop and quit', 'Cancel'], defaultId: 1, cancelId: 1 }) === 1) return;
+    if (now.busy && await tell({ ...about(now.busy), buttons: ['Stop and quit', 'Cancel'], defaultId: 1, cancelId: 1 }) === 1) return;
     quit();
   } finally { asking = false; }
 }
@@ -202,7 +217,7 @@ async function main() {
   if (!prepare()) return app.exit(1);
   // Only one per folder. Opening it again shows the window that's already there.
   if (!app.requestSingleInstanceLock()) return app.exit(0);
-  app.on('second-instance', (_, args) => { if (!args.includes(BACKGROUND)) open(); });
+  app.on('second-instance', (_, args) => { if (args.includes(BACKGROUND)) return; if (leaving) again = true; else open(); });
   app.on('before-quit', (e) => { if (!leaving) { e.preventDefault(); quit(); } });
   app.on('window-all-closed', () => {});
   app.setAppUserModelId('MongoMan'); // Windows shows this as the name on notifications.
@@ -214,7 +229,7 @@ async function main() {
     url = `http://127.0.0.1:${port}`;
     menus();
     makeWindow();
-    if (!process.argv.includes(BACKGROUND)) open();
+    if (wanted) open();
     await serve(port);
   } catch (err) {
     dialog.showErrorBox('MongoMan couldn\'t start', err.message);
@@ -222,6 +237,7 @@ async function main() {
   }
   leaving = true;
   tray?.destroy();
+  if (again) app.relaunch({ args: process.argv.slice(1).filter((arg) => arg !== BACKGROUND) });
   return app.exit(0);
 }
 main();

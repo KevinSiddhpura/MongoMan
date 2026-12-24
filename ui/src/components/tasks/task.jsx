@@ -24,7 +24,7 @@ function Imported({ task }) {
 /** Progress and result of a backup, restore, import or export. */
 export function TaskPanel() {
   const app = useApp();
-  const { task } = app;
+  const { task, desktop } = app;
   const p = taskProgress(task);
   const words = TASK[task.kind];
   const running = task.status === 'running';
@@ -33,7 +33,7 @@ export function TaskPanel() {
   const act = (name) => async () => { await api(`task/${name}`, {}); await poll(); };
   return (
     <>
-      <Intro title={words[task.status]} art={<Working kind={task.kind} percent={p.percent} running={running} />}>{running ? 'You can use the rest of the app, or close this browser tab. Keep the MongoMan window open.' : ['restore', 'import'].includes(task.kind) ? (task.kind === 'import' ? `${task.items[0].file}, into ${task.items[0].ns}` : null) : task.status === 'cancelled' ? 'Nothing unfinished was left behind.' : !saved ? 'Nothing was saved.' : `Saved to ${task.file ?? task.folder}`}</Intro>
+      <Intro title={words[task.status]} art={<Working kind={task.kind} percent={p.percent} running={running} />}>{running ? `You can use the rest of the app${!desktop ? ', or close this browser tab. Keep the MongoMan window open.' : desktop.tray ? ', or close this window. The icon next to the clock brings it back.' : '. If you close the window, MongoMan asks first.'}` : ['restore', 'import'].includes(task.kind) ? (task.kind === 'import' ? `${task.items[0].file}, into ${task.items[0].ns}` : null) : task.status === 'cancelled' ? 'Nothing unfinished was left behind.' : !saved ? 'Nothing was saved.' : `Saved to ${task.file ?? task.folder}`}</Intro>
       <Section title="Progress" meta={p.percent == null ? `${num(p.done)} documents` : `${p.percent}%`}>
         {p.percent != null && <Meter value={p.percent} label={words.running} className="h-8" />}
         <ErrorNote error={task.error} />
