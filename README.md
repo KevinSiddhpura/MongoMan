@@ -40,13 +40,23 @@ It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or i
 
 ## Get started
 
-MongoMan is made for laptops and desktops running Windows.
+MongoMan is made for laptops and desktops with 64-bit Windows 10 or 11.
 
-1. **Download it.** On the [releases page](https://github.com/KevinSiddhpura/MongoMan/releases/latest), choose the file that ends in `-windows.zip`. It's about 150 MB.
+1. **Download it.** On the [releases page](https://github.com/KevinSiddhpura/MongoMan/releases/latest), choose the file that ends in `-windows.zip`. It's about 150 MB, and 320 MB once it's unzipped.
 2. **Unzip it.** Right-click the file and choose **Extract All**. Put the `MongoMan` folder somewhere you may save files, such as Documents, and not in Program Files.
 3. **Open `MongoMan.exe`** in that folder. If Windows shows a warning, choose **More info**, then **Run anyway**. It appears because the app isn't signed with a paid certificate.
 
-Everything MongoMan keeps is inside that folder, so you can move it as a whole. Closing the window leaves MongoMan running next to the clock, so moves and automatic backups go on. Click its icon to open it again, or right-click it to quit. If you'd rather have it quit when you close the window, turn off **Keep running when I close the window** at the top of **Help**. It then asks first if something is still running.
+Everything MongoMan keeps is inside that folder. To move it to another place, quit MongoMan and move the whole folder.
+
+### Closing the window
+
+Closing the window leaves MongoMan running next to the clock, so moves, live sync and automatic backups go on. You get a notification when a move, backup, restore, import or export finishes while the window is closed.
+
+- **Open it again:** click its icon next to the clock. If you don't see the icon, press the small arrow there first.
+- **Quit:** right-click the icon and choose **Quit**, or press the power button at the top of the page.
+- **See what it did:** right-click the icon and choose **Show log**. Passwords are never in it.
+
+If you'd rather have it quit when you close the window, turn off **Keep running when I close the window** at the top of **Help**. It then asks first if something is still running.
 
 <details>
 <summary><b>Coming from the version that opens in your browser</b></summary>
@@ -59,7 +69,7 @@ Everything MongoMan keeps is inside that folder, so you can move it as a whole. 
 
 An automatic backup that saves in the old folder keeps doing so, until you choose another folder on the **Back up** page.
 
-You can also keep using the old version. It gets the same updates.
+You can also keep using the old version. It gets the same updates, but it stays in your browser. Updating doesn't turn it into the Windows app.
 
 </details>
 
@@ -69,7 +79,7 @@ You can also keep using the old version. It gets the same updates.
 
 Give a connection a name when you connect, such as "Shop production", and next time it's one click away on the home screen and everywhere you pick a server. The **Connections** page lists them all: open, rename, disconnect or remove them there, or add a new one.
 
-Tick "Remember the password" and you won't be asked for it again. Without that, you type it once after starting MongoMan, and it's forgotten when you close it. To make the app forget a password, press the pencil next to the connection.
+Tick "Remember the password" and you won't be asked for it again. Without that, you type it once after starting MongoMan, and it's forgotten when you quit. To make the app forget a password, press the pencil next to the connection.
 
 ## Explore your data
 
@@ -122,7 +132,7 @@ MongoDB shows most of these only to users with the `clusterMonitor` role. Anythi
 1. **Connect.** Fill in a form or paste a connection address. Works with your own computer, another server, replica sets, sharded clusters and MongoDB Atlas.
 2. **Check.** Finds problems before anything is copied, and tells you how to fix them.
 3. **Choose.** Pick databases or single collections, and rename databases on the way.
-4. **Copy.** Copies documents, indexes, collection settings, validation rules and views. Pause and resume whenever you like, even after closing the app.
+4. **Copy.** Copies documents, indexes, collection settings, validation rules and views. Pause and resume whenever you like, even after quitting MongoMan.
 5. **Verify.** Compares both sides and gives you a report to download.
 
 <table><tr>
@@ -146,7 +156,7 @@ It also has:
 <p><img src="docs/images/backup.png" alt="The Back up page, with a choice of server and a button for each database"></p>
 
 - **Back up in one click.** Save one database, or everything on a server, to a single compressed file. It holds documents, indexes, settings and views.
-- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open, and a missed one is made the next time you open it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them.
+- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open or next to the clock, and a missed one is made the next time you start it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them.
 - **Easy to find.** Backups go in the `backups` folder inside the MongoMan folder, unless you choose another one. If you delete or replace the MongoMan folder, move your backups out first.
 - **Restore anywhere.** Each backup is checked for damage as it's read. Collections that already exist are skipped, and you can restore a database under a new name.
 - **No lock-in.** Backups use MongoDB's own archive format, so they also work with the official tools: `mongorestore --gzip --archive="your file"`. Files made by `mongodump --archive` can be restored in MongoMan too.
@@ -210,7 +220,7 @@ When there's a new version, MongoMan says so on the home screen. Press **Update 
 - Exploring is read-only until you turn on **Allow changes**.
 - Moving, backing up and exporting only read from the server your data is on.
 - A move replaces nothing on the target unless you confirm it by typing "replace". A restore or an import never replaces anything.
-- Passwords stay in memory while the app is open. They're only saved if you tick "Remember the password", and never as readable text. Each one is encrypted (AES-256-GCM), and the key is kept by Windows data protection. A copy of the `data` folder can't be opened on another computer or by another user. Programs running under your own account could still open it, so leave the box unticked on a shared account.
+- Passwords stay in memory until you quit MongoMan. They're only saved if you tick "Remember the password", and never as readable text. Each one is encrypted (AES-256-GCM), and the key is kept by Windows data protection. A copy of the `data` folder can't be opened on another computer or by another user. Programs running under your own account could still open it, so leave the box unticked on a shared account.
 - The app can only be reached from your own computer, and only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Help**.
 
 Backup and export files aren't encrypted, so keep them somewhere safe. Make a backup before any migration, whichever tool you use.
@@ -247,7 +257,7 @@ Backup and export files aren't encrypted, so keep them somewhere safe. Make a ba
 
 Found a problem, want a new feature, or think an existing one should work differently? [Open an issue on GitHub](https://github.com/KevinSiddhpura/MongoMan/issues/new). You need a free GitHub account.
 
-- **For a problem,** say what you did, what you expected and what happened instead. Add your MongoDB version and a screenshot if you can.
+- **For a problem,** say what you did, what you expected and what happened instead. Add your MongoDB version, the MongoMan version from the bottom of the page, and a screenshot if you can. Lines from **Show log** help too, but take out server names and addresses first.
 - **For a new feature or a change,** say what you're trying to get done and how you'd like it to work.
 
 Issues are public, so leave out passwords, connection addresses and private data.
@@ -271,6 +281,8 @@ npm run desktop:pack   # makes release/MongoMan and the .zip. Only on Windows
 node --test test/desktop/smoke.js   # tries out what was packed
 ```
 
+To try the packed app yourself, copy `release/MongoMan` somewhere else first. Packing again stops if that folder has been used, so nobody's data is lost.
+
 Without the window, `npm start` opens the app in your browser.
 
 [How MongoMan is put together](docs/architecture.md) explains the folders and the rules the code keeps to. The engine is in `src`. The interface is in `ui`, made with React, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com). Its built files are in `public` and are part of the repository, so people who only use the app never have to build anything.
@@ -283,7 +295,7 @@ npm run ui:dev     # live preview. Run "npm start" next to it
 npm run ui:build   # writes the files in public. Commit them with your change
 ```
 
-To publish a new version, change `version` in `package.json`, then push a tag with the same number, such as `v1.1.0`. GitHub runs the tests, packs the update and the Windows app, tries that out and publishes both, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
+To publish a new version, run `npm version 1.2.0 --no-git-tag-version` with the new number and commit that. Then push a tag with the same number, such as `v1.2.0`. GitHub runs the tests, packs the update and the Windows app, tries that out and publishes both, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
 
 ## Made by
 
