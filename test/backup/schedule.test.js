@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { inspectBackup, listBackups, verifyBackup } from '../../src/backup/backup.js';
-import { nextRun, Schedules } from '../../src/backup/schedule.js';
+import { nextRun, Schedules, tally } from '../../src/backup/schedule.js';
+import { connect } from '../../src/shared/connection.js';
 import { startMongod, tempDir } from '../helpers/harness.js';
 
 let server; let uri;
@@ -53,6 +54,34 @@ test('runs when due, keeps the newest, and only deletes what it made', async () 
   assert.equal(files(folder).length, 4, 'after choosing another database, the earlier backups stay');
   s.remove(v.id);
   assert.equal(files(folder).length, 4, 'removing a schedule keeps its backups');
+});
+
+test('shows how much was found and saved, while it runs and afterwards', async () => {
+  let go;
+  const gate = new Promise((r) => { go = r; });
+  const { s, clock } = setup({ open: async (u) => { await gate; return connect(u, { role: 'source' }); } });
+  s.save(daily(tempDir()));
+  assert.equal(s.view()[0].running, null);
+  clock.now = at(2026, 0, 6, 2);
+  const done = s.check();
+  assert.deepEqual(s.view()[0].running, { step: 'connecting', bytes: 0, found: null, documents: 0, collections: null, finished: 0 });
+  go();
+  const seen = [];
+  let over = false;
+  done.then(() => { over = true; });
+  while (!over) { const { running } = s.view()[0]; if (running?.step === 'saving') seen.push(running); await new Promise((r) => { setImmediate(r); }); }
+  assert.ok(seen.length > 0);
+  assert.ok(seen.every((r) => r.found === 51 && r.collections === 2 && r.documents <= 51));
+  const [v] = s.view();
+  assert.equal(v.running, null);
+  assert.deepEqual([v.last.found, v.last.documents], [51, 51]);
+});
+
+test('says so when a server gives no count, and never found fewer than it saved', () => {
+  const row = (total, done, more) => ({ type: 'collection', phase: 'done', total, done, ...more });
+  assert.deepEqual(tally([row(5, 5), row(null, 0, { type: 'view' })]), { found: 5, documents: 5, collections: 2, finished: 2 });
+  assert.deepEqual(tally([row(5, 5), row(null, 3, { phase: 'running' })]), { found: null, documents: 8, collections: 2, finished: 1 });
+  assert.equal(tally([row(5, 7)]).found, 7, 'a document was added in the meantime');
 });
 
 test('a missed backup runs once after opening again, and pausing stops it', async () => {

@@ -4,12 +4,13 @@ import { cn } from 'cn';
 import { api, get, go, loadSaved, say, set, showError } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { openAt } from '@/lib/places';
-import { Act, ErrorNote, Intro, Note, Row, Section, useWide } from '@/components/common/bits';
+import { Act, ErrorNote, Intro, NameButton, Note, Row, Section, useWide } from '@/components/common/bits';
+import { SortHead, useSort } from '@/components/common/sort';
 import { Dots, Stream, Waiting } from '@/components/common/pixels';
 import { Meter } from '@/components/tasks/progress-tree';
 import { connectSide, freeSide, OpenDialog } from '@/components/connections/saved';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 
 const EVERY = 5000;
 const KEEP = 40;
@@ -83,7 +84,10 @@ function Card({ id, part, figure, unit, children, facts }) {
   );
 }
 
+const starter = (op) => (op.app === 'mongoman' ? 'MongoMan' : op.app ?? 'An app without a name');
 function Slow({ part, server }) {
+  // What stands out most comes first in "What we can tell".
+  const [ops, sort] = useSort(part.ops ?? [], { kind: (op) => op.kind, ns: (op) => op.ns, seconds: (op) => op.seconds, told: (op) => (op.waiting ? 0 : op.scan ? 1 : op.fields.length ? 2 : 3), app: starter });
   if (part.missing) return <Note title={part.missing} detail={part.fix} />;
   const open = async (ns) => {
     const dot = ns.indexOf('.');
@@ -101,11 +105,11 @@ function Slow({ part, server }) {
       {!part.total ? <p className="flex items-center gap-3"><CircleCheck className="size-5 shrink-0 text-good" aria-hidden="true" />{part.mine ? 'None of your own work has been running for more than a second.' : 'Nothing has been running for more than a second.'}</p> : <>
         <p className="max-w-[75ch] text-muted-foreground">Work that has been going for more than a second. Imports, backups and new indexes can take long and still be fine. A search shouldn't.</p>
         <Table>
-          <TableHeader><TableRow><TableHead>What</TableHead><TableHead>Where</TableHead><TableHead className="text-right">Running for</TableHead><TableHead>What we can tell</TableHead><TableHead>Started by</TableHead></TableRow></TableHeader>
-          <TableBody>{part.ops.map((op) => (
+          <TableHeader><TableRow><SortHead sort={sort} by="kind">What</SortHead><SortHead sort={sort} by="ns">Where</SortHead><SortHead sort={sort} by="seconds" right>Running for</SortHead><SortHead sort={sort} by="told">What we can tell</SortHead><SortHead sort={sort} by="app">Started by</SortHead></TableRow></TableHeader>
+          <TableBody>{ops.map((op) => (
             <TableRow key={op.id} className="align-top">
               <TableCell className="font-medium">{op.kind}{op.progress != null && `, ${op.progress}%`}</TableCell>
-              <TableCell className="whitespace-normal">{canOpen(op.ns) ? <button type="button" onClick={() => open(op.ns).catch(showError)} className="text-left font-medium break-all underline decoration-border underline-offset-4 hover:decoration-foreground">{op.ns}</button> : op.ns || '–'}</TableCell>
+              <TableCell className="whitespace-normal">{canOpen(op.ns) ? <NameButton onClick={() => open(op.ns).catch(showError)}>{op.ns}</NameButton> : op.ns || '–'}</TableCell>
               <TableCell className="text-right tabular-nums">{lasting(op.seconds)}</TableCell>
               <TableCell className="min-w-64 whitespace-normal">
                 {op.waiting && <p className="font-medium text-warn">Waiting for other work to finish first.</p>}
@@ -113,7 +117,7 @@ function Slow({ part, server }) {
                 {!op.scan && op.fields.length > 0 && <p>Looks at {op.fields.join(', ')}.</p>}
                 {!op.waiting && !op.scan && !op.fields.length && <span className="text-muted-foreground">Nothing unusual</span>}
               </TableCell>
-              <TableCell className="whitespace-normal"><span className="block break-all">{op.app === 'mongoman' ? 'MongoMan' : op.app ?? 'An app without a name'}</span>{op.from && <span className="block text-sm text-muted-foreground">{op.from}</span>}</TableCell>
+              <TableCell className="whitespace-normal"><span className="block break-all">{starter(op)}</span>{op.from && <span className="block text-sm text-muted-foreground">{op.from}</span>}</TableCell>
             </TableRow>))}</TableBody>
         </Table>
         {part.total > part.ops.length && <p className="text-muted-foreground">The {part.ops.length} longest of {num(part.total)}.</p>}

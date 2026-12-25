@@ -24,6 +24,15 @@ export function nextRun({ every, at, weekday }, from) {
   }
 }
 
+/** How far a backup is. `found` is null when the server doesn't say how much there is. */
+export function tally(items) {
+  const data = items.filter((i) => i.type !== 'view');
+  const documents = data.reduce((n, i) => n + i.done, 0);
+  // A collection can grow while it's being saved.
+  const found = data.some((i) => i.total == null) ? null : data.reduce((n, i) => n + Math.max(i.total, i.done), 0);
+  return { found, documents, collections: items.length, finished: items.filter((i) => i.phase === 'done').length };
+}
+
 export class Schedules {
   #running = null;
   #stopped = false;
@@ -49,8 +58,7 @@ export class Schedules {
   view() {
     return this.list.map(({ files, tries, ...s }) => {
       const run = this.#running?.id === s.id ? this.#running : null;
-      const items = run?.job?.state.items ?? [];
-      return { ...s, name: this.connections.name(s.connection), place: s.folder, folder: s.folder || backupFolder(), kept: files.length, retrying: tries > 0, running: run && { documents: items.reduce((n, i) => n + i.done, 0), total: items.reduce((n, i) => n + (i.total ?? 0), 0) } };
+      return { ...s, name: this.connections.name(s.connection), place: s.folder, folder: s.folder || backupFolder(), kept: files.length, retrying: tries > 0, running: run && { step: run.step, bytes: 0, ...(run.job ? { ...tally(run.job.state.items), bytes: run.job.state.bytes } : { found: null, documents: 0, collections: null, finished: 0 }) } };
     });
   }
 
@@ -105,7 +113,7 @@ export class Schedules {
   }
 
   #start(s) {
-    const run = { id: s.id, job: null };
+    const run = { id: s.id, job: null, step: 'connecting' };
     this.#running = run;
     run.done = this.#run(s, run).catch((err) => this.log(`Scheduled backup: ${err.message}`, { bad: true })).finally(() => { this.#running = null; });
     return run.done;
@@ -123,14 +131,16 @@ export class Schedules {
       if (this.#stopped || !this.list.includes(s)) return;
       if (!items.length) throw new Problem(s.db ? `There's no database called ${s.db} on this server` : 'There is nothing to back up', '', s.db ? 'Check the name, or remove this schedule.' : '');
       run.job = new BackupJob({ link, items, label: `${name}, ${s.db ?? 'all databases'}`, folder: s.folder });
+      run.step = 'saving';
       await run.job.start().done;
       const { status, error, file, bytes, left } = run.job.state;
       if (this.#stopped || !this.list.includes(s)) return; // Still due, so it runs again the next time the app is opened.
       if (status !== 'done') throw new Problem(error?.title ?? 'The backup didn\'t finish', error?.detail, error?.fix);
       s.files.push({ file, size: fs.statSync(file).size });
-      last = { at: this.now(), ok: true, file, size: bytes, left, problem: null };
+      const { found, documents } = tally(run.job.state.items);
+      last = { at: this.now(), ok: true, file, size: bytes, left, problem: null, found, documents };
       s.tries = 0;
-      this.log(`Scheduled backup finished: ${what}, ${count(run.job.state.items.reduce((n, i) => n + i.done, 0), 'document')}, saved in ${file}`);
+      this.log(`Scheduled backup finished: ${what}, ${count(documents, 'document')}, saved in ${file}`);
     } catch (err) {
       const clean = (t) => scrub(t ?? '', uri);
       last = { at: this.now(), ok: false, problem: { title: clean(err.title ?? 'The backup didn\'t finish'), detail: clean(err.title ? err.detail : err.message), fix: clean(err.fix) } };
@@ -143,15 +153,16 @@ export class Schedules {
     if (!again) s.tries = 0;
     Object.assign(s, { last, next: again ? Math.min(this.now() + RETRY, nextRun(s, this.now())) : nextRun(s, this.now()) });
     this.#write();
-    if (last.ok) await this.#tidy(s);
+    if (last.ok) await this.#tidy(s, run);
   }
 
   /** Deletes the oldest ones, only if this schedule made them, and only once the newest is proven to be readable. */
-  async #tidy(s) {
+  async #tidy(s, run) {
     // A file that's gone is forgotten, unless its whole folder is away, such as on a USB drive.
     s.files = s.files.filter(({ file }) => fs.existsSync(file) || !fs.existsSync(path.dirname(file)));
     const old = s.keep ? s.files.slice(0, -s.keep) : [];
     if (old.length) try {
+      run.step = 'checking';
       await verifyBackup(s.files.at(-1).file);
       for (const f of old) {
         if (this.#stopped || !fs.existsSync(f.file)) continue;

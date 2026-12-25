@@ -11,6 +11,7 @@ import { BSON, Long } from 'mongodb';
 import { createApp } from '../src/app.js';
 import { BackupJob, RestoreJob } from '../src/backup/backup.js';
 import { ExportJob } from '../src/files/export.js';
+import { revealCommand } from '../src/files/show.js';
 import { withRetry } from '../src/move/copy.js';
 import { Job } from '../src/move/job.js';
 import { Sync } from '../src/move/sync.js';
@@ -199,7 +200,7 @@ test('a backup that starts while another server is connecting isn\'t cut off', (
 
 test('the backup folder of a bulk change is the one that opens', async () => {
   const shown = [];
-  const { call, stop } = await started({ show: (f) => shown.push(f) });
+  const { call, stop } = await started({ show: (f) => shown.push(f), reveal: (f) => shown.push(f) });
   try {
     await solo.client.db('shop').collection('users').insertMany([{ a: 1 }, { a: 2 }]);
     await call('connect', { side: 'source', uri: solo.uri });
@@ -211,8 +212,48 @@ test('the backup folder of a bulk change is the one that opens', async () => {
     await waitFor(async () => { ({ task } = await call('state')); return task.status !== 'running'; }, 'deleting', 20000);
     assert.equal(task.status, 'done', JSON.stringify(task.error));
     await call('task/open', {});
-    assert.deepEqual(shown, [path.dirname(task.file)]);
+    await call('task/reveal', {});
+    assert.deepEqual(shown, [path.dirname(task.file), task.file]);
   } finally { await stop(); }
+});
+
+test('a backup or export is shown in its folder, and nothing else can be', async () => {
+  const shown = [];
+  const { call, stop } = await started({ reveal: (f) => shown.push(f) });
+  const finished = async () => { let task; await waitFor(async () => { ({ task } = await call('state')); return task.status !== 'running'; }, 'the task', 20000); assert.equal(task.status, 'done', JSON.stringify(task.error)); return task; };
+  try {
+    assert.match((await call('task/reveal', {})).title, /isn't there/);
+    await solo.client.db('shop').collection('users').insertOne({ a: 1 });
+    await solo.client.db('shop').collection('orders').insertOne({ a: 1 });
+    await call('connect', { side: 'source', uri: solo.uri });
+    const folder = tempDir();
+    await call('export', { side: 'source', items: ['shop.users'], format: 'csv', folder });
+    const one = await finished();
+    await call('task/reveal', {});
+    assert.equal(shown.at(-1), path.join(one.folder, one.items[0].file));
+    await call('task/clear', {});
+    await call('export', { side: 'source', items: ['shop.users', 'shop.orders'], format: 'csv', folder });
+    const two = await finished();
+    await call('task/reveal', {});
+    assert.equal(path.resolve(shown.at(-1)), path.resolve(two.folder));
+    await call('task/clear', {});
+    await call('backup', { side: 'source', folder });
+    const { file } = await finished();
+    const before = shown.length;
+    assert.match((await call('backups/reveal', { file: import.meta.filename })).title, /isn't there/);
+    assert.match((await call('backups/reveal', {})).title, /isn't there/);
+    fs.rmSync(file);
+    assert.match((await call('task/reveal', {})).title, /isn't there/);
+    assert.equal(shown.length, before);
+  } finally { await stop(); }
+});
+
+test('the file manager gets names with spaces and commas whole', () => {
+  const [, args, options] = revealCommand('C:\\My backups\\Shop, all databases.archive.gz', 'win32');
+  assert.deepEqual(args, ['/select,"C:\\My backups\\Shop, all databases.archive.gz"']);
+  assert.equal(options.windowsVerbatimArguments, true);
+  assert.deepEqual(revealCommand('/b/Shop, all.gz', 'darwin'), ['open', ['-R', '/b/Shop, all.gz']]);
+  assert.match(revealCommand('/b/Shop, all.gz', 'linux')[1].at(-2), /^array:string:file:\/\/\/.*Shop%2C%20all\.gz$/);
 });
 
 test('closing the app ends the connections that Health opened', async () => {

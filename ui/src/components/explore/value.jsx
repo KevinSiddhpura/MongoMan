@@ -17,25 +17,37 @@ function special(v) {
 }
 /** [kind, text] for a single value, or null for lists and objects. */
 export function single(v) {
-  if (v === null) return ['other', 'null'];
+  if (v === null) return ['empty', 'null'];
   if (typeof v === 'string') return ['text', v];
   if (typeof v === 'number') return ['number', String(v)];
   if (typeof v === 'boolean') return ['flag', String(v)];
   return Array.isArray(v) ? null : special(v);
 }
-const COLOUR = { text: '', number: 'text-to', flag: 'text-violet', id: 'text-muted-foreground', date: 'text-good', other: 'text-muted-foreground' };
+/** What a value is sorted by. Lists and objects go by how much is in them. */
+export function sortValue(v) {
+  if (v == null || typeof v !== 'object') return v;
+  const [kind, text] = single(v) ?? [];
+  if (!kind) return Object.keys(v).length;
+  if (kind === 'date') { const at = v.$date; return new Date(typeof at === 'string' ? at : Number(at.$numberLong)); }
+  if (kind !== 'number') return text;
+  // A long number keeps every digit.
+  return /^-?\d+$/.test(text) && !Number.isSafeInteger(Number(text)) ? BigInt(text) : Number(text);
+}
+/** One colour for each kind of value, wherever data is shown. `name` and `mark` are the field names and brackets in code. */
+export const COLOUR = { text: 'text-from', number: 'text-to tabular-nums', flag: 'text-violet', id: 'text-teal', date: 'text-good', other: 'text-rose', empty: 'text-muted-foreground', name: 'text-foreground', mark: 'text-muted-foreground', plain: 'text-foreground' };
+const ROW = 'grid grid-cols-[minmax(7rem,15rem)_minmax(0,1fr)] gap-6 py-2';
 export const describe = (v) => (Array.isArray(v) ? `List of ${num(v.length)}` : `${num(Object.keys(v).length)} ${Object.keys(v).length === 1 ? 'field' : 'fields'}`);
 
 function Line({ name, value, depth }) {
   const one = single(value);
-  const label = <span className="font-medium text-muted-foreground">{name}</span>;
-  if (one) return <div className="grid grid-cols-[minmax(5rem,14rem)_minmax(0,1fr)] gap-4 py-0.5">{label}<span className={`break-words whitespace-pre-wrap ${COLOUR[one[0]]}`}>{one[1] === '' ? <span className="text-muted-foreground">Empty text</span> : one[1].length > 2000 ? `${one[1].slice(0, 2000)}…` : one[1]}</span></div>;
+  const label = <span className="font-medium break-words">{name}</span>;
+  if (one) return <div className={ROW}>{label}<span className={`wrap-anywhere whitespace-pre-wrap ${COLOUR[one[0]]}`}>{one[1] === '' ? <span className="text-muted-foreground">Empty text</span> : one[1].length > 2000 ? `${one[1].slice(0, 2000)}…` : one[1]}</span></div>;
   const entries = Object.entries(value);
-  if (!entries.length) return <div className="grid grid-cols-[minmax(5rem,14rem)_minmax(0,1fr)] gap-4 py-0.5">{label}<span className="text-muted-foreground">{Array.isArray(value) ? 'Empty list' : 'Empty object'}</span></div>;
+  if (!entries.length) return <div className={ROW}>{label}<span className="text-muted-foreground">{Array.isArray(value) ? 'Empty list' : 'Empty object'}</span></div>;
   return (
-    <details className="py-0.5" open={depth < 1 && entries.length <= 6}>
-      <summary className="rounded-sm hover:bg-muted">{label}<span className="ml-3 text-sm text-muted-foreground">{describe(value)}</span></summary>
-      <div className="ml-1.5 border-l pl-4"><Lines value={value} depth={depth + 1} /></div>
+    <details open={depth < 1 && entries.length <= 6}>
+      <summary className="rounded-sm py-2 hover:bg-muted">{label}<span className="ml-3 text-sm text-muted-foreground">{describe(value)}</span></summary>
+      <div className="mb-2 ml-1.5 divide-y divide-border/60 border-l pl-5"><Lines value={value} depth={depth + 1} /></div>
     </details>
   );
 }

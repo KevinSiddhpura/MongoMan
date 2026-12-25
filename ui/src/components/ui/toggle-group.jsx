@@ -1,73 +1,32 @@
-import * as React from "react"
 import { cn } from "cn"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
-import { toggleVariants } from "@/components/ui/toggle"
-
-const ToggleGroupContext = React.createContext({
-  size: "default",
-  variant: "default",
-  spacing: 0,
-})
-
 function ToggleGroup({
   className,
-  variant,
-  size,
-  spacing = 0,
-  children,
   ...props
 }) {
   return (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
-      data-variant={variant}
-      data-size={size}
-      data-spacing={spacing}
-      style={{
-        "--gap": spacing
-      }}
-      className={cn(
-        "group/toggle-group flex w-fit flex-wrap items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=default]:data-[variant=outline]:shadow-xs",
-        className
-      )}
+      className={cn("flex w-fit flex-wrap items-center rounded-md", className)}
       {...props}
-    >
-      <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
-        {children}
-      </ToggleGroupContext.Provider>
-    </ToggleGroupPrimitive.Root>
-  );
+    />
+  )
 }
 
 function ToggleGroupItem({
   className,
-  children,
-  variant,
-  size,
   ...props
 }) {
-  const context = React.useContext(ToggleGroupContext)
-
   return (
     <ToggleGroupPrimitive.Item
       data-slot="toggle-group-item"
-      data-variant={context.variant || variant}
-      data-size={context.size || size}
-      data-spacing={context.spacing}
       className={cn(
-        toggleVariants({
-          variant: context.variant || variant,
-          size: context.size || size,
-        }),
-        "w-auto min-w-0 shrink-0 px-4 focus:z-10 focus-visible:z-10",
-        "data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-l-md data-[spacing=0]:last:rounded-r-md data-[spacing=0]:data-[variant=outline]:-ml-px data-[spacing=0]:data-[variant=outline]:first:ml-0",
+        "-ml-px inline-flex min-h-[calc(var(--control)-.5rem)] shrink-0 items-center justify-center gap-2 border border-input bg-transparent px-4 py-1 caps whitespace-nowrap transition-colors first:ml-0 first:rounded-l-md last:rounded-r-md hover:bg-accent hover:text-accent-foreground focus:z-10 focus-visible:z-10 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
         className
       )}
       {...props}
-    >
-      {children}
-    </ToggleGroupPrimitive.Item>
+    />
   )
 }
 

@@ -15,7 +15,7 @@ MongoMan is a desktop app for MongoDB. Move databases between servers with live 
 
 It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or in MongoDB Atlas.
 
-<p><img src="docs/images/explore.png" alt="The Explore screen, showing open orders in a table, with saved searches above it"></p>
+<p><img src="docs/images/explore.png" alt="The Explore screen, showing open orders in a table, newest first"></p>
 
 <table>
 <tr>
@@ -56,13 +56,13 @@ Closing the window leaves MongoMan running next to the clock, so moves, live syn
 - **Quit:** right-click the icon and choose **Quit**, or press the power button at the top of the page.
 - **See what it did:** right-click the icon and choose **Show log**. Passwords are never in it.
 
-If you'd rather have it quit when you close the window, turn off **Keep running when I close the window** at the top of **Help**. It then asks first if something is still running.
+If you'd rather have it quit when you close the window, turn off **Keep running when I close the window** in **Settings**. It then asks first if something is still running.
 
 <details>
 <summary><b>Coming from the version that opens in your browser</b></summary>
 <br>
 
-1. If MongoMan starts when you sign in, turn that off in **Help**.
+1. If MongoMan starts when you sign in, turn that off in **Settings**.
 2. Close the old MongoMan with the power button at the top of the page.
 3. Move the `data` and `Backups` folders from the old MongoMan folder into the new one, next to `MongoMan.exe`. MongoMan renames `Backups` to `backups` by itself. Do this before you open the new one for the first time.
 4. Open `MongoMan.exe`. Your connections, past moves and remembered passwords are there, as long as it's the same computer and Windows account. Choose your colours and text size once more, because those were kept by your browser.
@@ -86,7 +86,7 @@ Tick "Remember the password" and you won't be asked for it again. Without that, 
 Explore opens on an overview of the server: its databases, their sizes and the largest collections. **Switch connection** at the top moves between your connected and saved servers without leaving the page, and a saved one opens where you left it.
 
 - **Search** by picking a field, a comparison and a value, or write a MongoDB filter yourself. Save the searches you use often.
-- **View** documents as a list or a table, and edit, add, duplicate or delete them.
+- **View** documents as a list or a table, with a colour for each kind of value. Edit, add, duplicate or delete them.
 - **Change or delete many at once**, after seeing what will happen.
 - **Look deeper** with fields, indexes and aggregations.
 
@@ -103,7 +103,8 @@ Explore starts as read-only. Nothing can be changed until you turn on **Allow ch
 
 - **Search** by picking a field, a comparison and a value. You can also write a MongoDB filter yourself.
 - **Save searches** you use often and run them again in one click, or pick one of your last 15 under **Recent**. This works for aggregations too. They're kept for each connection and collection.
-- **View** documents as a list or a table, and sort them.
+- **View** documents as a list or a table. Press a column in the table to sort the whole collection by it.
+- **Make the list of collections wider or narrower** by dragging its edge. A double-click puts it back.
 - **Edit, add, duplicate and delete** documents.
 - **Change or delete many at once.** Set, rename or remove a field, or add to a number, in every document that matches your search. You see how many match and the first few before and after. The collection is backed up first unless you untick that, and you type its name to confirm.
 - **Fields** shows which fields your documents have, what they hold and their most common values.
@@ -153,11 +154,11 @@ It also has:
 
 ## Back up and restore
 
-<p><img src="docs/images/backup.png" alt="The Back up page, with a choice of server and a button for each database"></p>
+<p><img src="docs/images/backup.png" alt="The Back up page, with the server to save, and a button for each database"></p>
 
 - **Back up in one click.** Save one database, or everything on a server, to a single compressed file. It holds documents, indexes, settings and views.
-- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open or next to the clock, and a missed one is made the next time you start it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them.
-- **Easy to find.** Backups go in the `backups` folder inside the MongoMan folder, unless you choose another one. If you delete or replace the MongoMan folder, move your backups out first.
+- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open or next to the clock, and a missed one is made the next time you start it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them. While one runs, you see how many documents were found and how many are saved.
+- **Easy to find.** Backups go in the `backups` folder inside the MongoMan folder, unless you choose another one. If you delete or replace the MongoMan folder, move your backups out first. **View in folder** shows any of them in File Explorer.
 - **Restore anywhere.** Each backup is checked for damage as it's read. Collections that already exist are skipped, and you can restore a database under a new name.
 - **No lock-in.** Backups use MongoDB's own archive format, so they also work with the official tools: `mongorestore --gzip --archive="your file"`. Files made by `mongodump --archive` can be restored in MongoMan too.
 
@@ -189,7 +190,7 @@ Pick any collections, compress the files, limit how many documents to save, or e
 
 ## Start with your computer
 
-At the top of **Help**, turn on **Start MongoMan when I sign in to this computer**. It then starts without a window, so automatic backups happen on time. To see it, click its icon next to the clock. It's off until you turn it on. If you move the MongoMan folder, turn it on again afterwards, and if you delete the folder, turn it off first.
+In **Settings**, turn on **Start MongoMan when I sign in to this computer**. It then starts without a window, so automatic backups happen on time. To see it, click its icon next to the clock. It's off until you turn it on. If you move the MongoMan folder, turn it on again afterwards, and if you delete the folder, turn it off first.
 
 ## Updates
 
@@ -199,14 +200,16 @@ When there's a new version, MongoMan says so on the home screen. Press **Update 
 - **It can go back.** If the new version doesn't start, the one from before is put back by itself.
 - **It's checked.** The download is compared with the fingerprint GitHub gives for it, and only used if they match.
 - **Now and then it needs a full download,** because it comes with a newer `MongoMan.exe`. MongoMan tells you. Quit it, then unzip the new download over the same folder. Your `data` and `backups` folders stay.
-- **It's your choice.** Nothing is installed until you press the button. To stop the daily check, turn it off at the top of **Help**. **Check for updates** at the bottom of every page checks right away.
+- **It's your choice.** Nothing is installed until you press the button. To stop the daily check, turn it off in **Settings**. **Check for updates** at the bottom of every page checks right away.
 
 ## Accessibility
 
 <table><tr>
-<td width="50%" valign="top"><img src="docs/images/accessibility.png" alt="The accessibility options, with colours, text size and contrast"></td>
+<td width="50%" valign="top"><img src="docs/images/settings.png" alt="The Settings page, with colours, text size and contrast"></td>
 <td width="50%" valign="top"><img src="docs/images/light.png" alt="The Explore screen in light colours"></td>
 </tr></table>
+
+All of these are in **Settings**, the gear at the top.
 
 - Light, dark or your device's colours, and a high contrast mode
 - Text from 100% to 175%, wider spacing, and the easy-to-read Atkinson Hyperlegible font
@@ -221,7 +224,7 @@ When there's a new version, MongoMan says so on the home screen. Press **Update 
 - Moving, backing up and exporting only read from the server your data is on.
 - A move replaces nothing on the target unless you confirm it by typing "replace". A restore or an import never replaces anything.
 - Passwords stay in memory until you quit MongoMan. They're only saved if you tick "Remember the password", and never as readable text. Each one is encrypted (AES-256-GCM), and the key is kept by Windows data protection. A copy of the `data` folder can't be opened on another computer or by another user. Programs running under your own account could still open it, so leave the box unticked on a shared account.
-- The app can only be reached from your own computer, and only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Help**.
+- The app can only be reached from your own computer, and only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Settings**.
 
 Backup and export files aren't encrypted, so keep them somewhere safe. Make a backup before any migration, whichever tool you use.
 

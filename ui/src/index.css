@@ -52,6 +52,8 @@
 @layer base {
   * { border-color: var(--border); }
   html { font-size: calc(100% * var(--scale, 1)); scrollbar-gutter: stable; scrollbar-color: var(--input) var(--background); }
+  /* An open menu or dialog hides the scrollbar. Its room is already kept above, so the page needs no margin for it too. */
+  html body[data-scroll-locked] { margin-right: 0 !important; }
   body { background: var(--background); color: var(--foreground); font-family: var(--body-font); line-height: 1.6; -webkit-font-smoothing: antialiased; }
   button:not(:disabled), [role='radio'], summary, label:has(button, input) { cursor: pointer; }
   :focus-visible { outline: var(--focus) solid var(--ring); outline-offset: 2px; }
@@ -64,6 +66,14 @@
 @utility caps { font-family: var(--label-font); text-transform: var(--caps); letter-spacing: var(--caps-spacing); font-size: .75rem; line-height: 1.4; font-weight: 600; }
 @utility display { font-family: var(--display-font); font-stretch: 106%; font-weight: 640; letter-spacing: -.025em; line-height: 1.05; text-wrap: balance; }
 @utility cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1px; & > * { box-shadow: 0 0 0 1px var(--border), var(--mark, 0 0 #0000); } }
+
+/* The text box grows by itself, so the page can follow the cursor. Both layers need the very same letters, lines and edges, or what you type drifts away from its colours. */
+.code-box > div { display: grid; min-height: inherit; }
+.code-box :is(pre, textarea) { grid-area: 1 / 1; min-width: 0; margin: 0; padding: .75rem 1rem; border: 0; font: 500 .875rem/1.75rem var(--label-font); letter-spacing: inherit; word-spacing: inherit; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-box textarea { field-sizing: content; width: 100%; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--foreground); outline: none; }
+.code-box textarea::placeholder { color: var(--muted-foreground); }
+.code-box:has(:focus-visible) { outline: var(--focus) solid var(--ring); outline-offset: 2px; }
+@media (forced-colors: active) { .code-box pre { visibility: hidden; } }
 
 /* Section lines draw in once, and letters in the step index settle into place. */
 @keyframes draw { from { transform: scaleX(0); } }

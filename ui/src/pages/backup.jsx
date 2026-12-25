@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api, go, poll, set, showError, useApp } from '@/lib/store';
 import { plural, size, sum } from '@/lib/format';
-import { Act, ErrorNote, Intro, Note, Section, useWide } from '@/components/common/bits';
+import { Act, ErrorNote, Intro, Note, Row, RowItem, RowList, Section, useWide } from '@/components/common/bits';
 import { SaveTo } from '@/components/common/folder';
 import { Schedules, useSchedules } from '@/components/tasks/schedules';
-import { ServerPicker } from '@/components/connections/server';
+import { ServerPicker } from '@/components/connections/picker';
 import { Busy, TaskPanel } from '@/components/tasks/task';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
@@ -41,16 +41,16 @@ export function Backup() {
           <div><Act disabled={busy} onAct={start(null)} onError={showError} busy="Starting…">Back up everything</Act></div>
           {roomy && AWARE}</div>
           <div className="grid content-start gap-3"><h3 className="font-semibold">Or just one database</h3>
-            <ul className="border">{dbs.map(({ db, list }) => (
-              <li key={db} className="flex flex-wrap items-center justify-between gap-4 border-b p-4 last:border-b-0"><span className="min-w-0"><span className="block font-semibold break-all">{db}</span><span className="text-sm text-muted-foreground">{plural(list.length, 'collection')}, {size(sum(list, (i) => i.size))}</span></span>
-                <Act size="sm" variant="outline" disabled={busy} aria-label={`Back up ${db}`} onAct={start(db)} onError={showError} busy="Starting…">Back up</Act></li>))}</ul></div>
+            <RowList>{dbs.map(({ db, list }) => (
+              <RowItem key={db} title={db} text={`${plural(list.length, 'collection')}, ${size(sum(list, (i) => i.size))}`}>
+                <Act size="sm" variant="outline" disabled={busy} aria-label={`Back up ${db}`} onAct={start(db)} onError={showError} busy="Starting…">Back up</Act></RowItem>))}</RowList></div>
           {!roomy && AWARE}
         </div>}
       </Section>}
       {schedules && <Section title="Automatic backups" meta={schedules.length ? `${schedules.filter((s) => s.on).length} on` : null}><Schedules list={schedules} onList={setSchedules} prefer={app[from]?.saved} /></Section>}
       {made && <Section title="Backups you've made" meta={made.length ? size(sum(made, (b) => b.size)) : null}>
-        {made.length ? <ul className="border">{made.slice(0, 6).map((b) => (
-          <li key={b.file} className="flex flex-wrap items-center justify-between gap-4 border-b bg-background p-4 last:border-b-0"><span className="min-w-0"><span className="block font-semibold break-all">{b.name}</span><span className="text-sm text-muted-foreground">{new Date(b.at).toLocaleString()}, {size(b.size)}</span></span><Button size="sm" variant="outline" aria-label={`Restore ${b.name}`} onClick={() => { set({ restoreFile: b.file }); go('restore'); }}>Restore</Button></li>))}</ul>
+        {made.length ? <RowList>{made.slice(0, 6).map((b) => (
+          <RowItem key={b.file} title={b.name} text={`${new Date(b.at).toLocaleString()}, ${size(b.size)}`}><Row><Act size="sm" variant="outline" aria-label={`View ${b.name} in its folder`} onAct={() => api('backups/reveal', { file: b.file })} onError={showError}>View in folder</Act><Button size="sm" variant="outline" aria-label={`Restore ${b.name}`} onClick={() => { set({ restoreFile: b.file }); go('restore'); }}>Restore</Button></Row></RowItem>))}</RowList>
           : <Note title="None yet" detail={`Backups are saved in ${folders.backup}, unless you choose another folder. They'll be listed here, ready to restore.`} />}
       </Section>}
     </>

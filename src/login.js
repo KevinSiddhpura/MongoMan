@@ -19,7 +19,7 @@ export function entry(root, { platform = process.platform, env = process.env, ho
     const file = path.join(startup(env), 'MongoMan.cmd');
     const [n, s] = [quote(node), quote(start)];
     // Does nothing if the MongoMan folder is gone.
-    const text = ['@echo off', 'chcp 65001 >nul', 'rem Starts MongoMan in the background when you sign in. Turn this off in MongoMan, under Help.', ...(port ? [`set "PORT=${port}"`] : []), `if not exist ${s} exit /b`, `if exist ${n} (${n} ${s} --background) else (node ${s} --background)`, 'exit', ''].join('\r\n');
+    const text = ['@echo off', 'chcp 65001 >nul', 'rem Starts MongoMan in the background when you sign in. Turn this off in MongoMan, under Settings.', ...(port ? [`set "PORT=${port}"`] : []), `if not exist ${s} exit /b`, `if exist ${n} (${n} ${s} --background) else (node ${s} --background)`, 'exit', ''].join('\r\n');
     return { file, text, mark: s };
   }
   if (platform === 'darwin') {

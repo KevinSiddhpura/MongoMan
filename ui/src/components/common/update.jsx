@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { api, checkUpdate, loadUpdate, opens, set, showError, tell, useApp } from '@/lib/store';
-import { Act, Note, Row, Section } from '@/components/common/bits';
+import { Act, ErrorNote, Note, Row, Section } from '@/components/common/bits';
+import { Setting, SwitchSetting } from '@/components/common/setting';
 import { Meter } from '@/components/tasks/progress-tree';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 
 const send = (name, body = {}) => async () => { set({ update: await api(`update/${name}`, body) }); loadUpdate(); };
 const Page = ({ href, children }) => <Button asChild size="sm" variant="outline"><a href={href} target="_blank" rel="noreferrer" aria-label={`${children}, ${opens()}`}>{children}<ArrowUpRight aria-hidden="true" /></a></Button>;
@@ -40,7 +40,7 @@ export function UpdateBar() {
   return note && <div className="border-b px-10 py-6">{note}</div>;
 }
 
-/** On the Help page: which version this is, and whether to look for new ones. */
+/** On the Settings page: which version this is, and whether to look for new ones. */
 export function Updates() {
   const { update } = useApp();
   const [error, setError] = useState(null);
@@ -48,20 +48,15 @@ export function Updates() {
   const { version, latest, on, checkedAt, work } = update;
   const look = async () => { setError(null); await checkUpdate(); };
   return (
-    <Section title="Updates" meta={`Version ${version}`}>
-      {error && <Note kind="bad" title={error.title} detail={error.detail} fix={error.fix} />}
-      {latest && !work && <Ready update={update} />}
-      <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5">
-        <label className="flex max-w-[65ch] items-start gap-4"><Switch className="mt-1" checked={on} onCheckedChange={(v) => send('turn', { on: v })().catch(showError)} aria-describedby="update-about" />
-          <span><span className="block font-medium">Check for updates once a day</span><span id="update-about" className="block text-sm text-muted-foreground">MongoMan asks GitHub which version is the newest. It sends nothing about you, your servers or your data, and installs nothing until you press Update now.</span></span></label>
-        <div className="flex flex-wrap items-center gap-4"><p className="text-sm text-muted-foreground">{checkedAt ? `Last checked ${new Date(checkedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not checked yet'}</p>
-          <Act variant="outline" size="sm" busy="Checking…" disabled={Boolean(work)} onAct={look} onError={setError}>Check for updates</Act></div>
-      </div>
+    <Section title="Updates" meta={`Version ${version}`} className="gap-0 py-2">
+      {(error || (latest && !work)) && <div className="grid gap-3 py-5"><ErrorNote error={error} />{latest && !work && <Ready update={update} />}</div>}
+      <SwitchSetting title="Check for updates once a day" text="MongoMan asks GitHub which version is the newest. It sends nothing about you, your servers or your data, and installs nothing until you press Update now." checked={on} onChange={(v) => send('turn', { on: v })().catch(showError)} />
+      <Setting title={<p className="font-medium">Look for a new version now</p>} text={checkedAt ? `Last checked ${new Date(checkedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not checked yet'}><Act variant="outline" size="sm" busy="Checking…" disabled={Boolean(work)} onAct={look} onError={setError}>Check for updates</Act></Setting>
     </Section>
   );
 }
 
-/** On the Help page: starting together with the computer, and what closing the window does. */
+/** On the Settings page: starting together with the computer, and what closing the window does. */
 export function StartUp() {
   const { desktop } = useApp();
   const [login, setLogin] = useState(null);
@@ -71,12 +66,10 @@ export function StartUp() {
   const turn = async (on) => { setError(null); try { setLogin(await api('login', { on })); tell(on ? 'MongoMan starts when you sign in' : 'MongoMan no longer starts by itself'); } catch (e) { setError(e); } };
   const stay = async (tray) => { setError(null); try { set({ desktop: await api('desktop', { tray }) }); tell(tray ? 'MongoMan keeps running when you close the window' : 'Closing the window quits MongoMan'); } catch (e) { setError(e); } };
   return (
-    <Section title={desktop ? 'Starting and closing' : 'Starting up'}>
-      {error && <Note kind="bad" title={error.title} detail={error.detail} fix={error.fix} />}
-      {login?.can && <label className="flex max-w-[65ch] items-start gap-4"><Switch className="mt-1" checked={login.on} onCheckedChange={turn} aria-describedby="login-about" />
-        <span><span className="block font-medium">Start MongoMan when I sign in to this computer</span><span id="login-about" className="block text-sm text-muted-foreground">{desktop ? 'It starts without a window, so automatic backups run on time. To see it, click its icon next to the clock.' : 'It starts without a window and without opening your browser, so automatic backups run on time. To see it, start MongoMan the usual way. To close it, use the power button at the top.'}{login.other && ' A MongoMan in another folder starts now. Turning this on starts this one instead.'}</span></span></label>}
-      {desktop && <label className="flex max-w-[65ch] items-start gap-4"><Switch className="mt-1" checked={desktop.tray} onCheckedChange={stay} aria-describedby="tray-about" />
-        <span><span className="block font-medium">Keep running when I close the window</span><span id="tray-about" className="block text-sm text-muted-foreground">MongoMan stays next to the clock, so moves, live sync and automatic backups go on. Click its icon to open it again. When this is off, closing the window quits MongoMan, and it only asks first if something is still running.</span></span></label>}
+    <Section title={desktop ? 'Starting and closing' : 'Starting up'} className="gap-0 py-2">
+      {error && <div className="py-5"><ErrorNote error={error} /></div>}
+      {login?.can && <SwitchSetting title="Start MongoMan when I sign in to this computer" checked={login.on} onChange={turn} text={<>{desktop ? 'It starts without a window, so automatic backups run on time. To see it, click its icon next to the clock.' : 'It starts without a window and without opening your browser, so automatic backups run on time. To see it, start MongoMan the usual way. To close it, use the power button at the top.'}{login.other && ' A MongoMan in another folder starts now. Turning this on starts this one instead.'}</>} />}
+      {desktop && <SwitchSetting title="Keep running when I close the window" checked={desktop.tray} onChange={stay} text="MongoMan stays next to the clock, so moves, live sync and automatic backups go on. Click its icon to open it again. When this is off, closing the window quits MongoMan, and it only asks first if something is still running." />}
     </Section>
   );
 }

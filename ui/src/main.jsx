@@ -5,7 +5,6 @@ import '@/lib/settings';
 import { begin, useApp } from '@/lib/store';
 import { Flakes, Footer, MessageDialog, Toast, TopNav } from '@/components/common/frame';
 import { UpdateBar } from '@/components/common/update';
-import { AccessibilityPage } from '@/pages/accessibility';
 import { Backup } from '@/pages/backup';
 import { ConnectionsPage } from '@/pages/connections';
 import { Explore } from '@/pages/explore';
@@ -18,8 +17,9 @@ import { Import } from '@/pages/import';
 import { Move } from '@/pages/move';
 import { PeoplePage } from '@/pages/people';
 import { Restore } from '@/pages/restore';
+import { SettingsPage } from '@/pages/settings';
 
-const PAGES = { home: [Home, 'MongoMan'], connections: [ConnectionsPage, 'Connections'], explore: [Explore, 'Explore'], health: [Health, 'Server health'], move: [Move, 'Move databases'], people: [PeoplePage, 'Users and roles'], backup: [Backup, 'Back up'], restore: [Restore, 'Restore'], import: [Import, 'Import'], export: [Export, 'Export'], history: [History, 'Past moves'], help: [Help, 'Help'], accessibility: [AccessibilityPage, 'Accessibility'] };
+const PAGES = { home: [Home, 'MongoMan'], connections: [ConnectionsPage, 'Connections'], explore: [Explore, 'Explore'], health: [Health, 'Server health'], move: [Move, 'Move databases'], people: [PeoplePage, 'Users and roles'], backup: [Backup, 'Back up'], restore: [Restore, 'Restore'], import: [Import, 'Import'], export: [Export, 'Export'], history: [History, 'Past moves'], help: [Help, 'Help'], settings: [SettingsPage, 'Settings'] };
 
 function App() {
   const { route, loaded, closed, desktop, message } = useApp();

@@ -162,7 +162,7 @@ function hide() {
   win.hide();
   if (notes.told) return;
   note({ told: true });
-  tray.displayBalloon({ title: 'MongoMan is still running', content: 'Click this icon to open it again. You can change this under Help.', icon: ICON, iconType: 'custom' });
+  tray.displayBalloon({ title: 'MongoMan is still running', content: 'Click this icon to open it again. You can change this under Settings.', icon: ICON, iconType: 'custom' });
 }
 const WHAT = { 'a move': 'Its progress is saved if you stop it now, and you can resume it from Past moves.', 'a change to many documents': 'If you stop it now, documents that are already changed stay changed.', 'deleting many documents': 'If you stop it now, documents that are already deleted stay deleted.' };
 const about = (work) => (work === 'unknown' ? { type: 'question', message: 'MongoMan isn\'t answering right now', detail: 'It may still be working. If you stop it now, that work may have to be started again.' } : { type: 'question', message: `${work[0].toUpperCase()}${work.slice(1)} is still running`, detail: WHAT[work] ?? 'If you stop it now, it has to be started again.' });

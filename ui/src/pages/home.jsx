@@ -5,7 +5,7 @@ import { plural, SERVER, size } from '@/lib/format';
 import { BADGE, PAGE, TINT } from '@/lib/pages';
 import { Chip, Note, Section, Todo, useWide } from '@/components/common/bits';
 import { Pixels, usePixels } from '@/components/common/pixels';
-import { useSchedules, when } from '@/components/tasks/schedules';
+import { savedPercent, useSchedules, when } from '@/components/tasks/schedules';
 import { freeSide, SavedList } from '@/components/connections/saved';
 import { Button } from '@/components/ui/button';
 import { openPast } from './history';
@@ -28,7 +28,7 @@ const JOBS = [
   ['Fix the same mistake in many documents', 'Search for them, then see the change before you make it.', 'explore'],
   ['Get back what I had before', 'Restore a backup under another name and compare.', 'restore'],
   ['Find out why everything is slow', 'See how busy the server is, and which searches take long.', 'health'],
-  ['Make the text bigger or calm the movement', 'Size, contrast, font and more.', 'accessibility'],
+  ['Make the text bigger or calm the movement', 'Size, contrast, font and more.', 'settings'],
 ];
 
 function Card({ id }) {
@@ -81,7 +81,7 @@ function Glance({ jobs, backups }) {
   const { source, target, side } = useApp();
   const [schedules] = useSchedules();
   const failed = schedules?.find((s) => s.on && s.last && !s.last.ok);
-  const next = schedules?.filter((s) => s.on).sort((a, b) => a.next - b.next)[0];
+  const next = schedules?.find((s) => s.running) ?? schedules?.filter((s) => s.on).sort((a, b) => a.next - b.next)[0];
   const servers = [['source', source], ['target', target]].filter(([, s]) => s);
   return (
     <Section title="At a glance" bare>
@@ -94,7 +94,7 @@ function Glance({ jobs, backups }) {
           {backups?.length ? <ul>{backups.slice(0, 3).map((b) => <Line key={b.file} title={b.name.replace(/ \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d.*$/, '')} text={`${day(b.at)}, ${size(b.size)}`}><Button size="sm" variant="outline" aria-label={`Restore ${b.name}`} onClick={() => { set({ restoreFile: b.file }); go('restore'); }}>Restore</Button></Line>)}</ul>
             : backups && <><p className="text-muted-foreground">None yet. It takes one click, and gives you something to go back to.</p><div><Button size="sm" variant="outline" onClick={() => go('backup')}>Make a backup</Button></div></>}
           {failed ? <Note kind="warn" title={`The automatic backup of ${failed.name} didn't work`} detail={failed.last.problem.title}><Button size="sm" variant="outline" onClick={() => go('backup')}>Take a look</Button></Note>
-            : next && <p className="border-t pt-3 text-sm text-muted-foreground">{next.running ? `Saving ${next.name} now` : `Next automatic backup: ${next.name}, ${when(Math.max(next.next, Date.now()))}`}</p>}
+            : next && <p className="border-t pt-3 text-sm text-muted-foreground">{next.running ? `Saving ${next.name} now${savedPercent(next.running) == null ? '' : `, ${savedPercent(next.running)}%`}` : `Next automatic backup: ${next.name}, ${when(Math.max(next.next, Date.now()))}`}</p>}
         </Panel>
         <Panel title="Recent moves" link={jobs?.length ? 'All moves' : null} to="history">
           {jobs?.length ? <ul>{jobs.slice(0, 3).map((j) => <Line key={j.id} title={`${j.source} to ${j.target}`} text={`${day(j.createdAt)}. ${ENDED[j.status] ?? 'Running'}${j.verified === true ? ', verified' : j.verified === false ? ', differences found' : ''}`} />)}</ul>
@@ -138,7 +138,7 @@ export function Home() {
       </Section>
       <Section title="Good to know" bare>
         <div className="cells" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 16rem), 1fr))' }}>
-          {[['Your data stays yours', 'The app only talks to the servers you connect, and asks GitHub once a day if there\'s a new version. Nothing about you or your data is sent. You can turn that off in Help.'], ['Passwords stay locked', 'They\'re only remembered if you say so, encrypted so that only your sign-in on this computer opens them.'], ['Hard to break things', 'Exploring is read-only until you allow changes, and importing or restoring never replaces what\'s there.'], ['Made to be comfortable', 'Change the text size, contrast, font and movement under Accessibility.']].map(([t, d]) => <div key={t} className="grid content-start gap-2 bg-background py-7 px-10"><h3 className="font-semibold">{t}</h3><p className="text-muted-foreground">{d}</p></div>)}
+          {[['Your data stays yours', 'The app only talks to the servers you connect, and asks GitHub once a day if there\'s a new version. Nothing about you or your data is sent. You can turn that off in Settings.'], ['Passwords stay locked', 'They\'re only remembered if you say so, encrypted so that only your sign-in on this computer opens them.'], ['Hard to break things', 'Exploring is read-only until you allow changes, and importing or restoring never replaces what\'s there.'], ['Made to be comfortable', 'Change the text size, contrast, font and movement under Settings.']].map(([t, d]) => <div key={t} className="grid content-start gap-2 bg-background py-7 px-10"><h3 className="font-semibold">{t}</h3><p className="text-muted-foreground">{d}</p></div>)}
         </div>
         <p className="border-t py-6 px-10"><a href="#/help" className="inline-flex items-center gap-1 underline underline-offset-4">Questions? Most answers are in Help<ArrowUpRight className="size-4" aria-hidden="true" /></a></p>
       </Section>

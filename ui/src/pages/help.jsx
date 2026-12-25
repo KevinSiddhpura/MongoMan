@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '@/lib/store';
 import { Field, Intro } from '@/components/common/bits';
-import { StartUp, Updates } from '@/components/common/update';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const TOPICS = [
@@ -11,10 +10,10 @@ const TOPICS = [
     ['How do I make it forget a password?', 'Press the pencil next to the connection, untick "Remember the password" and save. Removing the connection does it too.'],
     ['What is stored when I save a connection?', 'Its name, address and username, in the data folder next to the app. The password is kept too if you tick "Remember the password", but encrypted. Otherwise you type it once each time you start MongoMan.'],
     ['Can I close the browser?', 'Yes. The work runs in the MongoMan window. If you close that window, a move pauses and you can resume it from Past moves. A backup, restore, import or export has to be started again.'],
-    ['Can MongoMan start by itself?', 'Yes. Turn on "Start MongoMan when I sign in to this computer" at the top of this page. It then runs without a window. Start it the usual way to open it in your browser, and close it with the power button at the top. What it does is listed in background.log in the data folder.'],
+    ['Can MongoMan start by itself?', 'Yes. Turn on "Start MongoMan when I sign in to this computer" in Settings. It then runs without a window. Start it the usual way to open it in your browser, and close it with the power button at the top. What it does is listed in background.log in the data folder.'],
     ['How do I get a new version?', 'MongoMan tells you on the home screen when there is one. Press "Update now" and it does the rest. If something is still running, it waits for that first. Your saved connections, passwords, backups and past moves aren\'t touched.'],
     ['What if a new version doesn\'t work?', 'If it doesn\'t start, MongoMan puts the version from before back by itself and tells you. Each download is also checked against the fingerprint GitHub gives for it, so a damaged one is never installed.'],
-    ['Does MongoMan send anything over the internet?', 'Only to the servers you connect. Once a day it also asks GitHub for the number of the newest version, without anything about you or your data. Like any website, GitHub sees your internet address. You can turn this off at the top of this page.']]],
+    ['Does MongoMan send anything over the internet?', 'Only to the servers you connect. Once a day it also asks GitHub for the number of the newest version, without anything about you or your data. Like any website, GitHub sees your internet address. You can turn this off in Settings.']]],
   ['Exploring', [
     ['Can I change something by accident?', 'Not while "Allow changes" is off. It starts off every time you connect. Once it\'s on, deleting always asks first.'],
     ['Can I undo a change?', 'No. Edits and deletions are saved on the server right away, so make a backup first if the data matters.'],
@@ -38,7 +37,7 @@ const TOPICS = [
     ['Can I copy users to or from Atlas?', 'No. Atlas keeps its users on its own website, under Database Access, so they have to be added there.']]],
   ['Backups and files', [
     ['Should I back up or export?', 'Back up to keep a safe copy you can restore later. Export when you want to open the data in another program, such as a spreadsheet.'],
-    ['Can backups run by themselves?', 'Yes. On the Back up page, set up automatic backups for a saved connection. They run while MongoMan is open, so it helps to let it start when you sign in, which you can turn on at the top of this page. If it was closed at the chosen time, one backup is made the next time you open it.'],
+    ['Can backups run by themselves?', 'Yes. On the Back up page, set up automatic backups for a saved connection. They run while MongoMan is open, so it helps to let it start when you sign in, which you can turn on in Settings. If it was closed at the chosen time, one backup is made the next time you open it.'],
     ['Are old automatic backups deleted?', 'Only if you choose to keep the newest few. The new backup is read back and checked first, and only files made by that schedule are ever deleted.'],
     ['Can I restore a backup without MongoMan?', 'Yes. The file works with MongoDB\'s own mongorestore tool, using its --gzip and --archive options.'],
     ['Will restoring overwrite my data?', 'No. A collection that already exists is skipped. To restore it anyway, give the database a different name.'],
@@ -50,8 +49,8 @@ const TOPICS = [
 ];
 /** The answers that are different in the Windows app, which has a window of its own instead of a browser. */
 const IN_APP = {
-  'Can I close the browser?': ['Can I close the window?', 'Yes. MongoMan stays next to the clock and goes on with its work. Click that icon to open it again, or right-click it to quit. If you\'d rather have it quit when you close the window, turn off "Keep running when I close the window" at the top of this page. It then asks first if something is still running.'],
-  'Can MongoMan start by itself?': ['Can MongoMan start by itself?', 'Yes. Turn on "Start MongoMan when I sign in to this computer" at the top of this page. It then starts without a window. Click its icon next to the clock to open it.'],
+  'Can I close the browser?': ['Can I close the window?', 'Yes. MongoMan stays next to the clock and goes on with its work. Click that icon to open it again, or right-click it to quit. If you\'d rather have it quit when you close the window, turn off "Keep running when I close the window" in Settings. It then asks first if something is still running.'],
+  'Can MongoMan start by itself?': ['Can MongoMan start by itself?', 'Yes. Turn on "Start MongoMan when I sign in to this computer" in Settings. It then starts without a window. Click its icon next to the clock to open it.'],
   'What if a new version doesn\'t work?': ['What if a new version doesn\'t work?', 'If it doesn\'t start, MongoMan puts the version from before back by itself and tells you. Each download is also checked against the fingerprint GitHub gives for it, so a damaged one is never installed. Now and then a version needs a full download, because it comes with a newer MongoMan.exe. Then close MongoMan and unzip the new one over the same folder. Your data and backups folders stay.'],
 };
 /** Only the Windows app has these. */
@@ -67,8 +66,7 @@ export function Help() {
   const shown = topics.map(([title, list]) => [title, list.filter(([q, a]) => words.every((w) => `${title} ${q} ${a}`.toLowerCase().includes(w)))]).filter(([, list]) => list.length);
   return (
     <>
-      <Intro title={<>Help <span className="text-to">and answers</span></>} art="help">Short answers to common questions.</Intro>
-      <div className="cells border-b *:bg-background" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 52rem), 1fr))' }}><Updates /><StartUp /></div>
+      <Intro title={<>Help <span className="text-to">and answers</span></>} art="help">Short answers to common questions. Updates, starting up, text size and colours are in <a href="#/settings" className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Settings</a>.</Intro>
       <div className="grid gap-3 border-b py-6 px-10"><Field className="max-w-xl" type="search" label="Find an answer" placeholder="For example, password" value={text} onChange={(e) => setText(e.target.value)} />
         <p role="status" className={shown.length ? 'sr-only' : ''}>{words.length ? (shown.length ? `${shown.reduce((n, [, l]) => n + l.length, 0)} answers found` : 'Nothing matches. Try another word.') : ''}</p></div>
       <div className="cells border-b" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 28rem), 1fr))' }}>

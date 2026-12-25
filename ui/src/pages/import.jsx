@@ -3,10 +3,11 @@ import { FileText } from 'lucide-react';
 import { api, poll, set, showError, useApp } from '@/lib/store';
 import { ns, num, plural, size } from '@/lib/format';
 import { Act, Bar, ErrorNote, Field, Intro, Note, Row, Section } from '@/components/common/bits';
+import { SortHead, useSort } from '@/components/common/sort';
 import { PlacePicker } from '@/components/common/folder';
 import { Lines } from '@/components/explore/value';
 import { Waiting } from '@/components/common/pixels';
-import { ServerPicker } from '@/components/connections/server';
+import { ServerPicker } from '@/components/connections/picker';
 import { Busy, TaskPanel } from '@/components/tasks/task';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -19,11 +20,13 @@ const FORMATS = [['CSV', 'A table, saved as text. Each row becomes a document, a
 const SEPARATORS = [[',', 'Comma'], [';', 'Semicolon'], ['\t', 'Tab'], ['|', 'Vertical bar']];
 
 function Columns({ look, columns, onColumns }) {
+  // Sorted by what's in the file, so a row doesn't move while its new name is typed.
+  const [rows, sort] = useSort(look.columns.map((c, i) => ({ c, i })), { name: ({ c }) => c.name, holds: ({ c }) => TYPES[c.guess], example: ({ c }) => c.example });
   const edit = (i, patch) => onColumns(columns.map((c, n) => (n === i ? { ...c, ...patch } : c)));
   return (
     <Table>
-      <TableHeader><TableRow><TableHead className="w-14">Use</TableHead><TableHead>Field name</TableHead><TableHead>Holds</TableHead><TableHead>First value</TableHead></TableRow></TableHeader>
-      <TableBody>{look.columns.map((c, i) => {
+      <TableHeader><TableRow><TableHead className="w-14">Use</TableHead><SortHead sort={sort} by="name">Field name</SortHead><SortHead sort={sort} by="holds">Holds</SortHead><SortHead sort={sort} by="example">First value</SortHead></TableRow></TableHeader>
+      <TableBody>{rows.map(({ c, i }) => {
         const mine = columns[i];
         return (
           <TableRow key={i}>

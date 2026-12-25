@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -12,6 +11,7 @@ import { Connections, hasPassword } from './servers/connections.js';
 import * as explore from './explore/explore.js';
 import { defaultFolder, ExportJob } from './files/export.js';
 import { ImportJob, inspectImport } from './files/import.js';
+import { openFolder, revealFile } from './files/show.js';
 import { inventory, nsOf } from './shared/inventory.js';
 import { ACTIVE, Job } from './move/job.js';
 import { copyPeople, listPeople } from './servers/people.js';
@@ -27,14 +27,9 @@ import { Updater } from './update/update.js';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 export const APP_NAME = 'mongoman';
 
-function openFolder(folder) {
-  const command = { win32: 'explorer.exe', darwin: 'open' }[process.platform] ?? 'xdg-open';
-  spawn(command, [folder], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
-}
-
 const WRITING = { restore: 'A restore', import: 'An import', edit: 'A change to many documents', delete: 'Deleting many documents' };
 
-export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, updates = null, login = null, desktop = null }) {
+export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null }) {
   const store = new Store(dataDir);
   const connections = new Connections(dataDir, keeper);
   const searches = new Searches(dataDir);
@@ -159,6 +154,9 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     insert: (b, r) => `Added ${count(r.added, 'document')} to`, replace: () => 'Changed a document in', remove: () => 'Deleted a document from',
     'index/add': () => 'Added an index to', 'index/remove': () => 'Deleted an index from', 'collection/add': () => 'Created', 'collection/remove': () => 'Deleted', 'database/remove': () => 'Deleted the database',
   };
+
+  /** A file or folder that can be shown, because it hasn't been moved or deleted. */
+  const there = (place) => { if (!place || !fs.existsSync(place)) throw new Problem('That isn\'t there any more', place ?? '', 'It may have been moved, renamed or deleted.'); return place; };
 
   const routes = {
     ...Object.fromEntries(Object.entries(looks).map(([name, run]) => [`POST /api/explore/${name}`, (body) => run(seen(body.side), body)])),
@@ -289,6 +287,8 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       return startTask(new BackupJob({ link, items, label: db ?? 'All databases', folder }), side, `${db ?? 'all databases'} on ${shown(link)}`);
     },
     'GET /api/backups': () => listBackups(schedules.files()),
+    // Only what's in that list, so nothing else on this computer can be pointed at.
+    'POST /api/backups/reveal': ({ file }) => { reveal(there(listBackups(schedules.files()).find((b) => b.file === file)?.file)); return {}; },
     'GET /api/schedules': () => schedules.view(),
     'POST /api/schedules/save': async ({ remember, ...body }) => { if (remember) await connections.remember(body.connection, true); schedules.save(body); return schedules.view(); },
     'POST /api/schedules/turn': ({ id, on }) => { schedules.turn(id, on); return schedules.view(); },
@@ -320,8 +320,13 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     'POST /api/task/cancel': () => { task?.cancel(); return {}; },
     'POST /api/task/clear': () => { if (task?.running) throw new Problem('It is still running'); task = null; return {}; },
     'POST /api/task/open': () => {
-      if (!task) throw new Problem('There is nothing to open');
-      show(task.state.folder ?? task.folder);
+      show(there(task?.state.folder));
+      return {};
+    },
+    'POST /api/task/reveal': () => {
+      const { kind, file, folder, items } = task?.state ?? {};
+      // An export of one collection is one file. More of them are together in a new folder.
+      reveal(there(kind === 'export' ? path.join(folder, (items.length === 1 && items[0].file) || '') : file));
       return {};
     },
     'GET /api/jobs': () => store.list().map(summary),

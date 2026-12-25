@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, CopyPlus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api, ask, say, tell, showError } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
-import { Act, ErrorNote, Note, Row } from '@/components/common/bits';
-import { Segments } from '@/components/connections/server';
+import { Act, ErrorNote, Note, Row, Segments } from '@/components/common/bits';
+import { SortHead, useSort } from '@/components/common/sort';
+import { nextSort } from '@/lib/sort';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -11,10 +12,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Textarea } from '@/components/ui/textarea';
 import { BulkDialog, BulkPanel } from './bulk';
 import { inWords, isEmpty, NO_VALUE, OPS, SearchBar, useSearches } from './searches';
-import { describe, Lines, names, single } from './value';
+import { Code } from './code';
+import { COLOUR, describe, Lines, names, single, sortValue } from './value';
 
 const line = () => ({ key: Math.random(), field: '', op: 'is', value: '' });
 export const blank = () => ({ mode: 'form', rules: [line()], any: 'all', filter: '', fields: '', sort: '', down: 'up', sortText: '', limit: '20', skip: 0 });
@@ -23,8 +24,16 @@ const refill = (query, limit) => { const q = { ...blank(), ...query, limit }; re
 const toQuery = (q) => ({ ...(q.mode === 'form' ? { rules: q.rules, any: q.any === 'any', sort: q.sort.trim(), down: q.down === 'down' } : { filter: q.filter, fields: q.fields, sortText: q.sortText }), limit: q.limit, skip: q.skip });
 /** Only what decides which documents match, without the order or the page. */
 const justSearch = (q) => { const { rules, any, filter } = toQuery(q); return { rules, any, filter }; };
+/** The column a search is sorted by, or null when it's something a single column can't show. */
+function sortOf(q) {
+  if (q.mode === 'form') return q.sort.trim() ? { key: q.sort.trim(), down: q.down === 'down' } : null;
+  const [, quoted, plain, way] = q.sortText.trim().match(/^\{\s*(?:("(?:[^"\\]|\\.)*")|(\w+))\s*:\s*(-?1)\s*,?\s*\}$/) ?? [];
+  try { return way ? { key: plain ?? JSON.parse(quoted), down: way === '-1' } : null; } catch { return null; }
+}
+const withSort = (q, next) => ({ ...q, skip: 0, ...(q.mode === 'form' ? { sort: next?.key ?? '', down: next?.down ? 'down' : 'up' } : { sortText: next ? `{ ${/^[a-z_]\w*$/i.test(next.key) ? next.key : JSON.stringify(next.key)}: ${next.down ? -1 : 1} }` : '' }) });
+/** MongoDB reads a dot as "inside of", and $ as a command, so it can't sort by a field with such a name. */
+const canSort = (field) => field !== '' && !field.includes('.') && !field.startsWith('$') && field === field.trim();
 const found = (q) => { const only = { ...q, sort: '', sortText: '', fields: '' }; return isEmpty('find', only) ? null : inWords('find', only); };
-export const Code = ({ label, hint, ...props }) => { const id = useId(); return <div className="grid content-start gap-2"><Label htmlFor={id} className="text-base">{label}</Label><Textarea id={id} spellCheck={false} autoComplete="off" className="font-mono text-sm" aria-describedby={hint ? `${id}-hint` : undefined} {...props} />{hint && <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p>}</div>; };
 
 function Search({ q, edit, known, onSearch }) {
   const list = useId();
@@ -61,7 +70,7 @@ function Editor({ start, title, about, action, onSave, onClose }) {
     <Dialog open onOpenChange={(o) => { if (!o) { if (text === start) onClose(); else ask('Throw away your changes?', 'What you typed isn\'t saved yet.', 'Throw away', onClose, true); } }}>
       <DialogContent className="max-w-3xl">
         <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{about}</DialogDescription></DialogHeader>
-        <Code label="Document" className="max-h-[52vh] min-h-60 font-mono text-sm" value={text} onChange={(e) => setText(e.target.value)} hint={'Put text in quotes. Dates look like { "$date": "2026-01-31T00:00:00Z" }.'} />
+        <Code label="Document" className="max-h-[48vh] min-h-60 resize-y" value={text} onChange={(e) => setText(e.target.value)} hint={'Put text in quotes. Dates look like { "$date": "2026-01-31T00:00:00Z" }.'} />
         <ErrorNote error={error} />
         <Row className="justify-end"><Button variant="outline" onClick={() => (text === start ? onClose() : ask('Throw away your changes?', 'What you typed isn\'t saved yet.', 'Throw away', onClose, true))}>Go back</Button><Act busy="Saving…" onError={setError} onAct={async () => { setError(null); await onSave(text); }}>{action}</Act></Row>
       </DialogContent>
@@ -76,27 +85,41 @@ export function Doc({ doc, where, onChange, onEdit, onCopy, onDelete, canChange,
   const id = value && '_id' in value ? single(value._id)?.[1] : null;
   const label = id ?? `number ${n}`;
   const tool = (name, Icon, run) => <Button size="sm" variant="ghost" aria-label={`${name} document ${label}`} onClick={run}><Icon aria-hidden="true" />{name}</Button>;
+  const tools = (
+    <Row className="-mr-3.5 gap-1">
+      {tool('Copy', Copy, () => navigator.clipboard.writeText(full.text).then(() => tell('Document copied'), () => showError({ title: 'The browser didn\'t allow copying' })))}
+      {canChange && full.editable && tool('Edit', Pencil, () => onEdit(full))}
+      {canChange && full.editable && tool('Duplicate', CopyPlus, () => onCopy(full))}
+      {canChange && full.id && tool('Delete', Trash2, () => onDelete(full, label))}
+      {canChange && onChange && !full.editable && <span className="px-3 text-sm text-muted-foreground">Can't be edited here without changing its data types</span>}
+    </Row>
+  );
   return (
-    <li className="border-b">
-      <article aria-label={`Document ${label}`} className="grid gap-3 px-5 py-4">
-        {full.text ? <div className="min-w-0"><Lines value={value} /></div>
-          : <Note title={`This document is large (${size(full.size)})`} detail="It wasn't loaded, to keep the page quick.">{full.id && <Act size="sm" onError={showError} onAct={async () => setFull(await api('explore/one', { ...where, id: full.id }))}>Load it</Act>}</Note>}
-        {full.text && <Row className="-ml-3.5 gap-1">
-          {tool('Copy', Copy, () => navigator.clipboard.writeText(full.text).then(() => tell('Document copied'), () => showError({ title: 'The browser didn\'t allow copying' })))}
-          {canChange && full.editable && tool('Edit', Pencil, () => onEdit(full))}
-          {canChange && full.editable && tool('Duplicate', CopyPlus, () => onCopy(full))}
-          {canChange && full.id && tool('Delete', Trash2, () => onDelete(full, label))}
-          {canChange && onChange && !full.editable && <span className="px-3 text-sm text-muted-foreground">Can't be edited here without changing its data types</span>}
-        </Row>}
+    <li>
+      <article aria-label={`Document ${label}`} className="overflow-hidden rounded-lg border bg-raised">
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 border-b px-5 py-1"><span className="caps text-muted-foreground tabular-nums">{num(n)}</span>{full.text && tools}</header>
+        <div className="px-5 py-3">{full.text ? <div className="min-w-0 divide-y divide-border/60"><Lines value={value} /></div>
+          : <Note title={`This document is large (${size(full.size)})`} detail="It wasn't loaded, to keep the page quick.">{full.id && <Act size="sm" onError={showError} onAct={async () => setFull(await api('explore/one', { ...where, id: full.id }))}>Load it</Act>}</Note>}</div>
       </article>
     </li>
   );
 }
-export function DocTable({ docs }) {
-  const rows = docs.filter((d) => d.text).map((d) => JSON.parse(d.text));
-  const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))].slice(0, 40);
-  const cell = (v) => { if (v === undefined) return ''; const one = single(v); return one ? one[1].slice(0, 120) : describe(v); };
-  return <div className="px-5 py-4"><Table><TableHeader><TableRow>{columns.map((c) => <TableHead key={c}>{c}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i}>{columns.map((c) => <TableCell key={c} className={`max-w-80 truncate ${single(r[c] ?? null)?.[0] === 'number' ? 'tabular-nums' : ''}`}>{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+const rowsOf = (docs) => docs.filter((d) => d.text).map((d) => JSON.parse(d.text));
+/** Documents as a table. The columns stay where they are when the order changes, and so does the one it's sorted by. */
+function DocTable({ rows, sort, sortable = () => true }) {
+  const order = useRef([]);
+  const here = new Set(rows.flatMap((r) => Object.keys(r)));
+  if (sort.now && sortable(sort.now.key)) here.add(sort.now.key);
+  const columns = [...new Set([...order.current, ...here])].filter((c) => here.has(c)).slice(0, 40);
+  useEffect(() => { order.current = columns; });
+  const cell = (v) => { if (v === undefined) return ''; const one = single(v); return <span className={COLOUR[one?.[0] ?? 'mark']}>{one ? one[1].slice(0, 120) : describe(v)}</span>; };
+  return <div className="px-5 py-5"><Table className="[&_td]:px-4 [&_td]:py-3.5 [&_th]:h-12 [&_th]:px-4 [&_thead]:bg-raised"><TableHeader><TableRow>{columns.map((c) => (sortable(c) ? <SortHead key={c} sort={sort} by={c}>{c}</SortHead> : <TableHead key={c}>{c}</TableHead>))}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i}>{columns.map((c) => <TableCell key={c} className="max-w-80 truncate">{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+}
+/** Results that are all here already, so they're sorted here too. */
+export function ResultTable({ docs }) {
+  const all = useMemo(() => rowsOf(docs), [docs]);
+  const [rows, sort] = useSort(all, Object.fromEntries(all.flatMap(Object.keys).map((key) => [key, (r) => sortValue(r[key])])));
+  return <DocTable rows={rows} sort={sort} />;
 }
 
 export function Documents({ where, type, canChange, unlocked, q, setQ, onMany }) {
@@ -125,7 +148,10 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
   const { docs, more, ms, error, busy } = state;
   const refresh = () => load(used.current);
   const page = (step) => { load({ ...used.current, skip: Math.max(0, used.current.skip + step * Number(used.current.limit)) }, false); top.current?.scrollIntoView({ block: 'nearest' }); };
-  const parsed = docs?.filter((d) => d.text).map((d) => JSON.parse(d.text)) ?? [];
+  const parsed = useMemo(() => rowsOf(docs ?? []), [docs]);
+  // Sorts everything that matches, not only this page. What's typed but not searched for yet stays typed.
+  const order = sortOf(used.current);
+  const sort = { now: order, press: (key) => { const next = nextSort(order, key); load(withSort(used.current, next), false); setQ(withSort(q, next)); } };
   const change = canChange && unlocked;
   const actions = {
     onEdit: (d) => setEditor({ title: 'Edit document', about: 'Your change is saved on the server when you press Save.', action: 'Save', start: d.text, onSave: async (text) => { const saved = await api('explore/replace', { ...where, id: d.id, version: d.version, text }); setState((s) => ({ ...s, docs: s.docs.map((x) => (x.id === d.id ? saved : x)) })); setEditor(null); tell('Document saved'); } }),
@@ -150,7 +176,7 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
       {plan && <div className="border-b px-5 py-4"><Note kind={plan.scan && plan.read > 1000 ? 'warn' : 'good'} title={plan.scan ? 'This search reads the whole collection' : `This search uses the index ${plan.indexes.join(', ')}`} detail={`MongoDB read ${plural(plan.read, 'document')} to find ${num(plan.found)}, in ${num(plan.ms)} ms.`} fix={plan.scan && plan.read > 1000 ? 'If you search like this often, add an index for these fields under Indexes.' : undefined} /></div>}
       {error && <div className="px-5 py-5"><ErrorNote error={error} /></div>}
       {!docs && !error && <Waiting>{null}</Waiting>}
-      {docs && (view === 'table' ? docs.length > 0 && <DocTable docs={docs} /> : <ul>{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
+      {docs && (view === 'table' ? docs.length > 0 && <DocTable rows={parsed} sort={sort} sortable={canSort} /> : <ul className="grid gap-4 px-5 py-5">{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
       {docs && (more || state.skip > 0) && <Row className="px-5 py-5"><Button variant="outline" disabled={!state.skip || busy} onClick={() => page(-1)}><ChevronLeft aria-hidden="true" />Previous</Button><Button variant="outline" disabled={!more || busy} onClick={() => page(1)}>Next<ChevronRight aria-hidden="true" /></Button>
         <NativeSelect aria-label="Documents per page" value={used.current.limit} onChange={(e) => load({ ...used.current, limit: e.target.value, skip: 0 }, false)}>{['20', '50', '100'].map((v) => <NativeSelectOption key={v} value={v}>{v} per page</NativeSelectOption>)}</NativeSelect></Row>}
       {bulk && <BulkDialog action={bulk} where={where} search={justSearch(used.current)} words={found(used.current)} known={names(parsed)} onClose={() => setBulk(null)} />}

@@ -1,7 +1,6 @@
 import { Children, useEffect, useId, useState } from 'react';
 import { ArrowUpRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { cn } from 'cn';
-import { get } from '@/lib/store';
 import { useSettings } from '@/lib/settings';
 import { Art, Dots } from '@/components/common/pixels';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -10,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 /** True when at least this many rem fit across, so larger text switches to the simpler layout too. */
 export function useWide(rem) {
@@ -100,6 +100,19 @@ export function Field({ label, hint, className, ...props }) {
   );
 }
 
+/** Things below each other in one frame, each with something to do on the right. */
+export const RowList = ({ children }) => <ul className="border">{children}</ul>;
+export const RowItem = ({ title, text, children }) => <li className="flex flex-wrap items-center justify-between gap-4 border-b bg-background p-4 last:border-b-0"><span className="max-w-3xl min-w-0"><span className="block font-semibold break-all">{title}</span><span className="block text-sm break-words text-muted-foreground">{text}</span></span>{children}</li>;
+
+/** A few short answers next to each other, of which one is on. */
+export function Segments({ label, value, onChange, options }) {
+  return (
+    <ToggleGroup type="single" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label}>
+      {options.map(([v, text]) => <ToggleGroupItem key={v} value={v}>{text}</ToggleGroupItem>)}
+    </ToggleGroup>
+  );
+}
+
 /** A question with a few answers, each explained in a line. */
 export function Choices({ label, value, onChange, options, className }) {
   const id = useId();
@@ -117,6 +130,11 @@ export function Choices({ label, value, onChange, options, className }) {
     </div>
   );
 }
+
+/** A name in a table that opens what it's about. */
+export const NameButton = (props) => <button type="button" className="min-h-8 text-left font-medium break-all underline decoration-border underline-offset-4 hover:decoration-foreground" {...props} />;
+/** A small bar under a number, for how much of the whole it is. */
+export const ShareBar = ({ share, className }) => <span aria-hidden="true" className={cn('mt-1 block h-1 w-20 bg-muted', className)}><span className="block h-full bg-from" style={{ width: `${Math.max(share * 100, share ? 2 : 0)}%` }} /></span>;
 
 export function Figures({ items }) {
   return (
@@ -141,4 +159,3 @@ export function ReportLinks({ id }) {
     </div>
   );
 }
-export const connected = () => ['source', 'target'].filter((s) => get()[s]);

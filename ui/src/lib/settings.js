@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-export const DEFAULTS = { theme: 'dark', text: 100, contrast: 'system', motion: 'system', font: 'standard', caps: 'on', spacing: 'normal', targets: 'normal', links: 'plain', sound: 'off', announce: '25' };
+/** `sidebar` is how wide the list in Explore is, in rem. */
+export const DEFAULTS = { theme: 'dark', text: 100, contrast: 'system', motion: 'system', font: 'standard', caps: 'on', spacing: 'normal', targets: 'normal', links: 'plain', sound: 'off', announce: '25', sidebar: 19 };
 export const PRESETS = {
   'Easier to see': { text: 130, contrast: 'high', targets: 'large', links: 'underline' },
   'Easier to read': { font: 'readable', caps: 'off', spacing: 'wide', text: 115 },

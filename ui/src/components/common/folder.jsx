@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CornerLeftUp, FileArchive, FileText, Folder } from 'lucide-react';
-import { api } from '@/lib/store';
-import { ErrorNote, Row } from '@/components/common/bits';
+import { api, showError } from '@/lib/store';
+import { Act, ErrorNote, Row } from '@/components/common/bits';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -37,6 +37,9 @@ export function PlacePicker({ start, onPick, pickFile, children }) {
     </>
   );
 }
+/** After something was saved: its folder, or that folder with the file picked out. */
+export const ShowFolder = ({ size, variant = 'outline' }) => <><Act size={size} variant={variant} onAct={() => api('task/open', {})} onError={showError}>Open folder</Act><Act size={size} variant="outline" onAct={() => api('task/reveal', {})} onError={showError}>View in folder</Act></>;
+
 export const SaveTo = ({ folder, fallback, onPick }) => (
   <div className="grid gap-3"><h3 className="font-semibold">Save to</h3>
     <Row><p className="min-w-0 border border-dashed border-input px-4 py-3 break-all">{folder || fallback}</p><PlacePicker start={folder} onPick={onPick}>Change folder</PlacePicker></Row></div>

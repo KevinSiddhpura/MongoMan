@@ -4,6 +4,7 @@ import { api, poll, set, showError, taskProgress, useApp } from '@/lib/store';
 import { num, plural } from '@/lib/format';
 import { Act, ErrorNote, Field, Note, Row } from '@/components/common/bits';
 import { Meter } from '@/components/tasks/progress-tree';
+import { ShowFolder } from '@/components/common/folder';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -124,7 +125,7 @@ export function BulkPanel({ where, onDone }) {
   return (
     <div className="border-b px-5 py-5">
       <Note kind={{ done: 'good', failed: 'bad', cancelled: 'warn' }[task.status]} title={TITLE[task.kind][task.status]} detail={[task.error && [task.error.title, task.error.detail].filter(Boolean).join('. '), many + same, task.file && `The backup from before is ${task.file}. To get documents back, restore it under a new database name and compare.`].filter(Boolean).join(' ')} fix={task.error?.fix}>
-        <Row className="mt-2">{task.file && <Act size="sm" variant="outline" onError={showError} onAct={() => api('task/open', {})}>Open the backup folder</Act>}<Act size="sm" variant="outline" onError={showError} onAct={async () => { await api('task/clear', {}); set({ task: null }); }}>Close</Act></Row>
+        <Row className="mt-2">{task.file && <ShowFolder size="sm" />}<Act size="sm" variant="outline" onError={showError} onAct={async () => { await api('task/clear', {}); set({ task: null }); }}>Close</Act></Row>
       </Note>
     </div>
   );
