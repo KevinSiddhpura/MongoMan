@@ -19,7 +19,7 @@ import { inventory } from '../src/shared/inventory.js';
 import { readList, writeList } from '../src/shared/list-file.js';
 import { read } from '../src/shared/text.js';
 import { tempDir, waitFor } from './helpers/harness.js';
-import { dst, finished, link, make, solo, store } from './helpers/setup.js';
+import { dst, finished, link, make, solo, store, open } from './helpers/setup.js';
 
 async function started(options = {}) {
   const { server, shutdown } = createApp({ dataDir: tempDir(), ...options });
@@ -259,16 +259,18 @@ test('the file manager gets names with spaces and commas whole', () => {
 test('closing the app ends the connections that Health opened', async () => {
   const dataDir = tempDir();
   const keeper = { put: async (id, key) => key, get: async (id, note) => note };
+  // Those of earlier tests go first. The driver adds one to each after 10 seconds, which would look like Health's.
+  await Promise.all(open.map((l) => l.client.close()));
+  await waitFor(async () => await ours(dst) === 0, 'earlier connections to close', 10000);
   const { call, stop } = await started({ dataDir, keeper });
   let stopped = false;
-  const before = await ours(dst); // Other tests in this file still have some open.
   try {
     await call('connect', { side: 'source', uri: dst.uri, save: 'Health only' });
     await call('disconnect', { side: 'source' });
-    await waitFor(async () => (await ours(dst)) <= before, 'the first connection to close', 10000);
+    await waitFor(async () => await ours(dst) === 0, 'the first connection to close', 10000);
     await waitFor(async () => Object.values(await call('health', {})).some((c) => c.state === 'ok'), 'health', 15000);
-    assert.ok(await ours(dst) > before);
+    assert.ok(await ours(dst) > 0);
     await stop(); stopped = true;
-    await waitFor(async () => (await ours(dst)) <= before, 'Health to let go', 10000);
+    await waitFor(async () => await ours(dst) === 0, 'Health to let go', 10000);
   } finally { if (!stopped) await stop(); }
 });
