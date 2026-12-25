@@ -167,8 +167,8 @@ function Details({ view: v, past }) {
         <div className="cells border-b" style={{ gridTemplateColumns: `repeat(${four ? 4 : 2}, minmax(0, 1fr))` }}>
             <Card id="memory" part={v.memory} figure={`${Math.round(v.memory.percent)}%`} unit="full" facts={[['Used', size(v.memory.used)], ['MongoDB may use', size(v.memory.max)], ['Waiting to be saved', `${v.memory.unsaved}%`], ['MongoDB in total', v.memory.process && size(v.memory.process)], ['Computer\'s memory', v.memory.computer && size(v.memory.computer)]]}>{meter('memory', 'Working memory in use')}</Card>
             <Card id="connections" part={v.connections} figure={num(v.connections.open)} unit="open" facts={[['Working right now', num(v.connections.active)], ['Most it allows', num(v.connections.max)]]}>{meter('connections', 'Connections in use')}</Card>
-            <Card id="load" part={v.load} figure={num(whole(v.load.rate))} unit="a second" facts={[['Reads a second', num(whole(v.load.reads))], ['Writes a second', num(whole(v.load.writes))], ['Other, such as check-ins', num(whole(v.load.other))], ['Average read', ms(v.load.readMs)], ['Average write', ms(v.load.writeMs)], ['Waiting in line', num(v.load.queue)]]}><Past list={past} tone={tone(v.load)} /></Card>
-            <Card id="disk" part={v.disk} figure={size(v.disk.free)} unit="free" facts={[['Used, by everything on it', size(v.disk.used)], ['Size of the disk', size(v.disk.max)], ['Fullest shard', v.disk.shard]]}>{meter('disk', 'Disk space in use')}</Card>
+            <Card id="load" part={v.load} figure={num(whole(v.load.rate))} unit="a second" facts={[['Reads a second', num(whole(v.load.reads))], ['Writes a second', num(whole(v.load.writes))], ['Other work', num(whole(v.load.other))], ['Average read', ms(v.load.readMs)], ['Average write', ms(v.load.writeMs)], ['Waiting in line', num(v.load.queue)]]}><Past list={past} tone={tone(v.load)} /></Card>
+            <Card id="disk" part={v.disk} figure={size(v.disk.free)} unit="free" facts={[['In use', size(v.disk.used)], ['Size of the disk', size(v.disk.max)], ['Fullest shard', v.disk.shard]]}>{meter('disk', 'Disk space in use')}</Card>
           </div>
     </>
   );

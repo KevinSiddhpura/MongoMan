@@ -4,7 +4,7 @@
 @font-face { font-family: 'Geist Mono'; src: url(fonts/geist-mono.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
 :root {
   color-scheme: dark;
-  --ink: #12151b; --raised: #191d25; --line: #323844; --text: #f1f2f4; --quiet: #a4a9b3; --from: #dda56c; --to: #6fa3ff;
+  --ink: #121316; --raised: #1a1b1f; --line: #323338; --text: #f2f1ee; --quiet: #a6a5a2; --from: #ff9a52; --to: #74aaff;
   --top: 3.5rem; --edge: clamp(1rem, 3.5vw, 3.5rem); --rail: 0rem; --pad: clamp(1.25rem, 2.6vw, 2.75rem);
   --wide: min(100vw - 2 * var(--edge) - var(--rail), 112rem);
   --left: calc((100vw - var(--wide) - var(--rail)) / 2); /* The frame and the names beside it are centred together. */
@@ -34,7 +34,7 @@ img { display: block; max-width: 100%; height: auto; }
 .top nav a:hover { color: var(--text); }
 .get { margin-left: auto; padding: 0 1.5rem; background: var(--to); color: #0b0d12; }
 .button { display: inline-block; padding: 1.05rem 1.6rem; background: var(--to); color: #0b0d12; text-decoration: none; }
-.get:hover, .button:hover { background: #8db6ff; }
+.get:hover, .button:hover { background: #94bdff; }
 
 /* ---------- a ruled frame around everything ---------- */
 main { width: var(--wide); margin-left: var(--left); border-inline: 1px solid var(--line); }
@@ -108,15 +108,15 @@ footer a { color: var(--text); }
 @media (max-width: 60rem) {
   :root { --edge: 0rem; --pad: max(1.25rem, (100vw - 40rem) / 2); --accent: var(--to); }
   body { font-size: 1.0625rem; }
-  #move { --accent: #dda56c; } #backup { --accent: #67d391; } #health { --accent: #ff8fb6; } #import { --accent: #5ccbd3; } #more { --accent: #dda56c; } #safe { --accent: #b698ff; }
+  #move { --accent: #74aaff; } #backup { --accent: #3fdb95; } #health { --accent: #ff9a52; } #import { --accent: #45cbe2; } #more { --accent: #ff7ab3; } #safe { --accent: #b094ff; }
   em { color: var(--accent); }
   main, footer { border-inline: 0; }
   section { border-bottom: 0; }
   .top nav, .bar { display: none; }
   .brand { border-right: 0; }
   .get, .button { font: 600 1.0625rem/1.3 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
-  .get { margin: .375rem .75rem .375rem auto; padding: 0 clamp(.6rem, 3.6vw, 1.1rem); white-space: nowrap; border-radius: .5rem; font-size: .9375rem; }
-  .button { width: 100%; padding: 1.05rem 1.25rem; border: 0; border-radius: .625rem; text-align: center; cursor: pointer; }
+  .get { margin: .375rem .75rem .375rem auto; padding: 0 clamp(.6rem, 3.6vw, 1.1rem); white-space: nowrap; font-size: .9375rem; }
+  .button { width: 100%; padding: 1.05rem 1.25rem; border: 0; text-align: center; cursor: pointer; }
   .button:active { transform: scale(.98); }
   .send:not([hidden]) + .button { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
   .start code { white-space: nowrap; }
@@ -128,28 +128,28 @@ footer a { color: var(--text); }
   .hero .stage img { width: auto; height: 100%; margin: auto; }
   .hero .words { gap: 1rem; padding-block: .75rem 0; }
   .hero h1 { font-size: clamp(2.3rem, 12.2vw, 5.5rem); }
-  .hero .words > p:not(.small, .sent) { font-size: 1.0625rem; color: #c9cdd5; }
+  .hero .words > p:not(.small, .sent) { font-size: 1.0625rem; color: #cbcac7; }
   .small, .sent { width: 100%; text-align: center; }
-  .sent { color: #67d391; font-size: .9375rem; }
+  .sent { color: #3fdb95; font-size: .9375rem; }
 
   /* The heading, what it does, the picture, and only then the command you don't need. */
   .pin { display: grid; gap: 1rem; padding: 3rem var(--pad); }
   .job .words { display: contents; }
-  .job .words > p { order: 1; color: #c9cdd5; }
+  .job .words > p { order: 1; color: #cbcac7; }
   .job .stage { order: 2; margin-top: .5rem; padding: 0; }
-  .job .typed { order: 3; padding: .9rem 1rem; border-radius: .625rem; background: var(--raised); font-size: .875rem; }
+  .job .typed { order: 3; padding: .9rem 1rem; background: var(--raised); font-size: .875rem; }
   .job .typed pre { font-size: .8125rem; }
   .job .typed code { text-decoration: line-through; text-decoration-color: var(--quiet); }
   .stage { position: relative; }
-  .job .stage { aspect-ratio: 1; overflow: hidden; border-radius: .875rem; background: var(--raised); }
-  .job .stage img { width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--line); border-radius: .875rem; }
+  .job .stage { aspect-ratio: 1; overflow: hidden; background: var(--raised); }
+  .job .stage img { width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--line); }
 
   .more h2, .lead { padding: 3rem var(--pad) 1.5rem; }
   .more ul { gap: 1.1rem; padding-inline: var(--pad); }
   .more li { position: relative; padding: 0 0 0 1.75rem; box-shadow: none; }
   .more li::before { content: ''; position: absolute; left: 0; top: .42em; width: .7rem; height: .7rem; background: var(--to); }
-  .more li:nth-child(3n + 2)::before { background: #dda56c; }
-  .more li:nth-child(3n)::before { background: #67d391; }
+  .more li:nth-child(3n + 2)::before { background: #ff9a52; }
+  .more li:nth-child(3n)::before { background: #3fdb95; }
   .more > .small { padding: 1.75rem var(--pad) 0; }
   .lead { gap: 1.25rem; }
   .lead .stage { display: none; }
@@ -163,7 +163,7 @@ footer a { color: var(--text); }
   .start .button { order: 3; width: auto; margin: 2rem var(--pad) 0; }
   .start .button + .button { margin-top: .75rem; }
   .start li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1rem; }
-  .start li::before { grid-row: span 2; margin: 0; border-radius: .5rem; }
+  .start li::before { grid-row: span 2; margin: 0; }
   footer { flex-direction: column; margin-top: 3.5rem; border-top: 1px solid var(--line); }
 
   /* With the script, the squares play inside the place of each picture. */

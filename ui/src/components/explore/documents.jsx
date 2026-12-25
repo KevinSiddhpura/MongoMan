@@ -41,7 +41,7 @@ function Search({ q, edit, known, onSearch }) {
   const form = q.mode === 'form';
   const buttons = (
     <Row className="ml-auto">
-      <Button type="button" variant="link" className="mr-2" onClick={() => edit({ mode: form ? 'code' : 'form' })}>{form ? 'Write a MongoDB filter instead' : 'Use the simple search'}</Button>
+      <Button type="button" variant="link" onClick={() => edit({ mode: form ? 'code' : 'form' })}>{form ? 'Write a MongoDB filter' : 'Use the simple search'}</Button>
       <Button type="button" variant="outline" onClick={() => onSearch({ ...blank(), mode: q.mode, limit: q.limit })}>Clear</Button><Button type="submit">Search</Button>
     </Row>
   );

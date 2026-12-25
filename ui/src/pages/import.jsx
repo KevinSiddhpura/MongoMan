@@ -32,7 +32,7 @@ function Columns({ look, columns, onColumns }) {
           <TableRow key={i}>
             <TableCell><span className="flex min-h-9 items-center"><Checkbox aria-label={`Use the column ${c.name}`} checked={mine.use} onCheckedChange={(v) => edit(i, { use: v === true })} /></span></TableCell>
             <TableCell><Input aria-label={`Field name for the column ${c.name}`} className="min-w-44" spellCheck={false} disabled={!mine.use} value={mine.name} onChange={(e) => edit(i, { name: e.target.value })} /></TableCell>
-            <TableCell><NativeSelect aria-label={`What ${c.name} holds`} disabled={!mine.use} value={mine.type} onChange={(e) => edit(i, { type: e.target.value })}><NativeSelectOption value="auto">Automatic: {TYPES[c.guess].toLowerCase()}</NativeSelectOption>{Object.entries(TYPES).map(([v, t]) => <NativeSelectOption key={v} value={v}>{t}</NativeSelectOption>)}</NativeSelect></TableCell>
+            <TableCell><NativeSelect className="min-w-max" aria-label={`What ${c.name} holds`} disabled={!mine.use} value={mine.type} onChange={(e) => edit(i, { type: e.target.value })}><NativeSelectOption value="auto">Auto: {TYPES[c.guess].toLowerCase()}</NativeSelectOption>{Object.entries(TYPES).map(([v, t]) => <NativeSelectOption key={v} value={v}>{t}</NativeSelectOption>)}</NativeSelect></TableCell>
             <TableCell className="max-w-72 truncate text-muted-foreground">{c.example || 'Empty'}</TableCell>
           </TableRow>
         );
@@ -78,7 +78,7 @@ export function Import() {
   return (
     <Screen>
       <Intro title={<>Import <span className="text-teal">a file</span></>} art="import">Turn an Excel, CSV or JSON file into documents. You'll see how they look before anything is saved.</Intro>
-      <Panes cols={look ? '1fr 2.1fr 1fr' : '2fr 1fr'}><Section n="01" title="File" meta={look && (look.count != null ? plural(look.count, 'document') : size(look.size))}>
+      <Panes cols={look ? '1fr 2.2fr 1fr' : '2fr 1fr'}><Section n="01" title="File" meta={look && (look.count != null ? plural(look.count, 'document') : size(look.size))}>
         <Busy />
         <Row>
           {file && <p className="flex min-w-0 items-center gap-3 border border-dashed border-input px-4 py-3 break-all"><FileText className="size-5 shrink-0 text-teal" aria-hidden="true" />{file}</p>}
@@ -90,7 +90,7 @@ export function Import() {
         {table && <Row className="gap-x-8">
           {look.sheets?.length > 1 && <span className="flex items-center gap-3"><label htmlFor={`${id}-sheet`}>Sheet</label><NativeSelect id={`${id}-sheet`} value={look.sheet} onChange={(e) => { again(); setReading({ ...reading, sheet: e.target.value }); }}>{look.sheets.map((s) => <NativeSelectOption key={s} value={s}>{s}</NativeSelectOption>)}</NativeSelect></span>}
           <label className="flex items-center gap-3"><Checkbox checked={reading.header} onCheckedChange={(v) => { again(); setReading({ ...reading, header: v === true }); }} />The first row has the column names</label>
-          {csv && <span className="flex items-center gap-3"><label htmlFor={id}>Values are separated by</label><NativeSelect id={id} value={look.delimiter} onChange={(e) => { again(); setReading({ ...reading, delimiter: e.target.value }); }}>{SEPARATORS.map(([v, t]) => <NativeSelectOption key={v} value={v}>{t}</NativeSelectOption>)}{!SEPARATORS.some(([v]) => v === look.delimiter) && <NativeSelectOption value={look.delimiter}>{look.delimiter}</NativeSelectOption>}</NativeSelect></span>}
+          {csv && <span className="flex items-center gap-3"><label htmlFor={id}>Values are separated by</label><NativeSelect id={id} className="min-w-max" value={look.delimiter} onChange={(e) => { again(); setReading({ ...reading, delimiter: e.target.value }); }}>{SEPARATORS.map(([v, t]) => <NativeSelectOption key={v} value={v}>{t}</NativeSelectOption>)}{!SEPARATORS.some(([v]) => v === look.delimiter) && <NativeSelectOption value={look.delimiter}>{look.delimiter}</NativeSelectOption>}</NativeSelect></span>}
         </Row>}
         {look?.oldLetters && <Note title="This file uses an older kind of text" detail={'Check that accented letters look right below. If they don\'t, save the file again as "CSV UTF-8".'} />}
       </Section>

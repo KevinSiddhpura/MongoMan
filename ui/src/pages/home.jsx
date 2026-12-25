@@ -94,7 +94,7 @@ export function Home() {
     <Screen>
       <header className={cn('grid gap-8 overflow-clip border-b px-6', wide ? 'min-h-0 flex-[1.3_1_0%] grid-cols-[minmax(0,1.15fr)_minmax(24rem,1fr)] items-center py-4' : 'py-8')}>
         <div className="grid gap-5">
-          <h1 className="display enter max-w-[12ch] text-[clamp(2.6rem,min(4.4vw,7.6vh),6rem)]">MongoDB, without the <span className="text-to">command line</span>.</h1>
+          <h1 className="display enter text-[clamp(2.6rem,min(4.4vw,8.4vh),6rem)]">Manage MongoDB<br />with <span className="text-to">MongoMan</span></h1>
           <p className="min-h-[2lh] max-w-[60ch] text-lg text-muted-foreground">{tool ? PAGE[tool].text : 'Look through your data, move it between servers, keep backups, and bring files in or out. Everything runs on this computer.'}</p>
           <div className="flex flex-wrap gap-3"><Button onClick={() => go('explore')}>Explore your data</Button><Button variant="outline" onClick={() => go('move')}>Move a database</Button></div>
         </div>

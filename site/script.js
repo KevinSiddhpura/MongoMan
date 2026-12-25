@@ -4,7 +4,7 @@
 const root = document.documentElement;
 const roomy = window.matchMedia('(min-width: 68rem) and (min-height: 36rem) and (prefers-reduced-motion: no-preference)');
 const narrow = window.matchMedia('(max-width: 60rem) and (prefers-reduced-motion: no-preference)');
-const [BLUE, AMBER, WHITE] = ['#6fa3ff', '#dda56c', '#f1f2f4'];
+const [BLUE, AMBER, WHITE] = ['#74aaff', '#ff9a52', '#f2f1ee'];
 const [COLUMNS, ROWS] = [32, 20]; // As wide and high as a picture.
 const COUNT = COLUMNS * ROWS;
 const PLAY = 2400; // How long a job takes, in milliseconds.
@@ -28,7 +28,7 @@ const SHAPES = {
     const d = Math.hypot(x - 8, y - 8);
     if (d >= 6.4 && d < 8.6) return BLUE;
     if (x > 12 && x + y > 27 && Math.abs(x - y) < 2) return BLUE;
-    return y === 8 && x > 3 && x < 13 ? AMBER : (y === 6 || y === 10) && x > 4 && x < 11 ? '#4a5262' : null;
+    return y === 8 && x > 3 && x < 13 ? AMBER : (y === 6 || y === 10) && x > 4 && x < 11 ? '#4c4d54' : null;
   }),
   move: cells(26, 10, (x) => (x < 8 ? AMBER : null)),
   backup: cells(22, 20, (x, y) => {
@@ -51,7 +51,7 @@ const SHAPES = {
 // ---------- the squares ----------
 const squares = Array.from({ length: COUNT }, (_, i) => {
   const kind = Math.random();
-  return { x: Math.random(), y: Math.random(), late: Math.random(), fall: 4 + Math.random() * 10, size: 2 + Math.random() * 3, seen: i % 8 === 0 ? 0.5 : 0, cover: kind < 0.64 ? '#1b202a' : kind < 0.84 ? '#252d3c' : kind < 0.94 ? BLUE : AMBER, loose: i % 3 ? BLUE : AMBER, place: i };
+  return { x: Math.random(), y: Math.random(), late: Math.random(), fall: 4 + Math.random() * 10, size: 2 + Math.random() * 3, seen: i % 8 === 0 ? 0.5 : 0, cover: kind < 0.64 ? '#1a1b1f' : kind < 0.84 ? '#26272c' : kind < 0.94 ? BLUE : AMBER, loose: i % 3 ? BLUE : AMBER, place: i };
 });
 // Which square covers which part of the picture is mixed up, so shapes come apart instead of stretching.
 for (let i = COUNT - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [squares[i].place, squares[j].place] = [squares[j].place, squares[i].place]; }
@@ -136,7 +136,7 @@ function frame(now) {
     const [x, y] = [box.left + (box.width - shape.w * size) / 2, box.top + (box.height - shape.h * size) / 2];
     cellsNow = { shape, box, size, x, y, sent: ease(0.26, 0.58, p) };
     if (active.part.moves) { // Both servers, with the places that are empty now.
-      draw.strokeStyle = '#3b4250';
+      draw.strokeStyle = '#3c3d43';
       draw.globalAlpha = active.gather * (1 - active.spread);
       for (const [cx, cy] of shape.list) for (const over of [0, 18]) draw.strokeRect(x + (cx + over) * size + 1.5, y + cy * size + 1.5, size - 4, size - 4);
     }
@@ -191,7 +191,7 @@ function frame(now) {
   const steps = Math.floor((height - top) / 14);
   const done = clamp(scrolled / (root.scrollHeight - height)) * steps;
   draw.globalAlpha = 1;
-  for (let i = 0; i < steps; i++) { draw.fillStyle = i < done - 1 ? BLUE : i < done ? AMBER : '#2a303b'; draw.fillRect(width - 14, top + 6 + i * 14, 6, 6); }
+  for (let i = 0; i < steps; i++) { draw.fillStyle = i < done - 1 ? BLUE : i < done ? AMBER : '#2a2b30'; draw.fillRect(width - 14, top + 6 + i * 14, 6, 6); }
 }
 
 // ---------- phones: every part has its own squares, so they never lag behind the scrolling ----------
@@ -227,7 +227,7 @@ function playSmall(part) {
     const size = Math.min((width * 0.8) / shape.w, (height * 0.86) / shape.h, 22);
     const [x, y] = [(width - shape.w * size) / 2, (height - shape.h * size) / 2];
     if (moves) {
-      draw.strokeStyle = '#3b4250';
+      draw.strokeStyle = '#3c3d43';
       draw.globalAlpha = gather * (1 - spread);
       for (const [cx, cy] of shape.list) for (const over of [0, 18]) draw.strokeRect(x + (cx + over) * size + 1, y + cy * size + 1, size - 3, size - 3);
     }
@@ -285,7 +285,7 @@ if (window.matchMedia('(pointer: coarse)').matches && !/Windows/.test(navigator.
     button.addEventListener('click', async () => {
       const link = document.querySelector('link[rel=canonical]').href;
       try {
-        if (navigator.share) { await navigator.share({ title: 'MongoMan', text: 'MongoDB without the command line, for Windows', url: link }); return; }
+        if (navigator.share) { await navigator.share({ title: 'MongoMan', text: 'Manage MongoDB with MongoMan, for Windows', url: link }); return; }
         await navigator.clipboard.writeText(link);
         button.textContent = 'Link copied';
         said.textContent = 'Paste it in a message to yourself, then open it on your computer.';

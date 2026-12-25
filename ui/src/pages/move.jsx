@@ -202,7 +202,6 @@ function Verify() {
   const seen = Math.floor(sum(rows, (x) => x.done));
   const r = v?.status === 'done' ? v.report : null;
   const bad = r?.results.filter((x) => x.problems.length) ?? [];
-  const buttons = <Row><Act variant={r ? 'outline' : 'default'} onError={showError} onAct={run('full')}>Compare every document</Act><Act variant="outline" onError={showError} onAct={run('quick')}>Quick check</Act></Row>;
   return (
     <Screen>
       <Intro title={running ? 'Comparing both sides' : r ? (r.ok ? 'Both sides match' : 'Some things don\'t match') : 'Make sure it all arrived'} art={<Comparing running={running} percent={r ? 100 : percent} wrong={r ? bad.length / r.results.length : 0} />}>
@@ -216,13 +215,15 @@ function Verify() {
           {r.ok ? <Note kind="good" title={r.mode === 'full' ? 'Every document, index and setting is the same' : 'Counts, indexes, settings and sampled documents are the same'} />
             : <Note kind="bad" title={`${plural(bad.length, 'collection')} with differences`} detail="If your app wrote to either side after the copy, some differences are expected." fix="Look at the list. To copy a collection again, start another move, select only that collection and choose Replace." />}
           {r.notCopied.length > 0 && <Note title="Also on the source, but not part of this move" detail={r.notCopied.join(', ')} />}
-          <Differences results={r.results} heads={[<Tag side="source">From</Tag>, <Tag side="target">To</Tag>]} />
           <ReportLinks id={job.id} />
+          <Differences results={r.results} heads={[<Tag side="source">From</Tag>, <Tag side="target">To</Tag>]} />
         </>}
-        {!running && buttons}
       </Section>
       {r?.ok && <Section title="What to do next"><Todo items={['Put the new server\'s address in your app\'s settings and restart it.', <>Copy the logins your app uses, under <a href="#/people" className="underline underline-offset-4">Users and roles</a>.</>, 'Try the important parts of your app.', 'Keep the old server for a week or two before you remove it.']} /></Section>}</Panes>
-      {!running && <Bar><Button variant="outline" onClick={startOver}>Start another move</Button></Bar>}
+      {!running && <Bar>
+        <Act variant={r ? 'outline' : 'default'} onError={showError} onAct={run('full')}>Compare every document</Act><Act variant="outline" onError={showError} onAct={run('quick')}>Quick check</Act>
+        <Button variant={r?.ok ? 'default' : 'outline'} onClick={startOver}>Start another move</Button>
+      </Bar>}
     </Screen>
   );
 }
