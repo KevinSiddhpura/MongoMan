@@ -74,7 +74,8 @@ function parseFilter(text) {
 class Cancelled extends Error {}
 
 export class ExportJob {
-  constructor({ link, items, format, folder, gzip = false, exact = false, filter = '', limit = 0 }) {
+  /** `find` makes the cursor for what was searched for in Explore. Without it, `filter` and `limit` decide. */
+  constructor({ link, items, find = null, format, folder, gzip = false, exact = false, filter = '', limit = 0 }) {
     if (!Object.hasOwn(FORMATS, format)) throw new Problem('Choose a file format');
     if (!items.length) throw new Problem('Nothing is selected', '', 'Choose at least one collection.');
     if (filter.trim() && items.length > 1) throw new Problem('A filter works on one collection at a time', '', 'Select a single collection, or clear the filter.');
@@ -82,7 +83,9 @@ export class ExportJob {
     if (folder?.trim() && !path.isAbsolute(folder.trim())) throw new Problem('Use the full path of the folder', `"${folder}" is only part of a path.`, 'For example C:\\Users\\you\\Documents.');
     if (!fs.existsSync(parent) || !fs.statSync(parent).isDirectory()) throw new Problem('That folder doesn\'t exist', parent, 'Create it first, or choose another one.');
     this.options = { gzip, exact, filter: parseFilter(filter), limit: Math.max(0, Math.floor(Number(limit) || 0)) };
+    if (find && format === 'bson') throw new Problem('A search can\'t be saved as BSON', '', 'Choose CSV, JSON or JSON Lines.');
     this.link = link;
+    this.find = find;
     this.abort = new AbortController();
     const time = new Date();
     const pad = (n) => String(n).padStart(2, '0');
@@ -95,7 +98,7 @@ export class ExportJob {
     } catch (err) { throw new Problem('That folder can\'t be written to', err.message, 'Choose another folder, such as Documents.'); }
     this.state = {
       kind: 'export', status: 'running', format, folder: this.folder, startedAt: Date.now(), error: null,
-      items: items.map((c) => ({ ns: nsOf(c), type: c.type, total: this.options.limit && c.count != null ? Math.min(c.count, this.options.limit) : c.count, done: 0, bytes: 0, phase: 'waiting', file: null, note: null, error: null })),
+      items: items.map((c) => ({ ns: nsOf(c), type: c.type, total: find ? null : this.options.limit && c.count != null ? Math.min(c.count, this.options.limit) : c.count, done: 0, bytes: 0, phase: 'waiting', file: null, note: null, error: null })),
     };
     this.items = items;
   }
@@ -128,6 +131,7 @@ export class ExportJob {
   }
 
   cursor(item) {
+    if (this.find) return this.find(this.link.client.db(item.db).collection(item.name, { readConcern: { level: 'local' } }));
     const { filter, limit } = this.options;
     const cursor = this.link.client.db(item.db).collection(item.name).find(filter, { raw: true });
     return limit ? cursor.limit(limit) : cursor;
@@ -172,7 +176,7 @@ export class ExportJob {
     }
 
     if (format === 'csv') {
-      const columns = new Set(['_id']);
+      const columns = new Set(this.find ? [] : ['_id']); // The steps of an aggregation can leave _id out.
       row.phase = 'reading';
       for await (const raw of this.documents(item)) {
         for (const key of flatten(decode(raw).doc).keys()) columns.add(key);
