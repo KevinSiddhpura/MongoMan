@@ -37,6 +37,7 @@ async function compareDocuments(job, item, mode, result, row) {
   const cursor = mode === 'quick' ? from.aggregate([{ $sample: { size: SAMPLE } }], { raw: true }) : from.find({}, { raw: true });
   let bytes = 0;
   for await (const raw of cursor) {
+    job.check?.();
     batch.push(Buffer.from(raw));
     bytes += raw.length;
     if (batch.length >= 500 || bytes >= 8e6) { await compare(); bytes = 0; }
@@ -45,10 +46,11 @@ async function compareDocuments(job, item, mode, result, row) {
 }
 
 /** Time-series documents have no unique _id, so whole collections are compared by an order-free fingerprint. */
-async function fingerprint(coll, row) {
+async function fingerprint(coll, row, check) {
   let sum = 0n;
   let count = 0;
   for await (const raw of coll.find({}, { raw: true })) {
+    check?.();
     const { doc } = decode(raw);
     const text = sorted(doc instanceof Map ? Object.fromEntries(doc) : doc);
     sum = (sum + BigInt(`0x${createHash('sha256').update(text).digest('hex')}`)) % (1n << 256n);
@@ -60,9 +62,10 @@ async function fingerprint(coll, row) {
 
 async function verifyItem(job, item, mode, targetList, row) {
   const { options, indexes } = unpack(item.spec);
+  const [here, over] = job.words ?? ['the source', 'the target'];
   const result = { ns: nsOf(item), to: targetNs(item), type: item.type, sourceCount: null, targetCount: null, compared: 0, missing: 0, different: 0, examples: [], problems: [] };
   const there = targetList.find((c) => nsOf(c) === targetNs(item));
-  if (!there) { result.problems.push('Missing on the target'); return result; }
+  if (!there) { result.problems.push(`Missing on ${over}`); return result; }
   if (sorted(rules(options)) !== sorted(rules(there.options))) result.problems.push('Settings differ (options or validation rules)');
   if (item.type === 'view') return result;
 
@@ -70,7 +73,7 @@ async function verifyItem(job, item, mode, targetList, row) {
   const to = job.target.client.db(item.toDb).collection(item.name);
   if (item.type === 'timeseries' && mode === 'full') {
     row.phase = 'documents';
-    const [a, b] = [await fingerprint(from, row), await fingerprint(to, row)];
+    const [a, b] = [await fingerprint(from, row, job.check), await fingerprint(to, row, job.check)];
     Object.assign(result, { sourceCount: a.count, targetCount: b.count, compared: a.count });
     if (a.count === b.count && a.sum !== b.sum) result.problems.push('Same number of documents, but the contents differ');
   } else {
@@ -80,8 +83,8 @@ async function verifyItem(job, item, mode, targetList, row) {
     row.phase = 'documents';
     if (item.type !== 'timeseries') await compareDocuments(job, item, mode, result, row);
   }
-  if (result.sourceCount !== result.targetCount) result.problems.push(`Counts differ: ${result.sourceCount} on the source, ${result.targetCount} on the target`);
-  if (result.missing) result.problems.push(`${result.missing} missing on the target`);
+  if (result.sourceCount !== result.targetCount) result.problems.push(`Counts differ: ${result.sourceCount} on ${here}, ${result.targetCount} on ${over}`);
+  if (result.missing) result.problems.push(`${result.missing} missing on ${over}`);
   if (result.different) result.problems.push(`${result.different} with different contents`);
 
   row.phase = 'indexes';
@@ -90,8 +93,10 @@ async function verifyItem(job, item, mode, targetList, row) {
   const have = new Map(targetNow.map((ix) => [name(ix), indexText(ix)]));
   const missing = sourceNow.filter((ix) => have.get(name(ix)) !== indexText(ix)).map(name);
   if (missing.length) result.problems.push(`Indexes missing or different: ${missing.join(', ')}`);
+  const extra = job.both ? targetNow.map(name).filter((x) => !sourceNow.some((ix) => name(ix) === x)) : []; // A move doesn't mind indexes that were already there.
+  if (extra.length) result.problems.push(`Indexes only on ${over}: ${extra.join(', ')}`);
   result.indexes = sourceNow.length;
-  if (result.problems.length && indexes.some((ix) => get(ix, 'expireAfterSeconds') !== undefined)) {
+  if (result.problems.length && [...indexes, ...sourceNow].some((ix) => get(ix, 'expireAfterSeconds') !== undefined)) {
     result.hint = 'This collection deletes old documents automatically (TTL index), so small count differences can be normal.';
   }
   return result;
@@ -100,6 +105,7 @@ async function verifyItem(job, item, mode, targetList, row) {
 /** What's shown while verifying: one row for each collection, with the step it's at. */
 export const verifyRows = (items, mode) => items.map((it) => ({ db: it.toDb, name: it.name, type: it.type, phase: 'waiting', checked: 0, total: it.type === 'view' ? 0 : mode === 'quick' ? Math.min(SAMPLE, it.total ?? 0) : it.total ?? 0, problems: 0 }));
 
+/** `job` is a move, or a comparison that also has `check`, to stop it, and `words` for its two sides. */
 export async function verify(job, mode) {
   const dbs = [...new Set(job.state.items.map((it) => it.db))];
   const targetList = (await Promise.all([...new Set(job.state.items.map((it) => it.toDb))].map((db) => listCollections(job.target.client, db)))).flat();

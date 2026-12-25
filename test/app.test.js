@@ -57,7 +57,7 @@ test('backup, restore, export and swapping work through the web server', async (
     assert.equal(backup.status, 'done', JSON.stringify(backup));
     assert.deepEqual((await call('browse', { folder, files: true })).files.map((f) => f.path), [backup.file]);
     assert.match((await call('browse', { folder: 'nope' })).title, /full path/);
-    assert.deepEqual(await call('backup/inspect', { file: backup.file }), [{ db: 'shop', name: 'users', type: 'collection' }]);
+    assert.deepEqual(await call('backup/inspect', { file: backup.file }), { locked: false, items: [{ db: 'shop', name: 'users', type: 'collection' }] });
     await call('restore', { side: 'target', file: backup.file, rename: { shop: 'copy' } });
     assert.equal((await done()).status, 'done');
     assert.equal(await dst.client.db('copy').collection('users').countDocuments(), 2);
@@ -87,5 +87,38 @@ test('live sync follows a renamed database too', async () => {
     await call('finish', {});
     await waitFor(async () => (await call('state')).job.verify?.status === 'done', 'verify', 30000);
     assert.equal((await call('state')).job.verify.report.ok, true);
+  } finally { await shutdown(); server.closeAllConnections(); server.close(); }
+});
+
+test('Explore: undo, rules and exporting a search work through the web server', async () => {
+  const { server, shutdown } = createApp({ dataDir: tempDir() });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const call = async (path, body) => (await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'x-mongoman': '1' } })).json();
+  const at = { side: 'source', db: 'shop', name: 'users' };
+  try {
+    await solo.client.db('shop').collection('users').insertMany(Array.from({ length: 30 }, (_, _id) => ({ _id, a: _id % 2 })));
+    await call('connect', { side: 'source', uri: solo.uri });
+    const { docs: [doc] } = await call('explore/find', { ...at, rules: [{ field: '_id', op: 'is', value: '3' }] });
+    const gone = { ...at, id: doc.id, version: doc.version };
+    assert.match((await call('explore/remove', gone)).title, /turned off/);
+    assert.match((await call('explore/undo', at)).title, /turned off/);
+    await call('explore/unlock', { side: 'source', on: true });
+    await call('explore/remove', gone);
+    assert.deepEqual(await call('explore/undoable', at), { count: 1, last: 'delete' });
+    assert.deepEqual(await call('explore/undo', at), { was: 'delete' });
+    assert.equal(await solo.client.db('shop').collection('users').countDocuments(), 30);
+    const was = await call('explore/rules', at);
+    assert.match((await call('explore/rules/save', { ...at, ...was, text: '{ a: { $exists: true } }', was })).text, /exists/);
+    const folder = tempDir();
+    await call('explore/export', { ...at, rules: [{ field: 'a', op: 'is', value: '1' }], limit: '20', format: 'jsonl', folder });
+    let task;
+    await waitFor(async () => { ({ task } = await call('state')); return task.status !== 'running'; }, 'the export', 15000);
+    assert.equal(task.status, 'done', JSON.stringify(task));
+    assert.equal(task.kind, 'export');
+    assert.match((await call('explore/export', { ...at, kind: 'steps', stages: [{ op: '$out', body: '"x"' }], format: 'csv', folder })).title, /write/);
+    // A new connection starts with nothing to undo.
+    await call('explore/remove', { ...gone, version: (await call('explore/find', { ...at, rules: [{ field: '_id', op: 'is', value: '3' }] })).docs[0].version });
+    await call('connect', { side: 'source', uri: solo.uri });
+    assert.equal((await call('explore/undoable', at)).count, 0);
   } finally { await shutdown(); server.closeAllConnections(); server.close(); }
 });

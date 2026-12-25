@@ -1,5 +1,5 @@
 // Starts throwaway mongod processes on spare ports with temporary data folders.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -17,6 +17,10 @@ function findMongod() {
   }
   return 'mongod';
 }
+
+const [, major, minor] = /v(\d+)\.(\d+)/.exec(spawnSync(findMongod(), ['--version'], { windowsHide: true }).stdout?.toString() ?? '') ?? [0, 99, 0];
+/** Whether the servers in these tests are at least this version. Older ones don't have everything. */
+export const since = (a, b = 0) => Number(major) > a || (Number(major) === a && Number(minor) >= b);
 
 const freePort = () => new Promise((resolve) => {
   const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });

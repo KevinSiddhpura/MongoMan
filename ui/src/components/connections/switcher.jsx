@@ -18,11 +18,11 @@ export function Switcher({ side, onSide }) {
   const [dialog, setDialog] = useState(null);
   const [adding, setAdding] = useState(null);
   // An empty place first. Otherwise the server you're not looking at makes room, so going back stays instant,
-  // unless a backup, restore, import or export is using it.
+  // unless a backup, comparison or other work is using it.
   const room = () => {
     const now = get();
     const other = side === 'source' ? 'target' : 'source';
-    return now[other] && now.task?.status === 'running' && now.task.side === other ? side : other;
+    return now[other] && now.task?.status === 'running' && [now.task.side].flat().includes(other) ? side : other;
   };
   /** Says so first if that would undo a move that's being set up. */
   const make = (run) => {

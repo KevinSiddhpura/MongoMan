@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, CopyPlus, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, CopyPlus, Pencil, Plus, Trash2, Undo2, X } from 'lucide-react';
 import { api, ask, say, tell, showError } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { Act, ErrorNote, Note, Row, Segments } from '@/components/common/bits';
@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { BulkDialog, BulkPanel } from './bulk';
 import { inWords, isEmpty, NO_VALUE, OPS, SearchBar, useSearches } from './searches';
 import { Code } from './code';
+import { ExportResults } from './export';
 import { COLOUR, describe, Lines, names, single, sortValue } from './value';
 
 const line = () => ({ key: Math.random(), field: '', op: 'is', value: '' });
@@ -105,15 +106,16 @@ export function Doc({ doc, where, onChange, onEdit, onCopy, onDelete, canChange,
   );
 }
 const rowsOf = (docs) => docs.filter((d) => d.text).map((d) => JSON.parse(d.text));
-/** Documents as a table. The columns stay where they are when the order changes, and so does the one it's sorted by. */
-function DocTable({ rows, sort, sortable = () => true }) {
+/** Documents as a table. The columns stay where they are when the order changes, and so does the one it's sorted by.
+ *  `tools` gives the buttons for a row. */
+function DocTable({ rows, sort, sortable = () => true, tools }) {
   const order = useRef([]);
   const here = new Set(rows.flatMap((r) => Object.keys(r)));
   if (sort.now && sortable(sort.now.key)) here.add(sort.now.key);
   const columns = [...new Set([...order.current, ...here])].filter((c) => here.has(c)).slice(0, 40);
   useEffect(() => { order.current = columns; });
   const cell = (v) => { if (v === undefined) return ''; const one = single(v); return <span className={COLOUR[one?.[0] ?? 'mark']}>{one ? one[1].slice(0, 120) : describe(v)}</span>; };
-  return <div className="px-5 py-5"><Table className="[&_td]:px-4 [&_td]:py-3.5 [&_th]:h-12 [&_th]:px-4 [&_thead]:bg-raised"><TableHeader><TableRow>{columns.map((c) => (sortable(c) ? <SortHead key={c} sort={sort} by={c}>{c}</SortHead> : <TableHead key={c}>{c}</TableHead>))}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i}>{columns.map((c) => <TableCell key={c} className="max-w-80 truncate">{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+  return <div className="px-5 py-5"><Table className="[&_td]:px-4 [&_td]:py-3.5 [&_th]:h-12 [&_th]:px-4 [&_thead]:bg-raised"><TableHeader><TableRow>{tools && <TableHead className="w-px"><span className="sr-only">Change</span></TableHead>}{columns.map((c) => (sortable(c) ? <SortHead key={c} sort={sort} by={c}>{c}</SortHead> : <TableHead key={c}>{c}</TableHead>))}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i}>{tools && <TableCell className="py-1!"><span className="flex">{tools(i)}</span></TableCell>}{columns.map((c) => <TableCell key={c} className="max-w-80 truncate">{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
 }
 /** Results that are all here already, so they're sorted here too. */
 export function ResultTable({ docs }) {
@@ -129,6 +131,7 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
   const [plan, setPlan] = useState(null);
   const [editor, setEditor] = useState(null);
   const [bulk, setBulk] = useState(null);
+  const [undoable, setUndoable] = useState({ count: 0 });
   const searches = useSearches(where, 'find');
   const used = useRef(q);
   const turn = useRef(0);
@@ -144,19 +147,29 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
       if (mine === turn.current) { setState({ ...r, skip: next.skip }); if (recount) say(`${plural(r.docs.length, 'document')} shown`); if (asked && !isEmpty('find', next)) searches.used(next); }
     } catch (error) { if (mine === turn.current) setState({ docs: null, error }); }
   }
-  useEffect(() => { load(); return () => { turn.current++; }; }, []);
+  const lookBack = () => api('explore/undoable', where).then(setUndoable, () => {});
+  useEffect(() => { load(); lookBack(); return () => { turn.current++; }; }, []);
   const { docs, more, ms, error, busy } = state;
   const refresh = () => load(used.current);
   const page = (step) => { load({ ...used.current, skip: Math.max(0, used.current.skip + step * Number(used.current.limit)) }, false); top.current?.scrollIntoView({ block: 'nearest' }); };
   const parsed = useMemo(() => rowsOf(docs ?? []), [docs]);
+  const written = useMemo(() => (docs ?? []).filter((d) => d.text), [docs]); // The same ones, as they came.
   // Sorts everything that matches, not only this page. What's typed but not searched for yet stays typed.
   const order = sortOf(used.current);
   const sort = { now: order, press: (key) => { const next = nextSort(order, key); load(withSort(used.current, next), false); setQ(withSort(q, next)); } };
   const change = canChange && unlocked;
   const actions = {
-    onEdit: (d) => setEditor({ title: 'Edit document', about: 'Your change is saved on the server when you press Save.', action: 'Save', start: d.text, onSave: async (text) => { const saved = await api('explore/replace', { ...where, id: d.id, version: d.version, text }); setState((s) => ({ ...s, docs: s.docs.map((x) => (x.id === d.id ? saved : x)) })); setEditor(null); tell('Document saved'); } }),
+    onEdit: (d) => setEditor({ title: 'Edit document', about: 'Your change is saved on the server when you press Save.', action: 'Save', start: d.text, onSave: async (text) => { const saved = await api('explore/replace', { ...where, id: d.id, version: d.version, text }); setState((s) => ({ ...s, docs: s.docs.map((x) => (x.id === d.id ? saved : x)) })); setEditor(null); tell('Document saved'); lookBack(); } }),
     onCopy: (d) => add(JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(d.text)).filter(([k]) => k !== '_id')), null, 2)),
-    onDelete: (d, label) => ask('Delete this document?', `${label} is removed from ${where.db}.${where.name}. This can't be undone.`, 'Delete', async () => { await api('explore/remove', { ...where, id: d.id, version: d.version }); tell('Document deleted'); await refresh(); }, true),
+    onDelete: (d, label) => ask('Delete this document?', `${label} is removed from ${where.db}.${where.name}. You can undo this until you disconnect or quit MongoMan.`, 'Delete', async () => { await api('explore/remove', { ...where, id: d.id, version: d.version }); tell('Document deleted'); lookBack(); await refresh(); }, true),
+  };
+  const undo = async () => { const { was } = await api('explore/undo', where); tell(was === 'edit' ? 'The last edit is undone' : 'The deleted document is back'); lookBack(); await refresh(); };
+  /** The same as in the list, but small enough for a row. */
+  const tools = (i) => {
+    const d = written[i];
+    const label = single(parsed[i]._id)?.[1] ?? `number ${state.skip + i + 1}`;
+    const tool = (name, Icon, run) => <Button size="icon" variant="ghost" title={name} aria-label={`${name} document ${label}`} onClick={run}><Icon aria-hidden="true" /></Button>;
+    return <>{d.editable && tool('Edit', Pencil, () => actions.onEdit(d))}{d.editable && tool('Duplicate', CopyPlus, () => actions.onCopy(d))}{d.id && tool('Delete', Trash2, () => actions.onDelete(d, label))}</>;
   };
   const add = (start = '{\n  "name": ""\n}') => setEditor({ title: 'Add a document', about: 'An _id is made for you. To add several at once, put them in a list: [ {…}, {…} ]', action: 'Add', start, onSave: async (text) => { const r = await api('explore/insert', { ...where, text }); setEditor(null); tell(`${plural(r.added, 'document')} added`); await refresh(); } });
   return (
@@ -167,8 +180,10 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
       <div ref={top} className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
         <p role="status">{error ? 'Nothing to show' : !docs || busy ? 'Searching…' : !docs.length ? 'No documents found' : <>{num(state.skip + 1)} to {num(state.skip + docs.length)}{total != null && <> of {num(Math.max(total, state.skip + docs.length))}</>}<span className="text-muted-foreground">, in {num(ms)} ms</span></>}</p>
         <Row>
+          {change && undoable.count > 0 && <Act size="sm" variant="outline" busy="Undoing…" onError={showError} onAct={undo}><Undo2 aria-hidden="true" />{undoable.last === 'edit' ? 'Undo the last edit' : 'Undo the last deletion'}</Act>}
           {change && docs?.length > 0 && <><Button size="sm" variant="outline" onClick={() => setBulk('edit')}><Pencil aria-hidden="true" />Change all</Button><Button size="sm" variant="outline" onClick={() => setBulk('delete')}><Trash2 aria-hidden="true" />Delete all</Button></>}
           {change && <Button size="sm" onClick={() => add()}><Plus aria-hidden="true" />Add</Button>}
+          {docs?.length > 0 && <ExportResults where={where} query={toQuery(used.current)} about={found(used.current) ? `Every document that matches this search: ${found(used.current)}.` : 'Every document in this collection.'} />}
           <Act size="sm" variant="outline" busy="Checking…" onError={showError} onAct={async () => setPlan(await api('explore/explain', { ...where, ...toQuery(used.current) }))}>How fast is this?</Act>
           <Segments label="Show as" value={view} onChange={setView} options={[['list', 'List'], ['table', 'Table']]} />
         </Row>
@@ -176,7 +191,7 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
       {plan && <div className="border-b px-5 py-4"><Note kind={plan.scan && plan.read > 1000 ? 'warn' : 'good'} title={plan.scan ? 'This search reads the whole collection' : `This search uses the index ${plan.indexes.join(', ')}`} detail={`MongoDB read ${plural(plan.read, 'document')} to find ${num(plan.found)}, in ${num(plan.ms)} ms.`} fix={plan.scan && plan.read > 1000 ? 'If you search like this often, add an index for these fields under Indexes.' : undefined} /></div>}
       {error && <div className="px-5 py-5"><ErrorNote error={error} /></div>}
       {!docs && !error && <Waiting>{null}</Waiting>}
-      {docs && (view === 'table' ? docs.length > 0 && <DocTable rows={parsed} sort={sort} sortable={canSort} /> : <ul className="grid gap-4 px-5 py-5">{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
+      {docs && (view === 'table' ? docs.length > 0 && <><DocTable rows={parsed} sort={sort} sortable={canSort} tools={change ? tools : undefined} />{written.length < docs.length && <p className="px-5 pb-5 text-sm text-muted-foreground">{plural(docs.length - written.length, 'document is', 'documents are')} too large for the table. Choose List to see {docs.length - written.length === 1 ? 'it' : 'them'}.</p>}</> : <ul className="grid gap-4 px-5 py-5">{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
       {docs && (more || state.skip > 0) && <Row className="px-5 py-5"><Button variant="outline" disabled={!state.skip || busy} onClick={() => page(-1)}><ChevronLeft aria-hidden="true" />Previous</Button><Button variant="outline" disabled={!more || busy} onClick={() => page(1)}>Next<ChevronRight aria-hidden="true" /></Button>
         <NativeSelect aria-label="Documents per page" value={used.current.limit} onChange={(e) => load({ ...used.current, limit: e.target.value, skip: 0 }, false)}>{['20', '50', '100'].map((v) => <NativeSelectOption key={v} value={v}>{v} per page</NativeSelectOption>)}</NativeSelect></Row>}
       {bulk && <BulkDialog action={bulk} where={where} search={justSearch(used.current)} words={found(used.current)} known={names(parsed)} onClose={() => setBulk(null)} />}

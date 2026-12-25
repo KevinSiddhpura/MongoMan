@@ -152,13 +152,17 @@ export const explain = (link, q) => plainly(async () => {
 
 // ---------- aggregation ----------
 const WRITES = new Set(['$out', '$merge']);
-export const aggregate = (link, q) => plainly(async () => {
+function stagesOf(q) {
   const stages = (Array.isArray(q.stages) ? q.stages : []).map((s, i) => {
     let body;
     try { body = read(s.body); } catch (e) { throw new Problem(`Step ${i + 1} can't be read`, e.detail, e.fix); }
     return { [String(s.op)]: body };
   });
   if (stages.some((s) => Object.keys(s).some((k) => WRITES.has(k)))) throw new Problem('Steps that write aren\'t allowed here', '$out and $merge change data on the server.', 'Use Move or Export to save results somewhere else.');
+  return stages;
+}
+export const aggregate = (link, q) => plainly(async () => {
+  const stages = stagesOf(q);
   const limit = number(q.limit, 20, 100) || 20;
   const start = Date.now();
   // The extra $limit only trims what is shown. It can't change the result of the steps before it.
@@ -167,6 +171,13 @@ export const aggregate = (link, q) => plainly(async () => {
   try { for await (const d of cursor) list.push(bytes(d)); } finally { await cursor.close(); }
   return { docs: list.slice(0, limit).map((r) => show(r, { change: false })), more: list.length > limit, ms: Date.now() - start };
 });
+
+/** Everything a search or an aggregation finds, for saving it to a file. Gives a function that makes the cursor. */
+export function everything(q) {
+  if (q.kind === 'steps') { const stages = stagesOf(q); return (coll) => coll.aggregate(stages, { raw: true, allowDiskUse: true }); }
+  const [filter, projection, sort] = [toFilter(q), readObject(q.fields, 'The list of fields'), sortOf(q)];
+  return (coll) => coll.find(filter, { raw: true, ...(keysOf(projection).length ? { projection } : {}), ...(sort ? { sort, allowDiskUse: true } : {}) });
+}
 
 // ---------- fields ----------
 const NAMES = { Int32: 'Number', Double: 'Number', Long: 'Number', Decimal128: 'Number', ObjectId: 'ID', Binary: 'Binary', Timestamp: 'Timestamp', BSONRegExp: 'Pattern', MinKey: 'Min key', MaxKey: 'Max key', Code: 'Code', DBRef: 'Reference', BSONSymbol: 'Text' };
@@ -251,15 +262,18 @@ export const insert = (link, q) => plainly(async () => {
 });
 
 const CHANGED = () => new Problem('Someone else changed this document', 'Your change wasn\'t saved, so theirs isn\'t lost.', 'Refresh to see the new version, then make your change again.');
+/** Finds a document only while it's still exactly this. "Not different" instead of "equal", because MongoDB 4.4 fails on $eq with $$ROOT. */
+const exactly = (_id, doc) => ({ _id, $expr: { $not: [{ $ne: ['$$ROOT', { $literal: doc }] }] } });
 async function current(link, q) {
   const _id = unpackId(q.id);
   const [raw] = await at(link, q).find({ _id }, { raw: true, limit: 1, maxTimeMS: LONG }).toArray();
   if (!raw) throw new Problem('That document is gone', 'Someone deleted it.', 'Refresh the list.');
   if (version(bytes(raw)) !== q.version) throw CHANGED();
   // Checked again by the server in the same step as the change, so nothing can slip in between.
-  return { _id, raw: bytes(raw), same: { _id, $expr: { $eq: ['$$ROOT', { $literal: decode(bytes(raw)).doc }] } } };
+  return { _id, raw: bytes(raw), same: exactly(_id, decode(bytes(raw)).doc) };
 }
-export const replace = (link, q) => plainly(async () => {
+/** `keep` gets the document from before and after, so the change can be undone. */
+export const replace = (link, q, keep = () => {}) => plainly(async () => {
   await needCollection(link, q);
   const doc = read(q.text);
   checkFields(doc);
@@ -268,16 +282,37 @@ export const replace = (link, q) => plainly(async () => {
   const res = await link.client.db(q.db).command({ update: q.name, updates: [{ q: now.same, u: doc }], ...SAFE });
   refuse(res);
   if (!res.n) throw CHANGED();
-  return findOne(link, q);
+  const saved = await findOne(link, q);
+  const after = encode(new Map([['_id', now._id], ...keysOf(doc).filter((k) => k !== '_id').map((k) => [k, get(doc, k)])])); // MongoDB always puts _id first.
+  if (Buffer.compare(after, now.raw) !== 0) keep({ before: now.raw, after });
+  return saved;
 });
-export const remove = (link, q) => plainly(async () => {
+export const remove = (link, q, keep = () => {}) => plainly(async () => {
   await needCollection(link, q);
   const now = await current(link, q);
   const res = await link.client.db(q.db).command({ delete: q.name, deletes: [{ q: now.same, limit: 1 }], ...SAFE });
   refuse(res);
   if (!res.n) throw CHANGED();
+  keep({ before: now.raw });
   return {};
 });
+/** Undoes one change. A document that somebody else changed or made in the meantime is left alone. */
+export async function putBack(link, { db, name }, { before, after }) {
+  await needCollection(link, { db, name });
+  const { doc } = decode(before);
+  const _id = get(doc, '_id');
+  const run = (command) => link.client.db(db).command({ ...command, ...SAFE });
+  if (!after) {
+    if (await at(link, { db, name }).findOne({ _id }, { projection: { _id: 1 }, maxTimeMS: LONG })) throw new Problem('There\'s already a document with that _id again', 'It was left as it is.');
+    return refuse(await run({ insert: name, documents: [doc] }));
+  }
+  const changed = () => new Problem('This document was changed again', 'Undoing would lose that newer change, so nothing was done.', 'Edit the document yourself instead.');
+  const [raw] = await at(link, { db, name }).find({ _id }, { raw: true, limit: 1, maxTimeMS: LONG }).toArray();
+  if (!raw || Buffer.compare(bytes(raw), after) !== 0) throw changed();
+  const res = await run({ update: name, updates: [{ q: exactly(_id, decode(after).doc), u: doc }] });
+  refuse(res);
+  if (!res.n) throw changed();
+}
 export const addIndex = (link, q) => plainly(async () => {
   await needCollection(link, q);
   const list = (q.keys ?? []).map((k) => [String(k.field ?? '').trim(), k.kind === 'text' ? 'text' : k.kind === 'down' ? -1 : 1]).filter(([f]) => f);

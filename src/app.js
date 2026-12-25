@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { backupFolder, BackupJob, inspectBackup, listBackups, RestoreJob } from './backup/backup.js';
+import { backupFolder, BackupJob, CheckJob, inspectBackup, listBackups, RestoreJob, UnlockJob } from './backup/backup.js';
 import { browse } from './files/browse.js';
 import { examine } from './move/check.js';
 import { BulkJob, preview } from './explore/bulk.js';
@@ -20,30 +20,51 @@ import { reportCsv, reportHtml, reportJson } from './move/report.js';
 import { amount, count, follow } from './shared/log.js';
 import { Schedules } from './backup/schedule.js';
 import { Searches } from './explore/searches.js';
+import { checkRules, getRules, saveRules, suggestRules } from './explore/rules.js';
+import { Undo } from './explore/undo.js';
 import { Store } from './move/store.js';
+import { CompareJob, sideOf } from './move/compare.js';
+import { Guard } from './servers/guard.js';
 import { Watch } from './servers/watch.js';
+import { Notices } from './notices.js';
 import { allNews } from './update/news.js';
 import { Updater } from './update/update.js';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 export const APP_NAME = 'mongoman';
 
-const WRITING = { restore: 'A restore', import: 'An import', edit: 'A change to many documents', delete: 'Deleting many documents' };
+/** The kinds of longer work: what the log calls them, and what somebody would miss if the app closed now. */
+const KINDS = {
+  backup: { name: 'Backup', verb: 'Backed up', work: 'a backup' },
+  check: { name: 'Check of a backup', verb: 'Checked', work: 'the check of a backup' },
+  unlock: { name: 'Unlocking a backup', verb: 'Unlocked', work: 'unlocking a backup' },
+  restore: { name: 'Restore', verb: 'Restored', work: 'a restore', writes: true },
+  compare: { name: 'Comparison', verb: 'Compared', work: 'a comparison' },
+  export: { name: 'Export', verb: 'Exported', work: 'an export' },
+  import: { name: 'Import', verb: 'Added to', work: 'an import', writes: true },
+  edit: { name: 'Change to many documents', verb: 'Changed', work: 'a change to many documents', writes: true },
+  delete: { name: 'Deleting many documents', verb: 'Deleted from', work: 'deleting many documents', writes: true },
+};
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
-export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null }) {
+export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null, notify = null }) {
+  const notices = new Notices(notify);
   const store = new Store(dataDir);
   const connections = new Connections(dataDir, keeper);
   const searches = new Searches(dataDir);
+  const undo = new Undo();
   const links = { source: null, target: null };
   const unlocked = { source: false, target: false }; // Whether Explore may change data. Off again for every new connection.
   const watch = new Watch({ connections, links, log });
+  const guard = new Guard(dataDir, { connections, links, log, notify: (n) => notices.add(n) });
   let job = null;
   let task = null;
 
   const busy = () => Boolean(job && (ACTIVE.has(job.state.status) || job.state.verify?.status === 'running'));
   const needIdle = () => { if (busy()) throw new Problem('A move is running', '', 'Pause it or let it finish first.'); };
-  const needNoExport = (side) => { if (task?.running && task.side === side) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.'); };
-  const needNoRestore = () => { if (task?.running && WRITING[task.state.kind]) throw new Problem(`${WRITING[task.state.kind]} is running`, '', 'Cancel it or let it finish first.'); };
+  const uses = (side) => Boolean(task?.running && [task.side].flat().includes(side)); // A comparison uses two.
+  const needNoExport = (side) => { if (uses(side)) throw new Problem(`This server is busy with ${KINDS[task.state.kind].work}`, '', 'Cancel it or let it finish first.'); };
+  const needNoRestore = () => { if (task?.running && KINDS[task.state.kind].writes) throw new Problem(`${capital(KINDS[task.state.kind].work)} is running`, '', 'Cancel it or let it finish first.'); };
   const ready = (side) => {
     if (task?.running) throw new Problem('Something is already running', '', 'Cancel it or let it finish first.');
     if (!Object.hasOwn(links, side) || !links[side]) throw new Problem('Connect this server first');
@@ -67,6 +88,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     const link = links[side];
     links[side] = null;
     unlocked[side] = false;
+    if (link) undo.forget(link);
     await link?.client.close().catch(() => {});
   }
 
@@ -77,14 +99,14 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   }
 
   // Not while something is being restored or imported, because that would save half of it.
-  const schedules = new Schedules(dataDir, connections, { log, free: () => !task?.running });
+  const schedules = new Schedules(dataDir, connections, { log, free: () => !task?.running, notify: (n) => notices.add(n) });
 
   let asked = 0; // Requests that are being answered right now, because one may be changing something.
   let leaving = false;
   /** Work that somebody would miss if the app closed now. */
   const work = () => {
     if (busy()) return 'a move';
-    if (task?.running) return { backup: 'a backup', restore: 'a restore', import: 'an import', export: 'an export', edit: 'a change to many documents', delete: 'deleting many documents' }[task.state.kind];
+    if (task?.running) return KINDS[task.state.kind].work;
     if (schedules.running) return 'an automatic backup';
     return null;
   };
@@ -111,18 +133,18 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     return job.view();
   }
 
-  /** The same for a backup, restore, import or export. */
+  /** The same for the other kinds of work. `side` is null when no server is needed. */
   function startTask(next, side, about) {
     task = Object.assign(next, { side });
     const { state } = task;
-    const name = { backup: 'Backup', restore: 'Restore', export: 'Export', import: 'Import', edit: 'Change to many documents', delete: 'Deleting many documents' }[state.kind];
+    const { name, verb } = KINDS[state.kind];
     log(`${name} started: ${about}`);
-    const look = follow(log, () => state.items.map((r) => ({ ...r, view: r.type === 'view' })), { verb: { backup: 'Backed up', restore: 'Restored', export: 'Exported', import: 'Added to', edit: 'Changed', delete: 'Deleted from' }[state.kind] });
+    const look = follow(log, () => state.items.map((r) => ({ ...r, view: r.type === 'view' })), { verb });
     task.start().done.then(() => {
       look.stop();
       const size = state.items.reduce((n, r) => n + (r.bytes ?? 0), 0);
       if (['edit', 'delete'].includes(state.kind)) log(`${name} ${{ done: 'finished', cancelled: 'was stopped', failed: 'failed' }[state.status]}: ${state.atLeast ? 'at least ' : ''}${count(state.changed, 'document')} ${state.kind === 'edit' ? 'changed' : 'deleted'}${state.file ? `, backup saved in ${state.file}` : ''}${state.error ? `. ${state.error.title}. ${state.error.detail ?? ''}` : ''}`, { bad: state.status === 'failed' });
-      else if (state.status === 'done') log(`${name} finished: ${state.kind === 'import' ? `${count(state.items[0].done, 'document')} added${state.report.same + state.report.refused ? `, ${count(state.report.same + state.report.refused, 'document')} left out` : ''}` : state.kind === 'restore' ? count(state.items.filter((r) => r.phase === 'done').length, 'collection') : `${amount(state.bytes || size)}, saved in ${task.state.file ?? state.folder}`}`);
+      else if (state.status === 'done') log(`${name} finished: ${state.kind === 'import' ? `${count(state.items[0].done, 'document')} added${state.report.same + state.report.refused ? `, ${count(state.report.same + state.report.refused, 'document')} left out` : ''}` : state.kind === 'check' ? 'everything in it is whole' : state.kind === 'compare' ? (state.report.ok ? 'both are the same' : 'there are differences') : state.kind === 'restore' ? count(state.items.filter((r) => r.phase === 'done').length, 'collection') : `${amount(state.bytes || size)}, saved in ${task.state.file ?? state.folder}`}`);
       else if (state.status === 'cancelled') log(`${name} cancelled`);
       else log(`${name} failed. ${state.error ? `${state.error.title}. ${state.error.detail ?? ''} ${state.error.fix ?? ''}` : 'Some collections couldn\'t be saved, see above.'}`, { bad: true });
     }).catch(lost);
@@ -143,17 +165,17 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     const link = seen(side);
     if (!unlocked[side]) throw new Problem('Changes are turned off', 'This keeps you from changing data by accident.', 'Turn on "Allow changes" first.');
     if (busy()) throw new Problem('A move is running', 'Changing data now could make the two sides differ.', 'Pause it or let it finish first.');
-    if (task?.running && task.side === side) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.');
+    needNoExport(side);
     return link;
   };
-  const looks = { find: explore.find, one: explore.findOne, count: explore.count, explain: explore.explain, aggregate: explore.aggregate, fields: explore.fields, indexes: explore.indexes };
+  const looks = { find: explore.find, one: explore.findOne, count: explore.count, explain: explore.explain, aggregate: explore.aggregate, fields: explore.fields, indexes: explore.indexes, rules: getRules, 'rules/check': checkRules, 'rules/suggest': suggestRules };
   /** Searches belong to a saved connection, or to the address of one that isn't saved. */
   const searched = ({ side, db, name }) => { const link = seen(side); return { owner: link.saved && connections.name(link.saved) ? link.saved : link.info.label, db: String(db), name: String(name) }; };
-  const changes = { insert: explore.insert, replace: explore.replace, remove: explore.remove, 'index/add': explore.addIndex, 'index/remove': explore.dropIndex, 'collection/add': explore.createCollection, 'collection/remove': explore.dropCollection, 'database/remove': explore.dropDatabase };
+  const changes = { insert: explore.insert, replace: explore.replace, remove: explore.remove, 'index/add': explore.addIndex, 'index/remove': explore.dropIndex, 'collection/add': explore.createCollection, 'collection/remove': explore.dropCollection, 'database/remove': explore.dropDatabase, undo: (link, body) => undo.back(link, body), 'rules/save': saveRules };
 
   const told = {
     insert: (b, r) => `Added ${count(r.added, 'document')} to`, replace: () => 'Changed a document in', remove: () => 'Deleted a document from',
-    'index/add': () => 'Added an index to', 'index/remove': () => 'Deleted an index from', 'collection/add': () => 'Created', 'collection/remove': () => 'Deleted', 'database/remove': () => 'Deleted the database',
+    'index/add': () => 'Added an index to', 'index/remove': () => 'Deleted an index from', 'collection/add': () => 'Created', 'collection/remove': () => 'Deleted', 'database/remove': () => 'Deleted the database', undo: (b, r) => (r.was === 'edit' ? 'Undid a change in' : 'Put back a deleted document in'), 'rules/save': (b, r) => (r.text ? 'Changed the rules of' : 'Removed the rules of'),
   };
 
   /** A file or folder that can be shown, because it hasn't been moved or deleted. */
@@ -161,7 +183,8 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
 
   const routes = {
     ...Object.fromEntries(Object.entries(looks).map(([name, run]) => [`POST /api/explore/${name}`, (body) => run(seen(body.side), body)])),
-    ...Object.fromEntries(Object.entries(changes).map(([name, run]) => [`POST /api/explore/${name}`, async (body) => { const link = changeable(body.side); const result = await run(link, body); log(`${told[name](body, result)} ${body.name ? `${body.db}.${body.name}` : body.db} on ${shown(link)}`); return result; }])),
+    ...Object.fromEntries(Object.entries(changes).map(([name, run]) => [`POST /api/explore/${name}`, async (body) => { const link = changeable(body.side); const result = await run(link, body, (change) => undo.keep(link, body, change)); if (/^(collection|database)\/remove$/.test(name)) undo.forget(link, { db: body.db, name: body.name }); log(`${told[name](body, result)} ${body.name ? `${body.db}.${body.name}` : body.db} on ${shown(link)}`); return result; }])),
+    'POST /api/explore/undoable': (body) => undo.view(seen(body.side), body),
     ...Object.fromEntries(Object.entries({
       list: () => {}, used: (where, body) => searches.used(where, body), save: (where, body) => searches.save(where, body), rename: (where, { id, title }) => searches.rename(where, id, title),
       remove: (_, { id }) => searches.remove(id), clear: (where, { kind }) => searches.clear(where, kind),
@@ -171,9 +194,12 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       const { id, direct, remember } = body;
       body.uri = await connections.open(id, body.password); // Also lets the password be removed from error messages.
       const uri = await watch.retry(id, body.uri, direct || null);
+      guard.release(id);
       const stale = connections.opened(id, uri);
       return { problem: await keepPassword(id, remember ?? (stale || undefined)) };
     },
+    'POST /api/health/past': ({ id }) => guard.view(String(id)),
+    'POST /api/health/watch': ({ on }) => { guard.turn(on); log(on ? 'Watching saved servers, every 5 minutes' : 'Saved servers aren\'t watched any more'); return {}; },
     'POST /api/bulk/preview': (body) => preview(changeable(body.side), body),
     'POST /api/bulk/start': (body) => {
       changeable(body.side);
@@ -188,7 +214,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       log(`Changes turned ${on ? 'on' : 'off'} for ${shown(link)}`);
       return {};
     },
-    'GET /api/state': () => ({ app: APP_NAME, source: publicInfo(links.source), target: publicInfo(links.target), job: job?.view() ?? null, unlocked, task: task ? { side: task.side, ...task.view() } : null, folders: { export: defaultFolder(), backup: backupFolder() } }),
+    'GET /api/state': () => ({ app: APP_NAME, source: publicInfo(links.source), target: publicInfo(links.target), job: job?.view() ?? null, unlocked, task: task ? { side: task.side, ...task.view() } : null, folders: { export: defaultFolder(), backup: backupFolder() }, notices: notices.view() }),
     'POST /api/connect': async (body) => {
       const { side, direct, saved, save } = body;
       let { remember } = body;
@@ -199,7 +225,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       const link = await open(body.uri, { role: side, direct: direct || null }, saved || null);
       try {
         needIdle(); needNoExport(side); // Something may have started while this was connecting.
-        if (saved) { const stale = connections.opened(saved, link.uri); remember ??= stale || undefined; }
+        if (saved) { guard.release(saved); const stale = connections.opened(saved, link.uri); remember ??= stale || undefined; }
         else if (save) { link.saved = connections.add(save, link.uri); searches.adopt(link.info.label, link.saved); }
       } catch (err) { await link.client.close().catch(() => {}); throw err; }
       const closed = drop(side);
@@ -212,7 +238,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     'GET /api/connections': () => connections.list(),
     'POST /api/connections/save': async ({ side, name, remember }) => { const link = seen(side); link.saved = connections.add(name, link.uri); searches.adopt(link.info.label, link.saved); log(`Saved the connection ${shown(link)}`); return { ...publicInfo(link), problem: await keepPassword(link.saved, remember) }; },
     'POST /api/connections/rename': async ({ id, name, remember }) => { connections.rename(id, name); return { problem: await keepPassword(id, remember) }; },
-    'POST /api/connections/remove': ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); watch.drop(id); return {}; },
+    'POST /api/connections/remove': ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); watch.drop(id); guard.forget(id); return {}; },
     'POST /api/people': ({ rename }) => { needLinks(); return listPeople(links.source, links.target, rename); },
     'POST /api/people/copy': async ({ users, passwords, rename }) => {
       needLinks(); needNoRestore();
@@ -281,28 +307,44 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       return {};
     },
     'POST /api/close': () => { needIdle(); job = null; return {}; },
-    'POST /api/backup': async ({ side = 'source', db = null, folder }) => {
+    'POST /api/backup': async ({ side = 'source', db = null, folder, password = null }) => {
       const link = ready(side);
       const items = (await inventory(link.client)).filter((c) => !db || c.db === db);
       if (task?.running || links[side] !== link) throw new Problem('Something changed while this was starting', '', 'Try again.');
-      return startTask(new BackupJob({ link, items, label: db ?? 'All databases', folder }), side, `${db ?? 'all databases'} on ${shown(link)}`);
+      return startTask(new BackupJob({ link, items, label: db ?? 'All databases', folder, password }), side, `${db ?? 'all databases'} on ${shown(link)}`);
     },
     'GET /api/backups': () => listBackups(schedules.files()),
     // Only what's in that list, so nothing else on this computer can be pointed at.
     'POST /api/backups/reveal': ({ file }) => { reveal(there(listBackups(schedules.files()).find((b) => b.file === file)?.file)); return {}; },
     'GET /api/schedules': () => schedules.view(),
-    'POST /api/schedules/save': async ({ remember, ...body }) => { if (remember) await connections.remember(body.connection, true); schedules.save(body); return schedules.view(); },
+    'POST /api/schedules/save': async ({ remember, ...body }) => { if (remember) await connections.remember(body.connection, true); await schedules.save(body); return schedules.view(); },
     'POST /api/schedules/turn': ({ id, on }) => { schedules.turn(id, on); return schedules.view(); },
     'POST /api/schedules/run': ({ id }) => { schedules.runNow(id); return schedules.view(); },
     'POST /api/schedules/remove': ({ id }) => { schedules.remove(id); return schedules.view(); },
-    'POST /api/backup/inspect': ({ file }) => inspectBackup(String(file ?? '')),
-    'POST /api/restore': async ({ side, file, rename }) => {
+    // Without the password of a locked one, only that it's locked.
+    'POST /api/backup/inspect': async ({ file, password }) => { const items = await inspectBackup(String(file ?? ''), password); return { locked: !items, items: items ?? [] }; },
+    ...Object.fromEntries(Object.entries({ check: CheckJob, unlock: UnlockJob }).map(([name, Job]) => [`POST /api/backup/${name}`, async ({ file, password = null }) => {
+      const items = await inspectBackup(String(file ?? ''), password);
+      if (!items) throw new Problem('This backup is locked', '', 'Type the password it was made with.');
+      if (task?.running) throw new Problem('Something is already running', '', 'Cancel it or let it finish first.');
+      return startTask(new Job({ file, password }), null, file);
+    }])),
+    'POST /api/restore': async ({ side, file, rename, only = null, password = null }) => {
       needIdle();
       const link = ready(side);
-      await inspectBackup(String(file ?? ''));
+      if (!await inspectBackup(String(file ?? ''), password)) throw new Problem('This backup is locked', '', 'Type the password it was made with.');
       needIdle();
       if (task?.running || links[side] !== link) throw new Problem('Something changed while this was starting', '', 'Try again.');
-      return startTask(new RestoreJob({ link, file, rename }), side, `${file} to ${shown(link)}`);
+      return startTask(new RestoreJob({ link, file, rename, only, password }), side, `${file} to ${shown(link)}`);
+    },
+    /** Any two databases, also on the same server. `left` and `right` are { side, db }. */
+    'POST /api/compare': async ({ left, right, mode }) => {
+      needIdle();
+      const pair = [left, right].map((p) => ({ link: ready(p?.side), side: p.side, db: String(p.db ?? '') }));
+      const [a, b] = await Promise.all(pair.map(({ link, db }) => sideOf(link, db, publicInfo(link).label)));
+      needIdle();
+      if (task?.running || pair.some(({ side, link }) => links[side] !== link)) throw new Problem('Something changed while this was starting', '', 'Try again.');
+      return startTask(new CompareJob({ left: a, right: b, mode }), pair.map((p) => p.side), `${a.db} on ${shown(a.link)} with ${b.db} on ${shown(b.link)}`);
     },
     'POST /api/export': async ({ side = 'source', items = [], ...options }) => {
       const link = ready(side);
@@ -311,11 +353,21 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       if (task?.running || links[side] !== link) throw new Problem('Something changed while this was starting', '', 'Try again.');
       return startTask(new ExportJob({ link, items: chosenItems, format: options.format, folder: options.folder, gzip: Boolean(options.gzip), exact: Boolean(options.exact), filter: String(options.filter ?? ''), limit: options.limit }), side, `${count(chosenItems.length, 'collection')} from ${shown(link)}`);
     },
+    /** What was just searched for in Explore, all of it and not only the page that's shown. */
+    'POST /api/explore/export': async ({ side, db, name, format, folder, gzip, ...search }) => {
+      const link = ready(side);
+      explore.place(db, name);
+      const find = explore.everything(search);
+      const items = (await inventory(link.client)).filter((c) => c.db === db && c.name === name);
+      if (!items.length) throw new Problem('That collection doesn\'t exist any more');
+      if (task?.running || links[side] !== link) throw new Problem('Something changed while this was starting', '', 'Try again.');
+      return startTask(new ExportJob({ link, items, find, format, folder, gzip: Boolean(gzip) }), side, `${search.kind === 'steps' ? 'the result of an aggregation' : 'a search'} in ${db}.${name} on ${shown(link)}`);
+    },
     'POST /api/import/inspect': (body) => inspectImport(body),
-    'POST /api/import': async ({ side, file, db, name, header, delimiter, columns }) => {
+    'POST /api/import': async ({ side, file, db, name, header, delimiter, columns, sheet }) => {
       needIdle();
       const link = ready(side);
-      const job = new ImportJob({ link, file, db: String(db ?? '').trim(), name: String(name ?? '').trim(), header: header !== false, delimiter, columns });
+      const job = new ImportJob({ link, file, db: String(db ?? '').trim(), name: String(name ?? '').trim(), header: header !== false, delimiter, columns, sheet });
       return startTask(job, side, `${file} to ${job.db}.${job.name} on ${shown(link)}`);
     },
     'POST /api/task/cancel': () => { task?.cancel(); return {}; },
@@ -365,7 +417,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   async function shutdown() {
     updater?.stop();
     task?.cancel();
-    await Promise.all([job?.pause(), task?.done, schedules.stop()]);
+    await Promise.all([job?.pause(), task?.done, schedules.stop(), guard.stop()]);
     await Promise.all([drop('source'), drop('target'), watch.close()]);
   }
 
@@ -403,7 +455,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
         if (req.headers['x-mongoman'] !== '1') return send(res, 403, 'text/plain', 'Forbidden');
         let body = {};
         // Looking at how things are doesn't hold up an update, but everything else does.
-        const counts = req.method === 'POST' && !url.pathname.startsWith('/api/update/') && url.pathname !== '/api/health';
+        const counts = req.method === 'POST' && !url.pathname.startsWith('/api/update/') && !url.pathname.startsWith('/api/health');
         if (counts) asked++;
         try {
           if (counts && leaving) throw new Problem('MongoMan is being updated', '', 'Wait a moment, then try again.');

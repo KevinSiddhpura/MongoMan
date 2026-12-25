@@ -8,7 +8,7 @@ const AGAIN = 30_000; // How long a server that didn't answer is left alone.
 const LEAVE = 60_000; // Connections close when nobody has asked for this long.
 const plain = (e) => ({ title: e.title ?? 'Something went wrong', detail: e.detail ?? e.message ?? '', fix: e.fix ?? '', direct: e.direct ?? null });
 /** Trying a wrong password again and again can lock the user out, so that waits for the person. */
-const ASK_FIRST = /password|login|username/i;
+export const ASK_FIRST = /password|login|username/i;
 
 export class Watch {
   #seen = new Map(); // id -> { link, busy, at, view, error, hold }

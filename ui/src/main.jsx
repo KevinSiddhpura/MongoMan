@@ -10,6 +10,7 @@ import { ConnectionsPage } from '@/pages/connections';
 import { Explore } from '@/pages/explore';
 import { Export } from '@/pages/export';
 import { Health } from '@/pages/health';
+import { Compare } from '@/pages/compare';
 import { Help } from '@/pages/help';
 import { History } from '@/pages/history';
 import { Home } from '@/pages/home';
@@ -19,7 +20,7 @@ import { PeoplePage } from '@/pages/people';
 import { Restore } from '@/pages/restore';
 import { SettingsPage } from '@/pages/settings';
 
-const PAGES = { home: [Home, 'MongoMan'], connections: [ConnectionsPage, 'Connections'], explore: [Explore, 'Explore'], health: [Health, 'Server health'], move: [Move, 'Move databases'], people: [PeoplePage, 'Users and roles'], backup: [Backup, 'Back up'], restore: [Restore, 'Restore'], import: [Import, 'Import'], export: [Export, 'Export'], history: [History, 'Past moves'], help: [Help, 'Help'], settings: [SettingsPage, 'Settings'] };
+const PAGES = { home: [Home, 'MongoMan'], connections: [ConnectionsPage, 'Connections'], explore: [Explore, 'Explore'], health: [Health, 'Server health'], move: [Move, 'Move databases'], compare: [Compare, 'Compare databases'], people: [PeoplePage, 'Users and roles'], backup: [Backup, 'Back up'], restore: [Restore, 'Restore'], import: [Import, 'Import'], export: [Export, 'Export'], history: [History, 'Past moves'], help: [Help, 'Help'], settings: [SettingsPage, 'Settings'] };
 
 function App() {
   const { route, loaded, closed, desktop, message } = useApp();

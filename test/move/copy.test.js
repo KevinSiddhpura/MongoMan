@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Decimal128, Double, Int32, Long, ObjectId, Timestamp } from 'mongodb';
 import { Job } from '../../src/move/job.js';
-import { waitFor } from '../helpers/harness.js';
+import { waitFor, since } from '../helpers/harness.js';
 import { dst, finished, link, make, problems, solo, store, verified } from '../helpers/setup.js';
 
 test('one-time copy from a standalone keeps data, indexes, settings and views', async () => {
@@ -19,9 +19,9 @@ test('one-time copy from a standalone keeps data, indexes, settings and views', 
   await db.collection('posts').createIndex({ text: 'text' }, { weights: { text: 5 } });
   await db.createCollection('log', { capped: true, size: 100000, max: 50 });
   await db.collection('log').insertMany([{ _id: 3 }, { _id: 1 }, { _id: 2 }]);
-  await db.createCollection('temps', { timeseries: { timeField: 't', metaField: 'm' } });
+  if (since(5)) await db.createCollection('temps', { timeseries: { timeField: 't', metaField: 'm' } });
   await db.collection('temps').insertMany([{ t: new Date(), m: 'a', v: 1 }, { t: new Date(), m: 'b', v: 2.5 }]);
-  await db.createCollection('clustered', { clusteredIndex: { key: { _id: 1 }, unique: true } });
+  if (since(5, 3)) await db.createCollection('clustered', { clusteredIndex: { key: { _id: 1 }, unique: true } });
   await db.collection('clustered').insertMany([{ _id: 1 }, { _id: 2 }]);
   await db.createCollection('grown', { viewOn: 'users', pipeline: [{ $match: { n: { $gt: 10 } } }] });
   await db.createCollection('empty');

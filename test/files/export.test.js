@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { BSON, Decimal128, Double, Int32, Long, ObjectId } from 'mongodb';
 import { csvCell, ExportJob, safeName } from '../../src/files/export.js';
+import { everything } from '../../src/explore/explore.js';
 import { inventory } from '../../src/shared/inventory.js';
 import { tempDir } from '../helpers/harness.js';
 import { dst, link, solo } from '../helpers/setup.js';
@@ -91,4 +92,19 @@ test('a backup restores with the official mongorestore tool', { skip: !fs.exists
     assert.ok((await dst.client.db('shop').collection('things').indexes()).some((i) => i.name === 'name_1' && i.unique));
     assert.equal(await dst.client.db('shop').collection('cheap').countDocuments(), 1);
   }
+});
+
+test('a search or an aggregation from Explore is saved in full, in its order', async () => {
+  await solo.client.db('shop').collection('many').insertMany(Array.from({ length: 250 }, (_, n) => ({ n, city: n % 2 ? 'Pune' : 'Oslo', secret: 'x' })));
+  const only = (c) => c.name === 'many';
+  const found = await run({ format: 'jsonl', find: everything({ rules: [{ field: 'city', op: 'is', value: 'Pune' }], sort: 'n', down: true, limit: '20', skip: 40 }) }, only);
+  assert.equal(found.job.state.status, 'done', JSON.stringify(found.job.state));
+  const docs = found.read('shop/many.jsonl').toString().trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual([docs.length, docs[0].n, docs.at(-1).n], [125, 249, 1], 'every page, not only the one on screen');
+  const part = await run({ format: 'csv', find: everything({ filter: '{ n: { $lt: 2 } }', fields: '{ n: 1, _id: 0 }', sortText: '{ n: 1 }' }) }, only);
+  assert.equal(part.read('shop/many.csv').toString(), '\ufeffn\r\n0\r\n1\r\n');
+  const sums = await run({ format: 'csv', find: everything({ kind: 'steps', stages: [{ op: '$group', body: '{ _id: "$city", n: { $sum: 1 } }' }, { op: '$sort', body: '{ _id: 1 }' }] }) }, only);
+  assert.equal(sums.read('shop/many.csv').toString(), '\ufeff_id,n\r\nOslo,125\r\nPune,125\r\n');
+  assert.throws(() => everything({ kind: 'steps', stages: [{ op: '$out', body: '"gone"' }] }), { title: /write/ });
+  await assert.rejects(run({ format: 'bson', find: everything({ rules: [] }) }, only), { title: /BSON/ });
 });

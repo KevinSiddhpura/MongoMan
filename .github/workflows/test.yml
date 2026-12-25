@@ -7,14 +7,23 @@ on:
 permissions:
   contents: read
 jobs:
+  # Every version the README promises. The oldest needs an older Linux, so each one runs in a container.
   test:
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    container: ${{ matrix.linux }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        mongodb: ['7.0.14', '8.0.4']
+        include:
+          - { mongodb: '4.4.29', linux: 'ubuntu:20.04', build: ubuntu2004 }
+          - { mongodb: '6.0.27', linux: 'ubuntu:22.04', build: ubuntu2204 }
+          - { mongodb: '7.0.14', linux: 'ubuntu:22.04', build: ubuntu2204 }
+          - { mongodb: '8.0.4', linux: 'ubuntu:22.04', build: ubuntu2204 }
+          - { mongodb: '9.0.8', linux: 'ubuntu:24.04', build: ubuntu2404 }
     steps:
+      - name: Add what MongoDB needs
+        run: apt-get update -qq && apt-get install -qqy ca-certificates curl git ${{ matrix.linux == 'ubuntu:24.04' && 'libcurl4t64' || 'libcurl4' }}
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -23,10 +32,28 @@ jobs:
       - run: npm ci
       - name: Download MongoDB ${{ matrix.mongodb }}
         run: |
-          curl -fsSL "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-${{ matrix.mongodb }}.tgz" | tar xz -C "$RUNNER_TEMP"
-          bin="$RUNNER_TEMP/mongodb-linux-x86_64-ubuntu2204-${{ matrix.mongodb }}/bin"
+          curl -fsSL "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-${{ matrix.build }}-${{ matrix.mongodb }}.tgz" | tar xz -C "$RUNNER_TEMP"
+          bin="$RUNNER_TEMP/mongodb-linux-x86_64-${{ matrix.build }}-${{ matrix.mongodb }}/bin"
           echo "MONGOD=$bin/mongod" >> "$GITHUB_ENV"
           echo "MONGOS=$bin/mongos" >> "$GITHUB_ENV"
+      - run: npm test
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Download MongoDB
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/mongodb.zip" https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.4.zip
+          7z x -y -bso0 -o"$RUNNER_TEMP" "$RUNNER_TEMP/mongodb.zip"
+          echo "MONGOD=$RUNNER_TEMP\\mongodb-win32-x86_64-windows-8.0.4\\bin\\mongod.exe" >> "$GITHUB_ENV"
+          echo "MONGOS=$RUNNER_TEMP\\mongodb-win32-x86_64-windows-8.0.4\\bin\\mongos.exe" >> "$GITHUB_ENV"
       - run: npm test
   interface:
     runs-on: ubuntu-22.04

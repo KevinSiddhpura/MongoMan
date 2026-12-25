@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useInventory } from '@/lib/inventory';
 
 const TYPES = { text: 'Text', number: 'Number', boolean: 'True or false', date: 'Date', id: 'ObjectId', json: 'List or object' };
-const FORMATS = [['CSV', 'A table, saved as text. Each row becomes a document, and each column a field. You can rename or leave out columns next.'], ['JSON and JSON Lines', 'Documents from MongoDB or another program. Lists and nested fields stay as they are.'], ['An Excel file', 'Open it in Excel, choose File, Save As, and pick "CSV UTF-8". Then choose that file here.'], ['Compressed files', 'A CSV or JSON file that ends in .gz works too. There\'s no need to unpack it.']];
+const FORMATS = [['Excel', 'A workbook that ends in .xlsx. Pick a sheet, and each of its rows becomes a document. Dates and numbers stay what they are.'], ['CSV', 'A table, saved as text. Each row becomes a document, and each column a field. You can rename or leave out columns next.'], ['JSON and JSON Lines', 'Documents from MongoDB or another program. Lists and nested fields stay as they are.'], ['Compressed files', 'A CSV or JSON file that ends in .gz works too. There\'s no need to unpack it.']];
 const SEPARATORS = [[',', 'Comma'], [';', 'Semicolon'], ['\t', 'Tab'], ['|', 'Vertical bar']];
 
 function Columns({ look, columns, onColumns }) {
@@ -70,11 +70,12 @@ export function Import() {
   const again = () => { setLook(null); setColumns(null); setError(null); };
   const choose = (path) => { again(); setFile(path); setReading({ header: true, delimiter: null }); if (!importTo?.name) setName(''); };
   const csv = look?.type === 'csv';
+  const table = csv || look?.type === 'excel';
   const there = items?.find((i) => i.db === db.trim() && i.name === name.trim());
   const dbs = [...new Set(items?.map((i) => i.db))];
   return (
     <>
-      <Intro title={<>Import <span className="text-teal">a file</span></>} art="import">Turn a spreadsheet or a JSON file into documents. You'll see how they look before anything is saved.</Intro>
+      <Intro title={<>Import <span className="text-teal">a file</span></>} art="import">Turn an Excel, CSV or JSON file into documents. You'll see how they look before anything is saved.</Intro>
       <Section n="01" title="File" meta={look && (look.count != null ? plural(look.count, 'document') : size(look.size))}>
         <Busy />
         <Row>
@@ -84,24 +85,25 @@ export function Import() {
         {!file && <ul className="cells border" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))' }}>{FORMATS.map(([t, d]) => <li key={t} className="grid content-start gap-2 bg-background p-5"><h3 className="font-semibold">{t}</h3><p className="text-muted-foreground">{d}</p></li>)}</ul>}
         {file && !look && !error && <Waiting>Reading the file…</Waiting>}
         <ErrorNote error={error} />
-        {csv && <Row className="gap-x-8">
+        {table && <Row className="gap-x-8">
+          {look.sheets?.length > 1 && <span className="flex items-center gap-3"><label htmlFor={`${id}-sheet`}>Sheet</label><NativeSelect id={`${id}-sheet`} value={look.sheet} onChange={(e) => { again(); setReading({ ...reading, sheet: e.target.value }); }}>{look.sheets.map((s) => <NativeSelectOption key={s} value={s}>{s}</NativeSelectOption>)}</NativeSelect></span>}
           <label className="flex items-center gap-3"><Checkbox checked={reading.header} onCheckedChange={(v) => { again(); setReading({ ...reading, header: v === true }); }} />The first row has the column names</label>
-          <span className="flex items-center gap-3"><label htmlFor={id}>Values are separated by</label><NativeSelect id={id} value={look.delimiter} onChange={(e) => { again(); setReading({ ...reading, delimiter: e.target.value }); }}>{SEPARATORS.map(([v, t]) => <NativeSelectOption key={v} value={v}>{t}</NativeSelectOption>)}{!SEPARATORS.some(([v]) => v === look.delimiter) && <NativeSelectOption value={look.delimiter}>{look.delimiter}</NativeSelectOption>}</NativeSelect></span>
+          {csv && <span className="flex items-center gap-3"><label htmlFor={id}>Values are separated by</label><NativeSelect id={id} value={look.delimiter} onChange={(e) => { again(); setReading({ ...reading, delimiter: e.target.value }); }}>{SEPARATORS.map(([v, t]) => <NativeSelectOption key={v} value={v}>{t}</NativeSelectOption>)}{!SEPARATORS.some(([v]) => v === look.delimiter) && <NativeSelectOption value={look.delimiter}>{look.delimiter}</NativeSelectOption>}</NativeSelect></span>}
         </Row>}
         {look?.oldLetters && <Note title="This file uses an older kind of text" detail={'Check that accented letters look right below. If they don\'t, save the file again as "CSV UTF-8".'} />}
       </Section>
       {look && <>
-        {csv && columns && <Section n="02" title="Columns" meta={`${num(columns.filter((c) => c.use).length)} of ${num(columns.length)} used`}>
+        {table && columns && <Section n="02" title="Columns" meta={`${num(columns.filter((c) => c.use).length)} of ${num(columns.length)} used`}>
           <p className="max-w-[65ch] text-muted-foreground">Rename a field, or change what it holds. A name with a dot, such as address.city, puts the value inside address. Empty cells are left out.</p>
           <Columns look={look} columns={columns} onColumns={setColumns} />
           <ErrorNote error={look.error} />
         </Section>}
-        {look.docs.length > 0 && <Section n={csv ? '03' : '02'} title="How they'll look" meta={look.count === 1 ? 'The only one' : `The first ${look.docs.length}`}>
+        {look.docs.length > 0 && <Section n={table ? '03' : '02'} title="How they'll look" meta={look.count === 1 ? 'The only one' : `The first ${look.docs.length}`}>
           <ul className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 20rem), 1fr))' }}>{look.docs.map((d, i) => <li key={i} className="min-w-0"><div role="group" tabIndex={0} aria-label={`Document ${i + 1}`} className="max-h-80 overflow-auto rounded-md border bg-raised p-4">{d.length > 20000 ? <p className="text-muted-foreground">This one is too large to show here. It's imported in full.</p> : <Lines value={JSON.parse(d)} />}</div></li>)}</ul>
           <p className="text-sm text-muted-foreground">Documents without an _id get a new one.</p>
         </Section>}
       </>}
-      <Section n={look ? (csv ? '04' : '03') : '02'} title="Where to">
+      <Section n={look ? (table ? '04' : '03') : '02'} title="Where to">
         <ServerPicker side={to} prefer="target" onSide={(s) => set({ side: { ...side, import: s } })} label="Which server should it go to?" />
         {to && <div className="grid max-w-3xl gap-5 grid-cols-2">
           <Field label="Database" list={`${id}-dbs`} value={db} onChange={(e) => setDb(e.target.value)} hint="Pick one, or type a new name to make it." />

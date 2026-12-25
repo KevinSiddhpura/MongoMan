@@ -7,6 +7,7 @@ import { Act, ErrorNote, Field, Intro, Row, Section, Segments, useWide } from '@
 import { blank, Documents } from '@/components/explore/documents';
 import { Aggregation, Fields, freshSteps, Indexes } from '@/components/explore/tabs';
 import { Overview } from '@/components/explore/overview';
+import { Rules } from '@/components/explore/rules';
 import { Split } from '@/components/common/split';
 import { ServerPicker } from '@/components/connections/picker';
 import { Switcher } from '@/components/connections/switcher';
@@ -88,21 +89,22 @@ function Collection({ connection, side, item, unlocked, onGone, onMany }) {
   const id = ns(item);
   const where = { side, db: item.db, name: item.name };
   const memory = `${connection} ${id}`;
-  const [tab, setTab] = useState(kept.tab);
+  const [picked, setTab] = useState(kept.tab);
   const [q, setQ] = useState(kept.q[memory] ?? blank());
   const [steps, setSteps] = useState(kept.steps[memory] ?? freshSteps());
   const canChange = item.type === 'collection';
+  const tab = !canChange && ['indexes', 'rules'].includes(picked) ? 'documents' : picked; // A view has neither.
   const shared = { where, canChange, unlocked };
   return (
     <Tabs value={tab} onValueChange={(t) => { kept.tab = t; setTab(t); }} className="gap-0">
       <div className="grid gap-4 border-b px-5 pt-6 pb-4">
         <Row className="justify-between"><h2 className="display text-3xl break-all">{item.name}</h2>{unlocked && item.type !== 'timeseries' && <Delete kind="collection" name={item.name} path="explore/collection/remove" body={where} onDone={onGone}>All its documents and indexes are deleted from {item.db}.</Delete>}</Row>
         {!canChange && <p className="text-muted-foreground">{item.type === 'view' ? 'This is a view: a saved search on another collection. It can be read but not changed.' : 'This is a time-series collection. It can be read here but not changed.'}</p>}
-        <TabsList><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="fields">Fields</TabsTrigger>{canChange && <TabsTrigger value="indexes">Indexes</TabsTrigger>}<TabsTrigger value="aggregation">Aggregation</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="fields">Fields</TabsTrigger>{canChange && <><TabsTrigger value="indexes">Indexes</TabsTrigger><TabsTrigger value="rules">Rules</TabsTrigger></>}<TabsTrigger value="aggregation">Aggregation</TabsTrigger></TabsList>
       </div>
       <TabsContent value="documents"><Documents {...shared} type={item.type} onMany={onMany} q={q} setQ={(next) => { kept.q[memory] = next; setQ(next); }} /></TabsContent>
       <TabsContent value="fields"><Fields {...shared} /></TabsContent>
-      {canChange && <TabsContent value="indexes"><Indexes {...shared} /></TabsContent>}
+      {canChange && <><TabsContent value="indexes"><Indexes {...shared} /></TabsContent><TabsContent value="rules"><Rules {...shared} /></TabsContent></>}
       <TabsContent value="aggregation"><Aggregation {...shared} steps={steps} setSteps={(next) => { kept.steps[memory] = next; setSteps(next); }} /></TabsContent>
     </Tabs>
   );

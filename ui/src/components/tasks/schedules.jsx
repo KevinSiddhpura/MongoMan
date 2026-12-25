@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from 'react';
-import { CalendarClock, Pencil, Trash2 } from 'lucide-react';
+import { CalendarClock, Lock, Pencil, Trash2 } from 'lucide-react';
 import { api, ask, go, loadSaved, showError, tell, useApp } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { useInventory } from '@/lib/inventory';
 import { Meter, share } from '@/components/tasks/progress-tree';
 import { Act, ErrorNote, Field, Note, Row, useWide } from '@/components/common/bits';
 import { SaveTo } from '@/components/common/folder';
+import { LockFields, lockReady, noLock } from '@/components/tasks/lock';
 import { Stream } from '@/components/common/pixels';
 import { Remember } from '@/components/connections/saved';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,7 @@ function ScheduleDialog({ entry, prefer, onClose, onSaved }) {
   const { saved, source, target, folders } = useApp();
   const [f, setF] = useState(() => (entry ? { ...entry, folder: entry.place, keep: entry.keep ?? 0, one: Boolean(entry.db), db: entry.db ?? '' } : { connection: prefer ?? saved[0]?.id, one: false, db: '', every: 'day', at: '02:00', weekday: 0, keep: 0, folder: '' }));
   const [remember, setRemember] = useState(true);
+  const [lock, setLock] = useState({ ...noLock, on: Boolean(entry?.locked) });
   const [error, setError] = useState(null);
   const id = useId();
   const edit = (patch) => setF((old) => ({ ...old, ...patch }));
@@ -52,10 +54,10 @@ function ScheduleDialog({ entry, prefer, onClose, onSaved }) {
   const live = source?.saved === f.connection ? 'source' : target?.saved === f.connection ? 'target' : null;
   const { items } = useInventory(live);
   const locked = chosen?.hasPassword && !chosen.remembered;
-  const ready = chosen && (!f.one || f.db.trim()) && (f.every === 'hours' || f.at) && !(locked && (chosen.needsPassword || !remember));
+  const ready = chosen && (!f.one || f.db.trim()) && (f.every === 'hours' || f.at) && !(locked && (chosen.needsPassword || !remember)) && lockReady(lock, entry?.locked);
   const save = async () => {
     setError(null);
-    onSaved(await api('schedules/save', { id: entry?.id, connection: f.connection, db: f.one ? f.db.trim() : null, every: f.every, at: f.at, weekday: Number(f.weekday ?? 0), keep: Number(f.keep) || null, folder: f.folder, remember: locked && remember }));
+    onSaved(await api('schedules/save', { id: entry?.id, connection: f.connection, db: f.one ? f.db.trim() : null, every: f.every, at: f.at, weekday: Number(f.weekday ?? 0), keep: Number(f.keep) || null, folder: f.folder, remember: locked && remember, locked: lock.on, password: lock.password || undefined }));
     loadSaved();
     tell('Schedule saved');
     onClose();
@@ -80,6 +82,7 @@ function ScheduleDialog({ entry, prefer, onClose, onSaved }) {
             <NativeSelectOption value={0}>Keep all of them</NativeSelectOption>{[...new Set([3, 7, 14, 30, Number(f.keep)])].filter(Boolean).sort((a, b) => a - b).map((n) => <NativeSelectOption key={n} value={n}>Keep the newest {n}</NativeSelectOption>)}
           </Select>
           <SaveTo folder={f.folder} fallback={folders.backup} onPick={(folder) => edit({ folder })} />
+          <LockFields value={lock} onChange={setLock} kept={entry?.locked}>MongoMan remembers it for this schedule only, protected by your Windows sign-in.{entry?.locked && ' Older backups keep the password they were made with.'}</LockFields>
           <ErrorNote error={error} />
           <Row className="justify-end"><Button type="button" variant="outline" onClick={onClose}>Go back</Button><Button type="submit" disabled={!ready}>Save</Button></Row>
         </form>
@@ -108,7 +111,7 @@ function Schedule({ s, onList, onEdit }) {
     <li className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] content-between gap-4 break-words rounded-lg border border-input bg-background p-4">
       <div className="flex items-start gap-3"><CalendarClock className={`mt-1 size-4 shrink-0 ${s.on ? 'text-good' : 'text-muted-foreground'}`} aria-hidden="true" />
         <div className="grid min-w-0 flex-1 gap-1"><p className="font-semibold break-words">{what}</p>
-          <p className="text-sm text-muted-foreground">Saved {often(s)}. {s.keep ? `Keeps the newest ${s.keep}` : 'Keeps all of them'}, {num(s.kept)} so far.</p>
+          <p className="text-sm text-muted-foreground">Saved {often(s)}. {s.keep ? `Keeps the newest ${s.keep}` : 'Keeps all of them'}, {num(s.kept)} so far.{s.locked && <> <Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />Locked with a password.</>}</p>
           <p className="text-sm">{s.running ? { connecting: 'Connecting…', saving: 'Saving now', checking: 'Checking the new backup, before older ones are deleted' }[s.running.step] : s.on ? `${s.retrying ? 'Trying again' : 'Next'}: ${when(Math.max(s.next, Date.now()))}` : 'Paused'}</p>
           {s.last?.ok && !s.running && <p className="text-sm text-good">Last one worked: {when(s.last.at)}, {size(s.last.size)}</p>}
           {s.last?.ok && !s.running && s.last.documents != null && <p className="text-sm text-muted-foreground">{s.last.found != null && `Found ${plural(s.last.found, 'document')}. `}Backed up {plural(s.last.documents, 'document')}.</p>}</div>

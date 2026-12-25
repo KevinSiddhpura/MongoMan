@@ -15,7 +15,7 @@ export async function api(path, body) {
 
 const FRESH = { items: null, selected: new Set(), rename: {}, live: false, clash: 'skip', speed: 0, verifyAfter: 'full' };
 let state = {
-  loaded: false, closed: false, desktop: null, update: null, updateOpen: false, newsOpen: false, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
+  loaded: false, closed: false, desktop: null, notifies: false, update: null, updateOpen: false, newsOpen: false, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
 };
 const listeners = new Set();
 export const get = () => state;
@@ -30,7 +30,7 @@ const loadDesktop = () => api('desktop').then((desktop) => set({ desktop }), () 
 export const opens = () => (state.desktop ? 'opens in your browser' : 'opens in a new tab');
 
 // ---------- moving around ----------
-const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'settings'];
+const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'compare', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'settings'];
 /** What a page was called before, for old links. */
 const OLD_ROUTES = { accessibility: 'settings' };
 export const go = (route) => { window.location.hash = `/${route}`; };
@@ -64,7 +64,10 @@ export function jobProgress(job) {
 }
 export const TASK = {
   backup: { running: 'Backing up', done: 'Your backup is ready', failed: 'The backup didn\'t finish', cancelled: 'Backup cancelled' },
+  check: { running: 'Checking a backup', done: 'This backup is whole', failed: 'This backup can\'t be trusted', cancelled: 'Check cancelled' },
+  unlock: { running: 'Unlocking a backup', done: 'The unlocked copy is ready', failed: 'The backup wasn\'t unlocked', cancelled: 'Unlocking cancelled' },
   restore: { running: 'Restoring', done: 'Your data is back', failed: 'The restore didn\'t finish', cancelled: 'Restore cancelled' },
+  compare: { running: 'Comparing', done: 'The comparison is finished', failed: 'The comparison didn\'t finish', cancelled: 'Comparison cancelled' },
   export: { running: 'Exporting', done: 'Your files are ready', failed: 'Some collections weren\'t exported', cancelled: 'Export cancelled' },
   edit: { running: 'Changing many documents', done: 'Your documents are changed', failed: 'The change stopped', cancelled: 'Change stopped' },
   delete: { running: 'Deleting many documents', done: 'The documents are deleted', failed: 'Deleting stopped', cancelled: 'Deleting stopped' },
@@ -84,6 +87,10 @@ export function taskProgress(task) {
     const share = (done, total) => (total ? Math.min(1, done / total) : 0);
     return { done: i.done, total: i.total, percent: task.status === 'done' ? 100 : Math.min(99, Math.floor(task.saved ? 40 * share(task.saved.done, task.saved.total) : first + (100 - first) * share(i.done, i.total))) };
   }
+  if (task.kind === 'compare') return { done: 0, total: 0, percent: task.status === 'done' ? 100 : verifyPercent({ items: task.rows, mode: task.mode }) };
+  const read = task.items.reduce((n, i) => n + i.done, 0);
+  // Nobody knows how many documents there are, but how much of the file has been read says enough.
+  if (['check', 'unlock'].includes(task.kind)) return { done: read, total: 0, percent: task.status === 'done' ? 100 : task.read };
   const known = task.items.length > 0 && task.items.every((i) => i.total != null || i.type === 'view');
   const total = task.items.reduce((n, i) => n + Math.max(i.total ?? 0, i.done), 0);
   const done = task.items.reduce((n, i) => n + i.done, 0);
@@ -95,13 +102,25 @@ let polling = false;
 let lost = false;
 let samples = [];
 let spoken = 0;
+let heard = null; // The news that was already there when the page opened, or was shown since.
+function notify(title, body) {
+  if (window.Notification?.permission !== 'granted' || !document.hidden) return;
+  // The Windows app opens its hidden window when the page asks for itself.
+  new Notification(title, { body }).onclick = () => (state.desktop ? window.open('/') : window.focus());
+}
 function finishedNews(title, good) {
   say(title);
   chime(good);
-  if (window.Notification?.permission === 'granted' && document.hidden) {
-    // The Windows app opens its hidden window when the page asks for itself.
-    new Notification('MongoMan', { body: title }).onclick = () => (state.desktop ? window.open('/') : window.focus());
+  notify('MongoMan', title);
+}
+/** What happened without anybody pressing a button, such as an automatic backup that didn't work. */
+function hearNotices({ native, list }) {
+  for (const n of heard ? list.filter((x) => !heard.has(x.id)) : []) {
+    tell(n.text ? `${n.title}. ${n.text}` : n.title);
+    chime(!n.bad);
+    if (!native) notify(n.title, n.text);
   }
+  heard = new Set(list.map((n) => n.id));
 }
 function speakProgress(name, percent) {
   const every = Number(current().announce);
@@ -127,7 +146,8 @@ export async function poll() {
       speakProgress('Copying', jobProgress(job).percent);
     } else samples = [];
     if (job?.verify?.status === 'running') speakProgress('Comparing', verifyPercent(job.verify));
-    set({ source: next.source, target: next.target, job, task, unlocked: next.unlocked, folders: next.folders, rate });
+    set({ source: next.source, target: next.target, job, task, unlocked: next.unlocked, folders: next.folders, notifies: next.notices.native, rate });
+    hearNotices(next.notices);
     if (job && oldJob?.id === job.id && oldJob.status !== job.status) {
       if (['copied', 'failed', 'syncing'].includes(job.status)) finishedNews(TITLES[job.status], job.status !== 'failed');
       else say(TITLES[job.status]);
@@ -177,6 +197,7 @@ export async function begin() {
   const { job } = state;
   set({ loaded: true, ...(job ? { step: job.status === 'copied' ? 'verify' : 'copy' } : {}) });
   setInterval(() => { if (!state.closed && (state.job || state.task?.status === 'running')) poll(); }, 1000);
+  setInterval(() => { if (!state.closed) poll(); }, 15_000); // For news nobody is waiting for.
 }
 
 // ---------- actions ----------

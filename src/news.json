@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-25",
+    "items": [
+      "New: compare any two databases, on one server or on two, down to single documents. You find it under Move.",
+      "New: import Excel files (.xlsx). Pick a sheet, and dates, numbers and codes such as 007 stay what they are.",
+      "New: lock backups with a password, also automatic ones. Without that password, nobody can open them.",
+      "New: MongoMan can watch your saved servers all the time. It tells you when one is in trouble, and Health shows charts of the past week. Turn it on under Past days on the Health page.",
+      "New: the Rules tab in Explore decides what a collection accepts. MongoMan can suggest rules from your documents, and shows which ones break them.",
+      "New: undo a single edit or deletion in Explore, until you disconnect.",
+      "Better: save everything a search or an aggregation finds to a file.",
+      "Better: restore only the collections you pick, and check at any time whether a backup is still whole.",
+      "Better: edit, duplicate and delete documents from the table, too.",
+      "Fixed: editing and deleting single documents now works on MongoDB 4.4 too.",
+      "Fixed: if an automatic backup doesn't work, you now hear about it, also when the window is closed. If MongoMan starts without a window, you need a fresh download of the Windows app for that."
+    ]
+  },
+  {
     "version": "1.2.5",
     "date": "2026-12-25",
     "items": [

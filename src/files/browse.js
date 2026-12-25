@@ -14,7 +14,7 @@ function places() {
 }
 
 // Which files are worth showing: backups, or files that can be imported.
-const KINDS = { backup: /\.(archive|gz|dump|bak)$/i, data: /\.(csv|tsv|txt|json|jsonl|ndjson)(\.gz)?$/i };
+const KINDS = { backup: /\.(archive|gz|dump|bak|locked)$/i, data: /\.((csv|tsv|txt|json|jsonl|ndjson)(\.gz)?|xls[xm]?)$/i };
 
 export function browse(folder, { files = null, near = false } = {}) {
   const at = folder?.trim() ? folder.trim() : os.homedir();
