@@ -42,13 +42,14 @@ export function Section({ n, title, short, meta, children, className, bare }) {
   );
 }
 
-/** `art` is the picture next to the title: the name of a scene, or something that shows running work. */
-export function Intro({ title, children, art }) {
+/** `art` is the picture next to the title: the name of a scene, or something that shows running work. `action` is the page's main button. */
+export function Intro({ title, children, art, action }) {
   const wide = useWide(62);
   const words = (
     <div className="grid content-start gap-4 self-start">
       <h1 className="display text-[clamp(2.1rem,4.6vw,4rem)]">{title}</h1>
       {children && <p className="max-w-[60ch] text-lg text-muted-foreground">{children}</p>}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
   return (

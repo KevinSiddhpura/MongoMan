@@ -7,6 +7,7 @@ import { Chip, Note, Section, Todo, useWide } from '@/components/common/bits';
 import { Pixels, usePixels } from '@/components/common/pixels';
 import { savedPercent, useSchedules, when } from '@/components/tasks/schedules';
 import { freeSide, SavedList } from '@/components/connections/saved';
+import { AddConnection } from '@/components/connections/server';
 import { Button } from '@/components/ui/button';
 import { openPast } from './history';
 
@@ -94,7 +95,7 @@ function Glance({ jobs, backups }) {
       <div className="cells border-b" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 20rem), 1fr))' }}>
         <Panel title="Connected now" link={servers.length ? 'Manage' : null} to="connections">
           {servers.length ? <ul>{servers.map(([s, info]) => <Line key={s} title={info.label} text={`${SERVER[info.type]}, MongoDB ${info.version}`}><Button size="sm" variant="outline" aria-label={`Explore ${info.label}`} onClick={() => { set({ side: { ...side, explore: s } }); go('explore'); }}>Explore</Button></Line>)}</ul>
-            : <><p className="text-muted-foreground">No server yet. You can be connected to two at once, and switch between them.</p><div><Button size="sm" variant="outline" onClick={() => go('connections')}>Connect to a server</Button></div></>}
+            : <><p className="text-muted-foreground">No server yet. You can be connected to two at once, and switch between them.</p><div><AddConnection size="sm" variant="outline" to={freeSide}>Connect to a server</AddConnection></div></>}
         </Panel>
         <Panel title="Latest backups" link={backups?.length ? 'All backups' : null} to="backup">
           {backups?.length ? <ul>{backups.slice(0, 3).map((b) => <Line key={b.file} title={b.name.replace(/ \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d.*$/, '')} text={`${day(b.at)}, ${size(b.size)}`}><Button size="sm" variant="outline" aria-label={`Restore ${b.name}`} onClick={() => { set({ restoreFile: b.file }); go('restore'); }}>Restore</Button></Line>)}</ul>
