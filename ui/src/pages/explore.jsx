@@ -3,12 +3,12 @@ import { ChevronRight, Database, FileUp, LayoutGrid, Plus, RefreshCw, Table2, Vi
 import { cn } from 'cn';
 import { api, go, poll, tell, set, showError, useApp } from '@/lib/store';
 import { ns, num, plural, sum } from '@/lib/format';
-import { Act, ErrorNote, Field, Intro, Row, Section, useWide } from '@/components/common/bits';
+import { Act, ErrorNote, Field, Intro, Row, Section, Segments, useWide } from '@/components/common/bits';
 import { blank, Documents } from '@/components/explore/documents';
 import { Aggregation, Fields, freshSteps, Indexes } from '@/components/explore/tabs';
 import { Overview } from '@/components/explore/overview';
 import { Split } from '@/components/common/split';
-import { Segments, ServerPicker } from '@/components/connections/server';
+import { ServerPicker } from '@/components/connections/picker';
 import { Switcher } from '@/components/connections/switcher';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';

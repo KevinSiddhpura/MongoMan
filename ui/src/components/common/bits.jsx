@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 /** True when at least this many rem fit across, so larger text switches to the simpler layout too. */
 export function useWide(rem) {
@@ -97,6 +98,15 @@ export function Field({ label, hint, className, ...props }) {
       <Input id={id} autoComplete="off" spellCheck={false} aria-describedby={hint ? `${id}-hint` : undefined} {...props} />
       {hint && <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p>}
     </div>
+  );
+}
+
+/** A few short answers next to each other, of which one is on. */
+export function Segments({ label, value, onChange, options }) {
+  return (
+    <ToggleGroup type="single" variant="outline" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label}>
+      {options.map(([v, text]) => <ToggleGroupItem key={v} value={v}>{text}</ToggleGroupItem>)}
+    </ToggleGroup>
   );
 }
 

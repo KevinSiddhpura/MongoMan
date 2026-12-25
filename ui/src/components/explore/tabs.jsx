@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { api, ask, say, tell } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
-import { Act, Chip, ErrorNote, Field, Note, Row, ShareBar } from '@/components/common/bits';
+import { Act, Chip, ErrorNote, Field, Note, Row, Segments, ShareBar } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,6 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Code, Doc, ResultTable } from './documents';
 import { SearchBar, useSearches } from './searches';
-import { Segments } from '@/components/connections/server';
 
 function useLoad(path, where) {
   const [state, setState] = useState({});

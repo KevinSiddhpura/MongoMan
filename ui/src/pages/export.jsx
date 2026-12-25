@@ -4,7 +4,7 @@ import { ns, plural, size } from '@/lib/format';
 import { Act, Bar, Choices, ErrorNote, Field, Intro, Section } from '@/components/common/bits';
 import { Collections } from '@/components/common/collections';
 import { SaveTo } from '@/components/common/folder';
-import { ServerPicker } from '@/components/connections/server';
+import { ServerPicker } from '@/components/connections/picker';
 import { Busy, TaskPanel } from '@/components/tasks/task';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Checkbox } from '@/components/ui/checkbox';

@@ -1,9 +1,8 @@
 import { change, chime, DEFAULTS, PRESETS, useSettings } from '@/lib/settings';
 import { say, useApp } from '@/lib/store';
-import { Bar, Intro, Row, Section, useWide } from '@/components/common/bits';
+import { Bar, Intro, Row, Section, Segments, useWide } from '@/components/common/bits';
 import { Setting, SwitchSetting } from '@/components/common/setting';
 import { StartUp, Updates } from '@/components/common/update';
-import { Segments } from '@/components/connections/server';
 import { Button } from '@/components/ui/button';
 
 function Toggle({ name, on, off, onTurnOn, ...props }) {

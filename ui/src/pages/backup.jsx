@@ -4,7 +4,7 @@ import { plural, size, sum } from '@/lib/format';
 import { Act, ErrorNote, Intro, Note, Section, useWide } from '@/components/common/bits';
 import { SaveTo } from '@/components/common/folder';
 import { Schedules, useSchedules } from '@/components/tasks/schedules';
-import { ServerPicker } from '@/components/connections/server';
+import { ServerPicker } from '@/components/connections/picker';
 import { Busy, TaskPanel } from '@/components/tasks/task';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';

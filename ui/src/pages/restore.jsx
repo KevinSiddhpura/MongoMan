@@ -3,7 +3,7 @@ import { api, go, poll, set, showError, useApp } from '@/lib/store';
 import { plural, size } from '@/lib/format';
 import { Act, Bar, Choices, ErrorNote, Field, Intro, Note, Row, Section } from '@/components/common/bits';
 import { PlacePicker } from '@/components/common/folder';
-import { ServerPicker } from '@/components/connections/server';
+import { ServerPicker } from '@/components/connections/picker';
 import { Button } from '@/components/ui/button';
 import { Busy, TaskPanel } from '@/components/tasks/task';
 

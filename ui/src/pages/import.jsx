@@ -7,7 +7,7 @@ import { SortHead, useSort } from '@/components/common/sort';
 import { PlacePicker } from '@/components/common/folder';
 import { Lines } from '@/components/explore/value';
 import { Waiting } from '@/components/common/pixels';
-import { ServerPicker } from '@/components/connections/server';
+import { ServerPicker } from '@/components/connections/picker';
 import { Busy, TaskPanel } from '@/components/tasks/task';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';

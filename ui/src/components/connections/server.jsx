@@ -1,13 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '@/lib/store';
 import { SERVER } from '@/lib/format';
-import { Choices, ErrorNote, Field, Note, Row, Tag, Todo, useWide } from '@/components/common/bits';
+import { ErrorNote, Field, Note, Row, Segments, Tag, Todo, useWide } from '@/components/common/bits';
 import { connectSide, Disconnect, Remember, SaveConnection, SavedList, useIdle } from '@/components/connections/saved';
 import { Art, Dots, Waiting } from '@/components/common/pixels';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 const REMEMBER = ['kind', 'host', 'port', 'user', 'authSource', 'replicaSet', 'tls'];
 const forms = { source: { mode: 'form', kind: 'local', host: 'localhost', port: '27017' }, target: { mode: 'form', kind: 'atlas', host: '', port: '27017' }, new: { mode: 'form', kind: 'local', host: 'localhost', port: '27017' } };
@@ -24,14 +23,6 @@ function address(f) {
   if (f.tls) q.set('tls', 'true');
   const hosts = host.split(',').map((x) => (x.includes(':') ? x.trim() : `${x.trim()}:${f.port || 27017}`)).join(',');
   return `mongodb://${login}${hosts}/${q.size ? `?${q}` : ''}`;
-}
-
-export function Segments({ label, value, onChange, options }) {
-  return (
-    <ToggleGroup type="single" variant="outline" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label}>
-      {options.map(([v, text]) => <ToggleGroupItem key={v} value={v}>{text}</ToggleGroupItem>)}
-    </ToggleGroup>
-  );
 }
 
 const GUIDE = {
@@ -55,7 +46,7 @@ function goesTo(f) {
 }
 
 /** Saved connections first, then the form with some help next to it. */
-function ConnectPanel({ side }) {
+export function ConnectPanel({ side }) {
   const saved = useIdle();
   return (
     <div className="grid gap-8">
@@ -131,7 +122,8 @@ export function ConnectForm({ side, to, guide, onDone }) {
   return <div className={wide ? 'grid grid-cols-[minmax(0,36rem)_minmax(0,1fr)] gap-14' : 'grid gap-8'}>{form}<aside aria-label="Help with connecting" className="grid max-w-xl content-start gap-5 self-start rounded-lg border bg-raised p-6">{busy ? waiting : <><h3 className="display text-xl">{question}</h3><Todo items={tips} /></>}</aside></div>;
 }
 
-const describe = (i) => `${SERVER[i.type]}${i.setName ? ` "${i.setName}"` : ''}, MongoDB ${i.version}`;
+/** What kind of server it is, in a few words. */
+export const describe = (i) => `${SERVER[i.type]}${i.setName ? ` "${i.setName}"` : ''}, MongoDB ${i.version}`;
 export function ServerCard({ side }) {
   const info = useApp()[side];
   const saved = useIdle();
@@ -145,28 +137,5 @@ export function ServerCard({ side }) {
         <Row className="gap-x-6"><Disconnect side={side} variant="outline">Use a different server</Disconnect><SaveConnection side={side} /></Row>
       </> : <><p className="text-muted-foreground">{source ? 'The server that has your data now. It\'s only ever read, never changed.' : 'The server that will receive the copy.'}</p>{saved.length > 0 && <><SavedList list={saved} side={side} /><h3 className="border-t pt-5 font-semibold">Or connect to another server</h3></>}<ConnectForm side={side} /></>}
     </section>
-  );
-}
-
-/** Pick one of the connected servers, or connect one. Shared by back up, restore and export. */
-export function ServerPicker({ side, onSide, prefer = 'source', label }) {
-  const app = useApp();
-  const list = ['source', 'target'].filter((s) => app[s]);
-  const free = !app[prefer] ? prefer : list.length < 2 ? (prefer === 'source' ? 'target' : 'source') : null;
-  const [adding, setAdding] = useState(false);
-  const valid = list.includes(side);
-  useEffect(() => { if (!valid && list.length) onSide(app[prefer] ? prefer : list[0]); }, [valid, list.length]);
-  useEffect(() => setAdding(false), [list.length]);
-  if (!list.length) return <ConnectPanel side={prefer} />;
-  return (
-    <div className="grid gap-5">
-      <Choices label={label} value={side} onChange={onSide} options={list.map((s) => ({ value: s, title: app[s].label, text: `${app[s].label === app[s].address ? '' : `${app[s].address}. `}${describe(app[s])}${app[s].writable ? '' : ', read-only'}` }))} />
-      <Row className="gap-x-6">
-        {free && !adding && <Button variant="link" onClick={() => setAdding(true)}>Connect another server</Button>}
-        {valid && <SaveConnection side={side} />}
-        {valid && <Disconnect side={side}>Disconnect this one</Disconnect>}
-      </Row>
-      {free && adding && <div className="rounded-lg border p-6"><ConnectPanel side={free} /></div>}
-    </div>
   );
 }
