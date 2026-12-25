@@ -1,4 +1,4 @@
-import { api, go, poll, set, showError, TASK, taskProgress, useApp } from '@/lib/store';
+import { api, explore, poll, set, showError, TASK, taskProgress, useApp } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { Act, Bar, ErrorNote, Figures, Intro, Note, Panes, Screen, Section } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
@@ -67,7 +67,7 @@ export function TaskPanel() {
       </Section>}</Panes>
       <Bar>
         {running ? <Act variant="outline" onAct={act('cancel')} onError={showError}>Cancel</Act> : <>
-          {task.kind === 'import' && task.status === 'done' && app[task.side] && <Button onClick={() => { openAt(app[task.side], task); set({ side: { ...app.side, explore: task.side } }); go('explore'); }}>See them in Explore</Button>}
+          {task.kind === 'import' && task.status === 'done' && app[task.side] && <Button onClick={() => { openAt(app[task.side], task); explore(task.side); }}>See them in Explore</Button>}
           {saved && task.status !== 'cancelled' && <ShowFolder variant="default" />}
           <Act variant="outline" onAct={async () => { await api('task/clear', {}); set({ task: null }); }} onError={showError}>{AGAIN[task.kind]}</Act>
         </>}

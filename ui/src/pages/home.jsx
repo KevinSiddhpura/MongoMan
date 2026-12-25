@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { cn } from 'cn';
-import { api, get, go, set, showError, useApp } from '@/lib/store';
+import { api, explore, go, set, showError, useApp } from '@/lib/store';
 import { SERVER, size } from '@/lib/format';
 import { BADGE, PAGE } from '@/lib/pages';
 import { Act, Note, Panes, Screen, Section, Todo, useWide } from '@/components/common/bits';
@@ -13,7 +13,7 @@ import { openPast } from './history';
 const TOOLS = ['explore', 'health', 'move', 'people', 'compare', 'backup', 'restore', 'import', 'export'];
 const RINGS = [[240, 130, 'from', 0.14, 110], [240, 320, 'teal', 0.1, 110], [310, 190, 'to', 0.16, 150], [310, 20, 'violet', 0.12, 150], [380, 300, 'rose', 0.12, 200], [380, 150, 'good', 0.1, 200]];
 /** Documents going round the tools, drawn as rings of little squares. Decoration only. */
-const Rings = () => (
+const Rings = memo(() => (
   <svg viewBox="-400 -400 800 800" aria-hidden="true" className="rings pointer-events-none absolute top-1/2 left-1/2 -z-10 w-[62rem] max-w-none -translate-1/2 [mask-image:linear-gradient(to_right,transparent_4%,black_34%)]">
     {[...new Set(RINGS.map(([r]) => r))].map((r) => <circle key={r} r={r} fill="none" stroke="var(--border)" strokeWidth="4" strokeDasharray="4 14" />)}
     {RINGS.map(([r, turn, color, share, time], i) => {
@@ -24,7 +24,7 @@ const Rings = () => (
       })}</g>;
     })}
   </svg>
-);
+));
 
 /** Every tool, one click away. `onPoint` hears which one you're looking at. */
 const Launcher = ({ rings, onPoint }) => (
@@ -42,17 +42,15 @@ const More = ({ to, children, ...props }) => <a href={`#/${to}`} className="hove
 const day = (at) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const ENDED = { copied: 'Finished', failed: 'Stopped with an error', paused: 'Paused' };
 
-
 /** The servers you use most, whether they're connected or not. */
 function Servers() {
   const app = useApp();
-  const { saved, side } = app;
-  const explore = (s) => { set({ side: { ...get().side, explore: s } }); go('explore'); };
+  const { saved } = app;
   const loose = ['source', 'target'].filter((s) => app[s] && !app[s].saved);
   return (
     <Section title="Connections" meta={saved.length > 0 && <More to="connections">Manage them</More>} className="gap-4 py-2.5">
       {saved.length + loose.length > 0 ? <div>
-        {loose.length > 0 && <ul className="border-b">{loose.map((s) => <Line key={s} title={app[s].label} text={`Connected, ${SERVER[app[s].type]}`}><Button size="sm" variant="outline" aria-label={`Open ${app[s].label}`} onClick={() => { set({ side: { ...side, explore: s } }); go('explore'); }}>Open</Button></Line>)}</ul>}
+        {loose.length > 0 && <ul className="border-b">{loose.map((s) => <Line key={s} title={app[s].label} text={`Connected, ${SERVER[app[s].type]}`}><Button size="sm" variant="outline" aria-label={`Open ${app[s].label}`} onClick={() => explore(s)}>Open</Button></Line>)}</ul>}
         <SavedList slim action="Open" side={freeSide} onOpen={explore} /></div>
         : <><Todo items={['Connect to a server: on this computer, somewhere else, or in Atlas.', 'Give it a name, and next time it\'s one click away, right here.', 'Look around. Nothing changes unless you allow it.']} /><div><AddConnection size="sm" to={freeSide}>Connect to a server</AddConnection></div></>}
     </Section>
@@ -74,11 +72,12 @@ function Backups({ backups }) {
   );
 }
 
+/** The newest moves, after any that still has to be finished. */
 function Moves({ jobs }) {
   const { job } = useApp();
   return (
     <Section title="Recent moves" meta={jobs?.length > 0 && <More to="history">All moves</More>} className="gap-3 py-2.5">
-      {jobs?.length ? <ul>{jobs.slice(0, 5).map((j) => <Line key={j.id} title={`${j.source} to ${j.target}`} text={`${day(j.createdAt)}. ${ENDED[j.status] ?? 'Running'}${j.verified === true ? ', verified' : j.verified === false ? ', differences found' : ''}`}>{j.canResume && !job && <Act size="sm" variant="outline" aria-label={`Carry on moving ${j.source} to ${j.target}`} onAct={() => openPast(j.id)} onError={showError}>Carry on</Act>}</Line>)}</ul>
+      {jobs?.length ? <ul>{[...jobs].sort((a, b) => Boolean(b.canResume) - Boolean(a.canResume)).slice(0, 5).map((j) => <Line key={j.id} title={`${j.source} to ${j.target}`} text={`${day(j.createdAt)}. ${ENDED[j.status] ?? 'Running'}${j.verified === true ? ', verified' : j.verified === false ? ', differences found' : ''}`}>{j.canResume && !job && <Act size="sm" variant="outline" aria-label={`Carry on moving ${j.source} to ${j.target}`} onAct={() => openPast(j.id)} onError={showError}>Carry on</Act>}</Line>)}</ul>
         : jobs && <><p className="text-muted-foreground">None yet. Every move is kept here with its report, and a paused one can be picked up again.</p><div><Button size="sm" variant="outline" onClick={() => go('move')}>Move a database</Button></div></>}
     </Section>
   );
@@ -94,7 +93,7 @@ export function Home() {
     <Screen>
       <header className={cn('grid gap-8 overflow-clip border-b px-6', wide ? 'min-h-0 flex-[1.3_1_0%] grid-cols-[minmax(0,1.15fr)_minmax(24rem,1fr)] items-center py-4' : 'py-8')}>
         <div className="grid gap-5">
-          <h1 className="display enter text-[clamp(2.6rem,min(4.4vw,8.4vh),6rem)]">Manage MongoDB<br />with <span className="text-to">MongoMan</span></h1>
+          <h1 className="display enter text-[clamp(2.6rem,min(4.4vw,8.4vh),6rem)]">MongoDB<br />with <span className="text-to">MongoMan</span></h1>
           <p className="min-h-[2lh] max-w-[60ch] text-lg text-muted-foreground">{tool ? PAGE[tool].text : 'Look through your data, move it between servers, keep backups, and bring files in or out. Everything runs on this computer.'}</p>
           <div className="flex flex-wrap gap-3"><Button onClick={() => go('explore')}>Explore your data</Button><Button variant="outline" onClick={() => go('move')}>Move a database</Button></div>
         </div>

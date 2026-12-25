@@ -45,7 +45,7 @@ const TOPICS = [
     ['Can I copy users to or from Atlas?', 'No. Atlas keeps its users on its own website, under Database Access, so they have to be added there.']]],
   ['Backups and files', [
     ['Should I back up or export?', 'Back up to keep a safe copy you can restore later. Export when you want to open the data in another program, such as a spreadsheet.'],
-    ['Can backups run by themselves?', 'Yes. On the Back up page, set up automatic backups for a saved connection. They run while MongoMan is open, so it helps to let it start when you sign in, which you can turn on in Settings. If it was closed at the chosen time, one backup is made the next time you open it.'],
+    ['Can backups run by themselves?', 'Yes. On the Back up page, open Automatic and choose a saved connection. They run while MongoMan is open, so it helps to let it start when you sign in, which you can turn on in Settings. If it was closed at the chosen time, one backup is made the next time you open it.'],
     ['Are old automatic backups deleted?', 'Only if you choose to keep the newest few. The new backup is read back and checked first, and only files made by that schedule are ever deleted.'],
     ['Can I restore a backup without MongoMan?', 'Yes. The file works with MongoDB\'s own mongorestore tool, using its --gzip and --archive options. A locked one has to be unlocked here first, which makes an ordinary copy.'],
     ['Can I put a password on a backup?', 'Yes. Tick "Lock it with a password" before you make it. The file is encrypted and only opens with that password. Nobody can recover it for you, so write it down somewhere safe.'],

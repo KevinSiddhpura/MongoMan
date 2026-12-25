@@ -1,12 +1,10 @@
 import { Database } from 'lucide-react';
-import { get, go, set, useApp } from '@/lib/store';
+import { explore, useApp } from '@/lib/store';
 import { SERVER } from '@/lib/format';
 import { Intro, Panes, Row, Screen, Section } from '@/components/common/bits';
 import { Disconnect, freeSide, SaveConnection, SavedList } from '@/components/connections/saved';
 import { AddConnection } from '@/components/connections/server';
 import { Button } from '@/components/ui/button';
-
-const explore = (side) => { set({ side: { ...get().side, explore: side } }); go('explore'); };
 
 /** Every server in one place: the ones that are open, the ones that are saved, and a button to add one. */
 export function ConnectionsPage() {

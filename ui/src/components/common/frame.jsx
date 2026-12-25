@@ -60,7 +60,7 @@ export function TopNav() {
   const links = MENU.map((m) => (typeof m === 'string' ? link(m) : wide ? <MenuGroup key={m.name} group={m} route={route} />
     : <div key={m.name} role="group" aria-label={m.name} className="border-b"><p aria-hidden="true" className="px-6.5 pt-4 pb-1 text-sm text-muted-foreground">{m.name}</p>{m.pages.map(link)}</div>));
   const main = (
-    <button type="button" onClick={running?.open ?? (() => go('move'))} className={"caps flex items-center gap-2 bg-primary px-5 whitespace-nowrap text-primary-foreground transition-opacity hover:opacity-85"}>
+    <button type="button" onClick={running?.open ?? (() => go('move'))} className="caps flex items-center gap-2 bg-primary px-5 whitespace-nowrap text-primary-foreground transition-opacity hover:opacity-85">
       {running ? <>{running.name}{running.percent != null && <span className="tabular-nums">{running.percent}%</span>}</> : job ? 'Open move' : 'New move'}
     </button>
   );

@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/banner.png" alt="Manage MongoDB with MongoMan. Look through your data, move it between servers, keep backups, and bring files in or out."></p>
+<p align="center"><img src="docs/images/banner.png" alt="MongoDB with MongoMan. Look through your data, move it between servers, keep backups, and bring files in or out."></p>
 
 <p align="center">
   <a href="#get-started"><b>Get started</b></a> &nbsp;&nbsp;

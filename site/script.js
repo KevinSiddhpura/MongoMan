@@ -285,7 +285,7 @@ if (window.matchMedia('(pointer: coarse)').matches && !/Windows/.test(navigator.
     button.addEventListener('click', async () => {
       const link = document.querySelector('link[rel=canonical]').href;
       try {
-        if (navigator.share) { await navigator.share({ title: 'MongoMan', text: 'Manage MongoDB with MongoMan, for Windows', url: link }); return; }
+        if (navigator.share) { await navigator.share({ title: 'MongoMan', text: 'MongoDB with MongoMan, for Windows', url: link }); return; }
         await navigator.clipboard.writeText(link);
         button.textContent = 'Link copied';
         said.textContent = 'Paste it in a message to yourself, then open it on your computer.';

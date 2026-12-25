@@ -141,7 +141,7 @@ function Review({ checks, plan, close }) {
       {problems.length > 0 && <CheckList checks={problems} />}
       {replacing.length > 0 && <Note kind="bad" title={`${plural(replacing.length, 'collection')} on the target will be deleted first`}>
         <ul>{replacing.map((p) => <li key={p.to} className="break-all">{p.to}</li>)}</ul><p>This can't be undone.</p>
-        <Button size="sm" variant="outline" onClick={() => { set({ side: { ...side, backup: 'target' } }); go('backup'); }}>Back up the target first</Button>
+        <Button size="sm" variant="outline" onClick={() => { set({ side: { ...side, backup: 'target' }, backupTab: 'now' }); go('backup'); }}>Back up the target first</Button>
         <Field label={'Type "replace" to confirm'} className="w-full text-foreground" value={typed} onChange={(e) => setTyped(e.target.value)} /></Note>}
       <ErrorNote error={error} />
       <Row className="justify-end"><Button variant="outline" onClick={close}>Go back</Button>

@@ -41,7 +41,7 @@ export function Restore() {
       <Intro title={<>Restore <span className="text-violet">a backup</span></>} art="restore">Put a backup back on any server. Collections that already exist there are left alone.</Intro>
       <Panes cols="1fr 1.15fr 1fr"><Section n="01" title="Backup file">
         <Busy />
-        {options.length > 0 ? <Choices label="Which backup?" value={file} onChange={setFile} options={options} /> : backups && <Note title="No backups yet" detail={`Backups you make are saved in ${folders.backup} and listed here. If you have one somewhere else, choose the file yourself.`}><Button size="sm" variant="outline" onClick={() => go('backup')}>Make a backup</Button></Note>}
+        {options.length > 0 ? <Choices label="Which backup?" value={file} onChange={setFile} options={options} /> : backups && <Note title="No backups yet" detail={`Backups you make are saved in ${folders.backup} and listed here. If you have one somewhere else, choose the file yourself.`}><Button size="sm" variant="outline" onClick={() => { set({ backupTab: 'now' }); go('backup'); }}>Make a backup</Button></Note>}
         <Row><PlacePicker pickFile="backup" start={folders.backup} onPick={setFile}>{file ? 'Choose another file' : 'Choose a file'}</PlacePicker></Row>
         <p className="text-sm text-muted-foreground">Files made by mongodump with --archive work too.</p>
       </Section>
