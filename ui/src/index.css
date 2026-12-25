@@ -52,6 +52,8 @@
 @layer base {
   * { border-color: var(--border); }
   html { font-size: calc(100% * var(--scale, 1)); scrollbar-gutter: stable; scrollbar-color: var(--input) var(--background); }
+  /* An open menu or dialog hides the scrollbar. Its room is already kept above, so the page needs no margin for it too. */
+  html body[data-scroll-locked] { margin-right: 0 !important; }
   body { background: var(--background); color: var(--foreground); font-family: var(--body-font); line-height: 1.6; -webkit-font-smoothing: antialiased; }
   button:not(:disabled), [role='radio'], summary, label:has(button, input) { cursor: pointer; }
   :focus-visible { outline: var(--focus) solid var(--ring); outline-offset: 2px; }

@@ -15,7 +15,7 @@ function MenuGroup({ group, route }) {
   const went = useRef(false);
   const here = group.pages.includes(route);
   return (
-    <DropdownMenu onOpenChange={(o) => { if (o) went.current = false; }}>
+    <DropdownMenu modal={false} onOpenChange={(o) => { if (o) went.current = false; }}>
       <DropdownMenuTrigger className="group flex items-center px-2 text-muted-foreground transition-colors hover:text-foreground data-[state=open]:text-foreground">
         <span className={cn('caps flex items-center gap-1 px-1.5 py-0.5', here && 'rounded-sm bg-muted text-foreground')}>{group.name}{here && <span className="sr-only">, you are here</span>}<ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></span>
       </DropdownMenuTrigger>
