@@ -259,7 +259,8 @@ async function current(link, q) {
   // Checked again by the server in the same step as the change, so nothing can slip in between.
   return { _id, raw: bytes(raw), same: { _id, $expr: { $eq: ['$$ROOT', { $literal: decode(bytes(raw)).doc }] } } };
 }
-export const replace = (link, q) => plainly(async () => {
+/** `keep` gets the document from before and after, so the change can be undone. */
+export const replace = (link, q, keep = () => {}) => plainly(async () => {
   await needCollection(link, q);
   const doc = read(q.text);
   checkFields(doc);
@@ -268,16 +269,37 @@ export const replace = (link, q) => plainly(async () => {
   const res = await link.client.db(q.db).command({ update: q.name, updates: [{ q: now.same, u: doc }], ...SAFE });
   refuse(res);
   if (!res.n) throw CHANGED();
-  return findOne(link, q);
+  const saved = await findOne(link, q);
+  const after = encode(new Map([['_id', now._id], ...keysOf(doc).filter((k) => k !== '_id').map((k) => [k, get(doc, k)])])); // MongoDB always puts _id first.
+  if (Buffer.compare(after, now.raw) !== 0) keep({ before: now.raw, after });
+  return saved;
 });
-export const remove = (link, q) => plainly(async () => {
+export const remove = (link, q, keep = () => {}) => plainly(async () => {
   await needCollection(link, q);
   const now = await current(link, q);
   const res = await link.client.db(q.db).command({ delete: q.name, deletes: [{ q: now.same, limit: 1 }], ...SAFE });
   refuse(res);
   if (!res.n) throw CHANGED();
+  keep({ before: now.raw });
   return {};
 });
+/** Undoes one change. A document that somebody else changed or made in the meantime is left alone. */
+export async function putBack(link, { db, name }, { before, after }) {
+  await needCollection(link, { db, name });
+  const { doc } = decode(before);
+  const _id = get(doc, '_id');
+  const run = (command) => link.client.db(db).command({ ...command, ...SAFE });
+  if (!after) {
+    if (await at(link, { db, name }).findOne({ _id }, { projection: { _id: 1 }, maxTimeMS: LONG })) throw new Problem('There\'s already a document with that _id again', 'It was left as it is.');
+    return refuse(await run({ insert: name, documents: [doc] }));
+  }
+  const changed = () => new Problem('This document was changed again', 'Undoing would lose that newer change, so nothing was done.', 'Edit the document yourself instead.');
+  const [raw] = await at(link, { db, name }).find({ _id }, { raw: true, limit: 1, maxTimeMS: LONG }).toArray();
+  if (!raw || Buffer.compare(bytes(raw), after) !== 0) throw changed();
+  const res = await run({ update: name, updates: [{ q: { _id, $expr: { $eq: ['$$ROOT', { $literal: decode(after).doc }] } }, u: doc }] });
+  refuse(res);
+  if (!res.n) throw changed();
+}
 export const addIndex = (link, q) => plainly(async () => {
   await needCollection(link, q);
   const list = (q.keys ?? []).map((k) => [String(k.field ?? '').trim(), k.kind === 'text' ? 'text' : k.kind === 'down' ? -1 : 1]).filter(([f]) => f);

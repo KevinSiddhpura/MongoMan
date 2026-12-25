@@ -20,6 +20,7 @@ import { reportCsv, reportHtml, reportJson } from './move/report.js';
 import { amount, count, follow } from './shared/log.js';
 import { Schedules } from './backup/schedule.js';
 import { Searches } from './explore/searches.js';
+import { Undo } from './explore/undo.js';
 import { Store } from './move/store.js';
 import { Watch } from './servers/watch.js';
 import { Notices } from './notices.js';
@@ -36,6 +37,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   const store = new Store(dataDir);
   const connections = new Connections(dataDir, keeper);
   const searches = new Searches(dataDir);
+  const undo = new Undo();
   const links = { source: null, target: null };
   const unlocked = { source: false, target: false }; // Whether Explore may change data. Off again for every new connection.
   const watch = new Watch({ connections, links, log });
@@ -69,6 +71,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     const link = links[side];
     links[side] = null;
     unlocked[side] = false;
+    if (link) undo.forget(link);
     await link?.client.close().catch(() => {});
   }
 
@@ -151,11 +154,11 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   const looks = { find: explore.find, one: explore.findOne, count: explore.count, explain: explore.explain, aggregate: explore.aggregate, fields: explore.fields, indexes: explore.indexes };
   /** Searches belong to a saved connection, or to the address of one that isn't saved. */
   const searched = ({ side, db, name }) => { const link = seen(side); return { owner: link.saved && connections.name(link.saved) ? link.saved : link.info.label, db: String(db), name: String(name) }; };
-  const changes = { insert: explore.insert, replace: explore.replace, remove: explore.remove, 'index/add': explore.addIndex, 'index/remove': explore.dropIndex, 'collection/add': explore.createCollection, 'collection/remove': explore.dropCollection, 'database/remove': explore.dropDatabase };
+  const changes = { insert: explore.insert, replace: explore.replace, remove: explore.remove, 'index/add': explore.addIndex, 'index/remove': explore.dropIndex, 'collection/add': explore.createCollection, 'collection/remove': explore.dropCollection, 'database/remove': explore.dropDatabase, undo: (link, body) => undo.back(link, body) };
 
   const told = {
     insert: (b, r) => `Added ${count(r.added, 'document')} to`, replace: () => 'Changed a document in', remove: () => 'Deleted a document from',
-    'index/add': () => 'Added an index to', 'index/remove': () => 'Deleted an index from', 'collection/add': () => 'Created', 'collection/remove': () => 'Deleted', 'database/remove': () => 'Deleted the database',
+    'index/add': () => 'Added an index to', 'index/remove': () => 'Deleted an index from', 'collection/add': () => 'Created', 'collection/remove': () => 'Deleted', 'database/remove': () => 'Deleted the database', undo: (b, r) => (r.was === 'edit' ? 'Undid a change in' : 'Put back a deleted document in'),
   };
 
   /** A file or folder that can be shown, because it hasn't been moved or deleted. */
@@ -163,7 +166,8 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
 
   const routes = {
     ...Object.fromEntries(Object.entries(looks).map(([name, run]) => [`POST /api/explore/${name}`, (body) => run(seen(body.side), body)])),
-    ...Object.fromEntries(Object.entries(changes).map(([name, run]) => [`POST /api/explore/${name}`, async (body) => { const link = changeable(body.side); const result = await run(link, body); log(`${told[name](body, result)} ${body.name ? `${body.db}.${body.name}` : body.db} on ${shown(link)}`); return result; }])),
+    ...Object.fromEntries(Object.entries(changes).map(([name, run]) => [`POST /api/explore/${name}`, async (body) => { const link = changeable(body.side); const result = await run(link, body, (change) => undo.keep(link, body, change)); if (/^(collection|database)\/remove$/.test(name)) undo.forget(link, { db: body.db, name: body.name }); log(`${told[name](body, result)} ${body.name ? `${body.db}.${body.name}` : body.db} on ${shown(link)}`); return result; }])),
+    'POST /api/explore/undoable': (body) => undo.view(seen(body.side), body),
     ...Object.fromEntries(Object.entries({
       list: () => {}, used: (where, body) => searches.used(where, body), save: (where, body) => searches.save(where, body), rename: (where, { id, title }) => searches.rename(where, id, title),
       remove: (_, { id }) => searches.remove(id), clear: (where, { kind }) => searches.clear(where, kind),
