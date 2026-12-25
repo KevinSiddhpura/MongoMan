@@ -2,6 +2,7 @@ import { api, go, poll, set, showError, TASK, taskProgress, useApp } from '@/lib
 import { num, plural, size } from '@/lib/format';
 import { Act, Bar, ErrorNote, Figures, Intro, Note, Section } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
+import { ShowFolder } from '@/components/common/folder';
 import { Working } from '@/components/common/pixels';
 import { openAt } from '@/lib/places';
 import { Button } from '@/components/ui/button';
@@ -52,7 +53,7 @@ export function TaskPanel() {
       <Bar>
         {running ? <Act variant="outline" onAct={act('cancel')} onError={showError}>Cancel</Act> : <>
           {task.kind === 'import' && task.status === 'done' && app[task.side] && <Button onClick={() => { openAt(app[task.side], task); set({ side: { ...app.side, explore: task.side } }); go('explore'); }}>See them in Explore</Button>}
-          {saved && task.status !== 'cancelled' && <Act onAct={() => api('task/open', {})} onError={showError}>Open the folder</Act>}
+          {saved && task.status !== 'cancelled' && <ShowFolder variant="default" />}
           <Act variant="outline" onAct={async () => { await api('task/clear', {}); set({ task: null }); }} onError={showError}>{task.kind === 'backup' ? 'Make another backup' : task.kind === 'export' ? 'Export something else' : task.kind === 'import' ? 'Import another file' : 'Restore another backup'}</Act>
         </>}
       </Bar>
