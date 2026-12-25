@@ -18,14 +18,16 @@ export function Switcher({ side, onSide }) {
   const [adding, setAdding] = useState(null);
   // An empty place first. Otherwise the server you're not looking at makes room, so going back stays instant,
   // unless a backup, comparison or other work is using it.
-  const room = () => {
+  const room = (c) => {
     const now = get();
     const other = side === 'source' ? 'target' : 'source';
+    // One that's still connected as what you're looking at now takes this place, because the one that leaves stays connected too.
+    if (now[other] && now[side]?.saved && !now.items && c?.open?.length && !c.open.includes(other) && !(now.task?.status === 'running' && [now.task.side].flat().includes(side))) return side;
     return now[other] && now.task?.status === 'running' && [now.task.side].flat().includes(other) ? side : other;
   };
   /** Says so first if that would undo a move that's being set up. */
-  const make = (run) => {
-    const s = room();
+  const make = (run, c) => {
+    const s = room(c);
     const { [s]: old, items, job } = get();
     if (old && items && !job) ask('Use another server for your move?', `You're setting up a move, and ${old.label} is part of it. Switching disconnects it. ${s === 'source' ? 'You\'d have to choose the collections again.' : 'The move would then go to the one you switch to.'}`, 'Switch anyway', () => run(s));
     else run(s);
@@ -49,7 +51,7 @@ export function Switcher({ side, onSide }) {
           <DropdownMenuGroup><DropdownMenuLabel>Connected</DropdownMenuLabel>
             {['source', 'target'].filter((s) => app[s]).map((s) => <DropdownMenuCheckboxItem key={s} checked={s === side} onSelect={() => onSide(s)}><Database className="text-good" aria-hidden="true" /><Name title={app[s].label} text={app[s].address} /></DropdownMenuCheckboxItem>)}</DropdownMenuGroup>
           {idle.length > 0 && <DropdownMenuGroup><DropdownMenuSeparator /><DropdownMenuLabel>Saved</DropdownMenuLabel>
-            {idle.map((c) => <DropdownMenuItem key={c.id} onSelect={later(() => make((s) => open(c, s)))}><Database className="text-from" aria-hidden="true" /><Name title={c.name} text={c.address} /></DropdownMenuItem>)}</DropdownMenuGroup>}
+            {idle.map((c) => <DropdownMenuItem key={c.id} onSelect={later(() => make((s) => open(c, s), c))}><Database className={c.open?.length ? 'text-good' : 'text-from'} aria-hidden="true" /><Name title={c.name} text={c.address} /></DropdownMenuItem>)}</DropdownMenuGroup>}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={later(() => make(setAdding))}><Plus aria-hidden="true" />New connection</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => go('connections')}><Settings2 aria-hidden="true" />Manage connections</DropdownMenuItem>

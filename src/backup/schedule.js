@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { backupFolder, BackupJob, isBackup, verifyBackup } from './backup.js';
 import { checkPassword } from './lock.js';
-import { connect, Problem, scrub } from '../shared/connection.js';
+import { Problem, scrub } from '../shared/connection.js';
 import { inventory } from '../shared/inventory.js';
 import { readList, writeList } from '../shared/list-file.js';
+import { Servers } from '../servers/servers.js';
 import { count } from '../shared/log.js';
 
 const HOUR = 3600_000;
@@ -40,10 +41,10 @@ export class Schedules {
   #running = null;
   #stopped = false;
 
-  /** `free` tells whether a backup may start now. `now` and `open` can be replaced in tests. */
-  constructor(dir, connections, { log = () => {}, notify = () => {}, free = () => true, now = Date.now, tick = 15_000, open = (uri) => connect(uri, { role: 'source' }) } = {}) {
+  /** `free` tells whether a backup may start now. `servers` has the connections that are open. `now` and `open` can be replaced in tests. */
+  constructor(dir, connections, { log = () => {}, notify = () => {}, free = () => true, now = Date.now, tick = 15_000, open, servers = new Servers(connections, { open, keep: false }) } = {}) {
     fs.mkdirSync(dir, { recursive: true });
-    Object.assign(this, { file: path.join(dir, 'schedules.json'), connections, log, notify, free, now, open });
+    Object.assign(this, { file: path.join(dir, 'schedules.json'), connections, servers, log, notify, free, now });
     this.list = readList(this.file);
     this.timer = setInterval(() => this.check(), tick);
     this.timer.unref();
@@ -146,10 +147,9 @@ export class Schedules {
     const name = this.connections.name(s.connection) ?? 'a removed connection';
     const what = `${s.db ?? 'all databases'} on ${name}`;
     this.log(`Scheduled backup started: ${what}`);
-    let link; let uri; let last;
+    let link; let last;
     try {
-      uri = await this.connections.open(s.connection);
-      link = await this.open(uri);
+      link = await this.servers.use(s.connection);
       if (s.locked) {
         run.password = await this.connections.vault.load(...secret(s.id));
         if (!run.password) throw new Problem('The password for locking this backup can\'t be opened', 'It was remembered on another computer, or by another Windows user.', 'Edit the schedule and type the password again. Older backups still open with it.');
@@ -169,11 +169,11 @@ export class Schedules {
       s.tries = 0;
       this.log(`Scheduled backup finished: ${what}, ${count(documents, 'document')}, saved in ${file}`);
     } catch (err) {
-      const clean = (t) => scrub(t ?? '', uri);
+      const clean = (t) => scrub(t ?? '', link?.uri);
       last = { at: this.now(), ok: false, problem: { title: clean(err.title ?? 'The backup didn\'t finish'), detail: clean(err.title ? err.detail : err.message), fix: clean(err.fix) } };
       s.tries += 1;
       this.log(`Scheduled backup failed: ${what}. ${last.problem.title}. ${last.problem.detail}`, { bad: true });
-    } finally { await link?.client.close().catch(() => {}); }
+    } finally { if (link) await this.servers.release(link); }
     if (this.#stopped || !this.list.includes(s)) return;
     // A laptop that just woke up may not be online yet, so a failure gets a few more tries.
     const again = !last.ok && s.tries < TRIES;

@@ -1,4 +1,5 @@
 import { decode, get } from './bson.js';
+import { twice } from './connection.js';
 
 const SYSTEM_DBS = new Set(['admin', 'local', 'config']);
 export const nsOf = (item) => `${item.db}.${item.name}`;
@@ -20,7 +21,7 @@ const rawList = async (cursor) => (await cursor.toArray()).map((d) => (Buffer.is
 export async function listDatabases(client) {
   let names;
   try {
-    names = (await client.db('admin').command({ listDatabases: 1, nameOnly: true })).databases.map((d) => d.name);
+    names = (await twice(() => client.db('admin').command({ listDatabases: 1, nameOnly: true }))).databases.map((d) => d.name);
   } catch (err) {
     if (err.code !== 13) throw err;
     names = [];
@@ -43,19 +44,22 @@ export async function listCollections(client, db) {
 /** Every user collection and view, with options, indexes, document count and size. */
 export async function inventory(client) {
   const dbs = await listDatabases(client);
-  const all = (await pool(dbs, 4, (db) => listCollections(client, db))).flat();
+  const all = (await pool(dbs, 8, (db) => listCollections(client, db))).flat();
   await pool(all, 8, async (c) => {
     c.count = null;
     c.size = null;
     c.indexes = [];
     if (c.type === 'view') return;
     const coll = client.db(c.db).collection(c.name);
-    c.indexes = await listIndexes(client, c.db, c.name);
-    try {
-      const stats = await coll.aggregate([{ $collStats: { storageStats: {} } }], { readConcern: { level: 'local' } }).toArray();
-      c.size = stats.reduce((n, s) => n + Number(s.storageStats?.size ?? 0), 0);
-    } catch { /* needs a privilege the user may lack; the size is only informative */ }
-    if (c.type !== 'timeseries') c.count = await coll.estimatedDocumentCount().catch(() => null);
+    // Asked at the same time, because a server far away takes a while for every answer.
+    const [indexes, stats] = await Promise.all([
+      listIndexes(client, c.db, c.name),
+      coll.aggregate([{ $collStats: { storageStats: {} } }], { readConcern: { level: 'local' } }).toArray().catch(() => null), // Needs a privilege the user may lack.
+    ]);
+    const total = (key) => stats.reduce((n, s) => n + Number(s.storageStats?.[key] ?? 0), 0);
+    c.indexes = indexes;
+    if (stats) c.size = total('size');
+    if (c.type !== 'timeseries') c.count = stats?.length && stats.every((s) => s.storageStats?.count != null) ? total('count') : await coll.estimatedDocumentCount().catch(() => null);
   });
   return all.sort((a, b) => (nsOf(a) < nsOf(b) ? -1 : 1));
 }

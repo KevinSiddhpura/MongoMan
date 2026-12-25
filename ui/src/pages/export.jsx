@@ -12,13 +12,16 @@ import { Waiting } from '@/components/common/pixels';
 import { useInventory } from '@/lib/inventory';
 
 export function Export() {
-  const { task, folders, side } = useApp();
+  const app = useApp();
+  const { task, folders, side } = app;
   const from = side.export;
   const { items, error } = useInventory(from);
   const [selected, setSelected] = useState(new Set());
   const [o, setO] = useState({ format: 'csv', folder: '', gzip: false, exact: false, filter: '', limit: '' });
   const edit = (patch) => setO({ ...o, ...patch });
-  useEffect(() => setSelected(new Set()), [items]);
+  useEffect(() => setSelected(new Set()), [app[from]?.id]);
+  // A new list can arrive while somebody is choosing. Only what's gone from it is unticked.
+  useEffect(() => { if (items) setSelected((old) => new Set(items.map(ns).filter((id) => old.has(id)))); }, [items]);
   if (task?.kind === 'export') return <TaskPanel />;
   const one = selected.size === 1;
   return (

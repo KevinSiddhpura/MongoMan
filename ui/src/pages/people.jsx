@@ -60,7 +60,7 @@ function Passwords({ users, typed, onTyped }) {
 const Server = ({ side, info }) => (
   <div className="grid gap-3 border border-input p-4"><div><Tag side={side}>{side === 'source' ? 'Copy from' : 'Copy to'}</Tag></div>
     <div><p className="font-semibold break-words">{info.label}</p><p className="text-sm break-words text-muted-foreground">{info.label !== info.address && `${info.address}. `}{describe(info)}</p></div>
-    <div><Disconnect side={side} size="sm" variant="outline">Change server</Disconnect></div></div>
+    <div><Disconnect side={side} stay size="sm" variant="outline">Change server</Disconnect></div></div>
 );
 
 export function PeoplePage() {

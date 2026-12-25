@@ -94,7 +94,7 @@ function Slow({ part, server }) {
     const dot = ns.indexOf('.');
     const app = get();
     let side = ['source', 'target'].find((s) => app[s] && (app[s].saved === server.id || app[s].id === server.id));
-    if (!side) { side = freeSide(); await connectSide(side, { saved: server.id }); }
+    if (!side) { side = freeSide(get().saved.find((c) => c.id === server.id)); await connectSide(side, { saved: server.id }); }
     openAt(get()[side], { db: ns.slice(0, dot), name: ns.slice(dot + 1) });
     set({ side: { ...get().side, explore: side } });
     go('explore');

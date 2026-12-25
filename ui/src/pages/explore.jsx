@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronRight, Database, FileUp, LayoutGrid, Plus, RefreshCw, Table2, View } from 'lucide-react';
 import { cn } from 'cn';
 import { api, go, poll, tell, set, showError, useApp } from '@/lib/store';
@@ -114,15 +114,11 @@ export function Explore() {
   const app = useApp();
   const side = app[app.side.explore] ? app.side.explore : ['source', 'target'].find((s) => app[s]);
   const onSide = (s) => set({ side: { ...app.side, explore: s } });
-  const { items: loaded, error, reload } = useInventory(side);
-  const [items, setItems] = useState(null);
+  const { items, error, loading, reload } = useInventory(side);
   const [, redraw] = useState(0);
   const wide = useWide(62);
   const lock = useId();
-  // The old list stays on screen while a new one loads, so the page doesn't jump.
-  useEffect(() => { if (loaded) setItems(loaded); }, [loaded]);
   const connection = app[side]?.id;
-  useEffect(() => { setItems(null); }, [connection]);
   const at = place(app[side]?.saved ?? connection); // A saved one opens where you left it.
   const move = (patch) => { Object.assign(at, patch); redraw((n) => n + 1); };
   // Opens the database in the list too, so you can see where you are.
@@ -142,7 +138,8 @@ export function Explore() {
   const inDb = items?.filter((i) => i.db === db) ?? [];
   const gone = () => { pick(null); reload(); };
   const both = app.source && app.target;
-  const page = items && (item ? <Collection key={`${connection} ${picked}`} connection={connection} side={side} item={item} unlocked={unlocked} onGone={gone} onMany={reload} onDb={openDb} />
+  const page = items && (picked && !item && loading ? <Waiting className="min-h-80 content-center px-5">Looking for {picked}…</Waiting> // It may be new, such as after an import.
+    : item ? <Collection key={`${connection} ${picked}`} connection={connection} side={side} item={item} unlocked={unlocked} onGone={gone} onMany={reload} onDb={openDb} />
     : <Overview items={items} info={info} db={db} action={unlocked && db && <Delete key={db} kind="database" name={db} path="explore/database/remove" body={{ side, db }} onDone={gone}>{`Everything in it is deleted from ${info.label}: ${plural(inDb.length, 'collection')} and ${plural(sum(inDb, (i) => i.count), 'document')}.`}</Delete>} onDb={openDb} onPick={pick} />);
   return (
     <Screen>

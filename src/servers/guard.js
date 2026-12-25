@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { connect } from '../shared/connection.js';
 import { replaceFile } from '../shared/list-file.js';
 import { health } from './health.js';
+import { Servers } from './servers.js';
 import { ASK_FIRST } from './watch.js';
 
 const EVERY = 5 * 60_000;
@@ -23,9 +23,9 @@ export class Guard {
   #stopped = false;
   #known = new Map(); // id -> { trouble, times, told, held }, only for as long as MongoMan runs.
 
-  /** `links` are the connections the app has open, which are used as they are. The rest can be replaced in tests. */
-  constructor(dir, { connections, links, notify = () => {}, log = () => {}, now = Date.now, ask = health, open = (uri) => connect(uri, { role: 'source' }), away = offline }) {
-    Object.assign(this, { connections, links, notify, log, now, ask, open, away, setting: path.join(dir, 'watching.json'), file: path.join(dir, 'health.json') });
+  /** `links` are the connections somebody works with, which are used as they are. The others come from `servers`. The rest can be replaced in tests. */
+  constructor(dir, { connections, links, notify = () => {}, log = () => {}, now = Date.now, ask = health, open, servers = new Servers(connections, { open, keep: false }), away = offline }) {
+    Object.assign(this, { connections, links, servers, notify, log, now, ask, away, setting: path.join(dir, 'watching.json'), file: path.join(dir, 'health.json') });
     this.past = read(this.file, {});
     this.on = read(this.setting, {}).on === true;
     if (this.on) this.#wait(SOON); // Not at once, because a computer that just started may not be online yet.
@@ -77,9 +77,9 @@ export class Guard {
     if (known.held && !live) return;
     let link; let view; let error;
     try {
-      link = live ?? await this.open(await this.connections.open(id));
+      link = live ?? await this.servers.use(id);
       view = await this.ask(link);
-    } catch (err) { error = err; } finally { if (link && link !== live) await link.client.close().catch(() => {}); }
+    } catch (err) { error = err; } finally { if (link && link !== live) { if (error) await this.servers.lose(link); await this.servers.release(link); } }
     // Removed, turned off or disconnected meanwhile.
     if (this.#stopped || !this.on || !this.connections.name(id) || (error && live && !Object.values(this.links).includes(live))) return;
     const trouble = error ? 'gone' : view.level === 'bad' ? 'bad' : null;
