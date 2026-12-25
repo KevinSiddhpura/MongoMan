@@ -12,13 +12,13 @@ import { openPast } from './history';
 
 const GROUPS = [
   ['Look inside your servers', ['explore', 'health']],
-  ['Move to another server', ['move', 'people']],
+  ['Move to another server', ['move', 'people', 'compare']],
   ['Keep them safe', ['backup', 'restore']],
   ['Files in and out', ['import', 'export']],
 ];
 const JOBS = [
   ['Find a customer, an order or anything else', 'Pick a field and a value, and save the searches you use often.', 'explore'],
-  ['Put a spreadsheet into MongoDB', 'Save it as CSV, then check the columns.', 'import'],
+  ['Put a spreadsheet into MongoDB', 'Excel or CSV. Pick the sheet, then check the columns.', 'import'],
   ['Move from this computer to Atlas', 'Or the other way round, or between any two servers.', 'move'],
   ['Let my app log in to the new server', 'Copy its user, with the same password.', 'people'],
   ['Open my data in Excel', 'Export a collection as CSV.', 'export'],
@@ -26,8 +26,11 @@ const JOBS = [
   ['Back up every night by itself', 'Set it once, and old ones can tidy themselves up.', 'backup'],
   ['Know what MongoMan can\'t do', 'Limits and common questions.', 'help'],
   ['Fix the same mistake in many documents', 'Search for them, then see the change before you make it.', 'explore'],
+  ['Stop bad data from being saved', 'Set rules for a collection, and see which documents break them.', 'explore'],
   ['Get back what I had before', 'Restore a backup under another name and compare.', 'restore'],
+  ['See what changed between two databases', 'Down to single documents, on one server or on two.', 'compare'],
   ['Find out why everything is slow', 'See how busy the server is, and which searches take long.', 'health'],
+  ['Hear about it when a server is in trouble', 'MongoMan can watch your saved servers and keep a week of figures.', 'health'],
   ['Make the text bigger or calm the movement', 'Size, contrast, font and more.', 'settings'],
 ];
 

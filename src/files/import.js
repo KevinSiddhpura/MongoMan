@@ -1,4 +1,4 @@
-// Reads CSV and JSON files into a collection. The whole file is checked before anything is saved,
+// Reads CSV, JSON and Excel files into a collection. The whole file is checked before anything is saved,
 // and documents are only ever added: nothing that is already in the collection is changed.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,6 +10,7 @@ import { validDbName } from '../move/check.js';
 import { Problem } from '../shared/connection.js';
 import { place, plainly } from '../explore/explore.js';
 import { isObject, read, write } from '../shared/text.js';
+import { openWorkbook, sheetRows } from './xlsx.js';
 
 const TYPES = ['auto', 'text', 'number', 'boolean', 'date', 'id', 'json'];
 const DELIMITERS = ['\t', ';', '|', ',']; // on a tie the first wins, because commas are common inside text
@@ -160,6 +161,7 @@ async function* bytes(file, zipped, onRead) {
 class WrongLetters extends Error {}
 /** Every row or document of a file, one at a time. */
 async function* records(file, look, onRead) {
+  if (look.type === 'excel') { yield* sheetRows(look.book, look.sheet, onRead && ((part) => onRead(part * look.size))); return; }
   const decoder = new TextDecoder(look.letters, { fatal: true });
   const split = look.type === 'csv' ? new CsvRows(look.delimiter) : new JsonDocuments();
   const text = (chunk) => { try { return chunk ? decoder.decode(chunk, { stream: true }) : decoder.decode(); } catch { throw new WrongLetters(); } };
@@ -169,13 +171,17 @@ async function* records(file, look, onRead) {
   yield* fresh([...split.push(text()), ...split.end()]);
 }
 
-/** What kind of file it is, judged by its first part. */
-async function sniff(file, wanted) {
+/** What kind of file it is, judged by its first part. `wanted` is the separator, and `sheet` a sheet of an Excel file. */
+async function sniff(file, wanted, sheet) {
   const info = stamp(file);
   const two = Buffer.alloc(4);
   let fd;
   try { fd = fs.openSync(file, 'r'); fs.readSync(fd, two, 0, 4, 0); } catch { throw new Problem('That file can\'t be opened', file, 'Close it in other programs, then try again.'); } finally { if (fd !== undefined) fs.closeSync(fd); }
-  if (two.toString('latin1', 0, 4) === 'PK\x03\x04') throw new Problem('That\'s an Excel or zip file', 'Only CSV and JSON files can be read.', 'In Excel, choose File, Save As, and pick "CSV UTF-8". A zip file has to be unzipped first.');
+  if (two.toString('latin1') === 'PK\x03\x04') {
+    const book = await openWorkbook(file);
+    return { ...info, type: 'excel', book, sheet: (book.sheets.find((s) => s.name === sheet) ?? book.sheets[0]).name, name: path.basename(file).replace(/\.[^.]+$/, '') };
+  }
+  if (two.readUInt32BE() === 0xd0cf11e0) throw new Problem('That Excel file can\'t be opened', 'It\'s in the older .xls format, or it\'s protected with a password.', 'Open it in Excel, choose File, Save As, and pick "Excel Workbook (.xlsx)", without a password.');
   const zipped = two[0] === 0x1f && two[1] === 0x8b;
   const parts = [];
   let have = 0;
@@ -244,8 +250,10 @@ class Guess {
   decimals = false;
   big = false;
   could = new Set(['id', 'boolean', 'number', 'date', 'json']);
-  add(text) {
+  /** `sure` means an Excel file says this is text, so 007 and even 42 stay as they are. */
+  add(text, sure = false) {
     this.seen++;
+    if (sure) for (const t of ['number', 'boolean']) this.could.delete(t);
     const t = text.trim();
     if (/[.e]/i.test(t) && /\d/.test(t)) this.decimals = true;
     else if (/^-?\d{16,}$/.test(t)) this.big = true;
@@ -304,8 +312,8 @@ function columnsFor(names, chosen) {
   return list;
 }
 
-function toDocument({ line, cells }, columns) {
-  if (cells.length > columns.length && cells.slice(columns.length).some((c) => c !== '')) throw new Problem(`Line ${line} has more values than there are columns`, `It has ${cells.length}, but the file has ${columns.length} columns.`, 'A value that contains the separator has to be in quotes. Fix that line, or save the file again from your spreadsheet.');
+function toDocument({ line, cells, texts }, columns) {
+  if (cells.length > columns.length && cells.slice(columns.length).some((c) => c !== '')) throw new Problem(`Line ${line} has more values than there are columns`, `It has ${cells.length}, but the file has ${columns.length} columns.`, texts ? 'Give that column a name in the first row, or empty the cells next to the table.' : 'A value that contains the separator has to be in quotes. Fix that line, or save the file again from your spreadsheet.');
   const doc = new Map();
   columns.forEach((c, i) => {
     const text = cells[i] ?? '';
@@ -348,8 +356,8 @@ function check(doc, line) {
 }
 
 /** Looks at the start of a file: its columns, what they seem to hold, and how the first documents will look. */
-export async function inspectImport({ file, header = true, delimiter, columns }) {
-  const look = await sniff(file, delimiter);
+export async function inspectImport({ file, header = true, delimiter, columns, sheet }) {
+  const look = await sniff(file, delimiter, sheet);
   const rows = [];
   let more = false;
   const collect = async () => {
@@ -363,7 +371,7 @@ export async function inspectImport({ file, header = true, delimiter, columns })
   };
   try { await collect(); } catch (err) { if (!(err instanceof WrongLetters) || look.type !== 'csv') throw lettersProblem(err); look.letters = 'windows-1252'; await collect(); }
   const { name, size, type, letters } = look;
-  const result = { file, name, size, type, delimiter: look.delimiter, oldLetters: letters === 'windows-1252' };
+  const result = { file, name, size, type, delimiter: look.delimiter, sheet: look.sheet, sheets: look.book?.sheets.map((s) => s.name), oldLetters: letters === 'windows-1252' };
   if (type === 'json') {
     if (!rows.length) throw nothing();
     const docs = rows.slice(0, SHOWN).map((r) => { const doc = readDocument(r); check(doc, r.line); return write(doc); });
@@ -386,7 +394,8 @@ export async function inspectImport({ file, header = true, delimiter, columns })
   if (!list) { list = columnsFor(names); learn(rows, list); }
   return { ...result, count: more ? null : rows.length, docs, error, columns: list.map((c, i) => ({ name: names[i], guess: c.guess.type, example: rows.find((r) => r.cells[i])?.cells[i].slice(0, 80) ?? '' })) };
 }
-const learn = (rows, columns) => { for (const r of rows) columns.forEach((c, i) => { if (r.cells[i]) c.guess.add(r.cells[i]); }); };
+const learnRow = (r, columns) => columns.forEach((c, i) => { if (r.cells[i]) c.guess.add(r.cells[i], r.texts?.[i]); });
+const learn = (rows, columns) => { for (const r of rows) learnRow(r, columns); };
 const nothing = () => new Problem('There are no documents in that file', '', 'Check that it\'s the right file.');
 const lettersProblem = (err) => (err instanceof WrongLetters ? new Problem('Some letters in that file can\'t be read', 'It isn\'t saved as UTF-8, or it\'s damaged.', 'Open it in a text editor and save it with the encoding UTF-8.') : err);
 
@@ -394,7 +403,7 @@ const lettersProblem = (err) => (err instanceof WrongLetters ? new Problem('Some
 export class ImportJob extends Task {
   failure = 'The import didn\'t finish';
 
-  constructor({ link, file, db, name, header = true, delimiter, columns }) {
+  constructor({ link, file, db, name, header = true, delimiter, columns, sheet }) {
     super();
     if (!link.info.writable) throw new Problem('This server is read-only', '', 'Connect to the primary.');
     if (!validDbName(db)) throw new Problem(db ? `"${db}" can't be used as a database name` : 'Give the database a name', '', 'Use letters, numbers, - and _, without spaces.');
@@ -402,7 +411,7 @@ export class ImportJob extends Task {
     if (name.includes('$')) throw new Problem('A collection\'s name can\'t contain $', '', 'Pick another name.');
     place(db, name);
     this.before = stamp(file);
-    Object.assign(this, { link, file, db, name, header, delimiter, columns });
+    Object.assign(this, { link, file, db, name, header, delimiter, columns, sheet });
     this.state = {
       kind: 'import', status: 'running', file, folder: path.dirname(file), startedAt: Date.now(), error: null, left: [], db, name,
       report: { made: false, same: 0, refused: 0, reason: null },
@@ -419,28 +428,30 @@ export class ImportJob extends Task {
   async examine() {
     const [row] = this.state.items;
     const { look } = this;
+    const table = look.type !== 'json';
     const onRead = (n) => { row.read = Math.min(99, Math.floor((n / look.size) * 100)); };
     row.checked = 0;
     this.list = null;
-    if (look.type === 'csv') {
+    if (table) {
       // The types have to be settled by every value first. Only then can each row be tried.
       for await (const r of records(this.file, look, (n) => onRead(n / 2))) {
         this.check();
         if (!this.list) { this.list = columnsFor(namesOf(r.cells, this.header), this.columns); if (this.header) continue; }
-        this.list.forEach((c, i) => { if (r.cells[i]) c.guess.add(r.cells[i]); });
+        learnRow(r, this.list);
       }
     }
-    for await (const { doc, line } of this.documents(look.type === 'csv' ? (n) => onRead((look.size + n) / 2) : onRead)) { check(doc, line); row.checked++; }
+    for await (const { doc, line } of this.documents(table ? (n) => onRead((look.size + n) / 2) : onRead)) { check(doc, line); row.checked++; }
     if (!row.checked) throw nothing();
     row.total = row.checked;
   }
 
   async* documents(onRead) {
-    let skip = this.look.type === 'csv' && this.header;
+    const table = this.look.type !== 'json';
+    let skip = table && this.header;
     for await (const r of records(this.file, this.look, onRead)) {
       this.check();
       if (skip) { skip = false; continue; }
-      yield { line: r.line, doc: this.look.type === 'csv' ? toDocument(r, this.list) : readDocument(r) };
+      yield { line: r.line, doc: table ? toDocument(r, this.list) : readDocument(r) };
     }
   }
 
@@ -450,7 +461,7 @@ export class ImportJob extends Task {
     const db = this.link.client.db(this.db);
     const [found] = await plainly(() => db.listCollections({ name: this.name }).toArray());
     if (found?.type === 'view') throw new Problem('This is a view, so nothing can be added to it', '', 'Pick a collection.');
-    this.look = await sniff(this.file, this.delimiter);
+    this.look = await sniff(this.file, this.delimiter, this.sheet);
     try { await this.examine(); } catch (err) {
       if (!(err instanceof WrongLetters) || this.look.type !== 'csv') throw lettersProblem(err);
       this.look.letters = 'windows-1252';

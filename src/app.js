@@ -23,6 +23,7 @@ import { Searches } from './explore/searches.js';
 import { checkRules, getRules, saveRules, suggestRules } from './explore/rules.js';
 import { Undo } from './explore/undo.js';
 import { Store } from './move/store.js';
+import { CompareJob, sideOf } from './move/compare.js';
 import { Guard } from './servers/guard.js';
 import { Watch } from './servers/watch.js';
 import { Notices } from './notices.js';
@@ -38,6 +39,7 @@ const KINDS = {
   check: { name: 'Check of a backup', verb: 'Checked', work: 'the check of a backup' },
   unlock: { name: 'Unlocking a backup', verb: 'Unlocked', work: 'unlocking a backup' },
   restore: { name: 'Restore', verb: 'Restored', work: 'a restore', writes: true },
+  compare: { name: 'Comparison', verb: 'Compared', work: 'a comparison' },
   export: { name: 'Export', verb: 'Exported', work: 'an export' },
   import: { name: 'Import', verb: 'Added to', work: 'an import', writes: true },
   edit: { name: 'Change to many documents', verb: 'Changed', work: 'a change to many documents', writes: true },
@@ -60,7 +62,8 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
 
   const busy = () => Boolean(job && (ACTIVE.has(job.state.status) || job.state.verify?.status === 'running'));
   const needIdle = () => { if (busy()) throw new Problem('A move is running', '', 'Pause it or let it finish first.'); };
-  const needNoExport = (side) => { if (task?.running && task.side === side) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.'); };
+  const uses = (side) => Boolean(task?.running && [task.side].flat().includes(side)); // A comparison uses two.
+  const needNoExport = (side) => { if (uses(side)) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.'); };
   const needNoRestore = () => { if (task?.running && KINDS[task.state.kind].writes) throw new Problem(`${capital(KINDS[task.state.kind].work)} is running`, '', 'Cancel it or let it finish first.'); };
   const ready = (side) => {
     if (task?.running) throw new Problem('Something is already running', '', 'Cancel it or let it finish first.');
@@ -141,7 +144,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       look.stop();
       const size = state.items.reduce((n, r) => n + (r.bytes ?? 0), 0);
       if (['edit', 'delete'].includes(state.kind)) log(`${name} ${{ done: 'finished', cancelled: 'was stopped', failed: 'failed' }[state.status]}: ${state.atLeast ? 'at least ' : ''}${count(state.changed, 'document')} ${state.kind === 'edit' ? 'changed' : 'deleted'}${state.file ? `, backup saved in ${state.file}` : ''}${state.error ? `. ${state.error.title}. ${state.error.detail ?? ''}` : ''}`, { bad: state.status === 'failed' });
-      else if (state.status === 'done') log(`${name} finished: ${state.kind === 'import' ? `${count(state.items[0].done, 'document')} added${state.report.same + state.report.refused ? `, ${count(state.report.same + state.report.refused, 'document')} left out` : ''}` : state.kind === 'check' ? 'everything in it is whole' : state.kind === 'restore' ? count(state.items.filter((r) => r.phase === 'done').length, 'collection') : `${amount(state.bytes || size)}, saved in ${task.state.file ?? state.folder}`}`);
+      else if (state.status === 'done') log(`${name} finished: ${state.kind === 'import' ? `${count(state.items[0].done, 'document')} added${state.report.same + state.report.refused ? `, ${count(state.report.same + state.report.refused, 'document')} left out` : ''}` : state.kind === 'check' ? 'everything in it is whole' : state.kind === 'compare' ? (state.report.ok ? 'both are the same' : 'there are differences') : state.kind === 'restore' ? count(state.items.filter((r) => r.phase === 'done').length, 'collection') : `${amount(state.bytes || size)}, saved in ${task.state.file ?? state.folder}`}`);
       else if (state.status === 'cancelled') log(`${name} cancelled`);
       else log(`${name} failed. ${state.error ? `${state.error.title}. ${state.error.detail ?? ''} ${state.error.fix ?? ''}` : 'Some collections couldn\'t be saved, see above.'}`, { bad: true });
     }).catch(lost);
@@ -162,7 +165,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     const link = seen(side);
     if (!unlocked[side]) throw new Problem('Changes are turned off', 'This keeps you from changing data by accident.', 'Turn on "Allow changes" first.');
     if (busy()) throw new Problem('A move is running', 'Changing data now could make the two sides differ.', 'Pause it or let it finish first.');
-    if (task?.running && task.side === side) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.');
+    if (uses(side)) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.');
     return link;
   };
   const looks = { find: explore.find, one: explore.findOne, count: explore.count, explain: explore.explain, aggregate: explore.aggregate, fields: explore.fields, indexes: explore.indexes, rules: getRules, 'rules/check': checkRules, 'rules/suggest': suggestRules };
@@ -334,6 +337,15 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       if (task?.running || links[side] !== link) throw new Problem('Something changed while this was starting', '', 'Try again.');
       return startTask(new RestoreJob({ link, file, rename, only, password }), side, `${file} to ${shown(link)}`);
     },
+    /** Any two databases, also on the same server. `left` and `right` are { side, db }. */
+    'POST /api/compare': async ({ left, right, mode }) => {
+      needIdle();
+      const pair = [left, right].map((p) => ({ link: ready(p?.side), side: p.side, db: String(p.db ?? '') }));
+      const [a, b] = await Promise.all(pair.map(({ link, db }) => sideOf(link, db, publicInfo(link).label)));
+      needIdle();
+      if (task?.running || pair.some(({ side, link }) => links[side] !== link)) throw new Problem('Something changed while this was starting', '', 'Try again.');
+      return startTask(new CompareJob({ left: a, right: b, mode }), pair.map((p) => p.side), `${a.db} on ${shown(a.link)} with ${b.db} on ${shown(b.link)}`);
+    },
     'POST /api/export': async ({ side = 'source', items = [], ...options }) => {
       const link = ready(side);
       const want = new Set(items);
@@ -352,10 +364,10 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       return startTask(new ExportJob({ link, items, find, format, folder, gzip: Boolean(gzip) }), side, `${search.kind === 'steps' ? 'the result of an aggregation' : 'a search'} in ${db}.${name} on ${shown(link)}`);
     },
     'POST /api/import/inspect': (body) => inspectImport(body),
-    'POST /api/import': async ({ side, file, db, name, header, delimiter, columns }) => {
+    'POST /api/import': async ({ side, file, db, name, header, delimiter, columns, sheet }) => {
       needIdle();
       const link = ready(side);
-      const job = new ImportJob({ link, file, db: String(db ?? '').trim(), name: String(name ?? '').trim(), header: header !== false, delimiter, columns });
+      const job = new ImportJob({ link, file, db: String(db ?? '').trim(), name: String(name ?? '').trim(), header: header !== false, delimiter, columns, sheet });
       return startTask(job, side, `${file} to ${job.db}.${job.name} on ${shown(link)}`);
     },
     'POST /api/task/cancel': () => { task?.cancel(); return {}; },

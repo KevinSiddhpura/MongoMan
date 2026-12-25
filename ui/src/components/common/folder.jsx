@@ -5,7 +5,7 @@ import { Act, ErrorNote, Row } from '@/components/common/bits';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-const WORDS = { backup: { title: 'Choose a backup file', none: 'No folders or backup files here.' }, data: { title: 'Choose a file to import', none: 'No folders, CSV or JSON files here.' } };
+const WORDS = { backup: { title: 'Choose a backup file', none: 'No folders or backup files here.' }, data: { title: 'Choose a file to import', none: 'No folders, Excel, CSV or JSON files here.' } };
 /** A small file window. `pickFile` is 'backup' or 'data' to choose a file. Without it, you choose a folder. */
 export function PlacePicker({ start, onPick, pickFile, children }) {
   const Icon = pickFile === 'data' ? FileText : FileArchive;

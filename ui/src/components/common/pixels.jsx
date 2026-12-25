@@ -13,6 +13,7 @@ const SCENES = {
   explore: { from: grid(17, 6, 8, 12), to: [5, 9, 24, 28, 42, 44, 60, 65, 77, 81, 95].map((n) => [8 + (n % 17) * P, 12 + Math.floor(n / 17) * P]), a: 'var(--foreground)', b: 'var(--from)' },
   health: { from: grid(17, 6, 8, 12), to: [51, 52, 53, 54, 38, 22, 6, 24, 42, 60, 78, 96, 80, 64, 65, 66, 67].map((n) => [8 + (n % 17) * P, 12 + Math.floor(n / 17) * P]), a: 'var(--foreground)', b: 'var(--from)' },
   move: { from: grid(6, 5, 8, 20), to: grid(6, 5, 206, 20), a: 'var(--from)', b: 'var(--to)' },
+  compare: { from: [...grid(6, 5, 8, 20), ...grid(6, 5, 206, 20)], to: [...grid(6, 5, 8, 20), ...grid(6, 5, 206, 20)], a: 'var(--foreground)', b: 'var(--to)' },
   people: { from: folk(8), to: folk(206), a: 'var(--from)', b: 'var(--to)' },
   help: { from: grid(4, 5, 8, 20), to: letters(242, ['###.', '...#', '.##.', '....', '.#..']), a: 'var(--foreground)', b: 'var(--to)' },
   settings: { from: grid(4, 5, 8, 20), to: letters(170, ['.##.....', '#..#.....', '####..##', '#..#.#.#', '#..#..##']), a: 'var(--foreground)', b: 'var(--to)' },

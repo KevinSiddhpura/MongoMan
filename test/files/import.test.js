@@ -113,6 +113,7 @@ test('one mistake anywhere means nothing is saved', async () => {
   }
   await assert.rejects(() => inspectImport({ file: save('') }), { title: /empty/ });
   await assert.rejects(() => inspectImport({ file: save('PK\x03\x04zzz') }), { title: /Excel/ });
+  await assert.rejects(() => inspectImport({ file: save(Buffer.from('d0cf11e0a1b11ae1', 'hex'), 'xls') }), { title: /Excel/, detail: /older/ });
   await assert.rejects(() => inspectImport({ file: 'people.csv' }), { title: /full path/ });
 });
 

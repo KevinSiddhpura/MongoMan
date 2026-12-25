@@ -30,7 +30,7 @@ const loadDesktop = () => api('desktop').then((desktop) => set({ desktop }), () 
 export const opens = () => (state.desktop ? 'opens in your browser' : 'opens in a new tab');
 
 // ---------- moving around ----------
-const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'settings'];
+const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'compare', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'settings'];
 /** What a page was called before, for old links. */
 const OLD_ROUTES = { accessibility: 'settings' };
 export const go = (route) => { window.location.hash = `/${route}`; };
@@ -67,6 +67,7 @@ export const TASK = {
   check: { running: 'Checking a backup', done: 'This backup is whole', failed: 'This backup can\'t be trusted', cancelled: 'Check cancelled' },
   unlock: { running: 'Unlocking a backup', done: 'The unlocked copy is ready', failed: 'The backup wasn\'t unlocked', cancelled: 'Unlocking cancelled' },
   restore: { running: 'Restoring', done: 'Your data is back', failed: 'The restore didn\'t finish', cancelled: 'Restore cancelled' },
+  compare: { running: 'Comparing', done: 'The comparison is finished', failed: 'The comparison didn\'t finish', cancelled: 'Comparison cancelled' },
   export: { running: 'Exporting', done: 'Your files are ready', failed: 'Some collections weren\'t exported', cancelled: 'Export cancelled' },
   edit: { running: 'Changing many documents', done: 'Your documents are changed', failed: 'The change stopped', cancelled: 'Change stopped' },
   delete: { running: 'Deleting many documents', done: 'The documents are deleted', failed: 'Deleting stopped', cancelled: 'Deleting stopped' },
@@ -86,6 +87,7 @@ export function taskProgress(task) {
     const share = (done, total) => (total ? Math.min(1, done / total) : 0);
     return { done: i.done, total: i.total, percent: task.status === 'done' ? 100 : Math.min(99, Math.floor(task.saved ? 40 * share(task.saved.done, task.saved.total) : first + (100 - first) * share(i.done, i.total))) };
   }
+  if (task.kind === 'compare') return { done: 0, total: 0, percent: task.status === 'done' ? 100 : verifyPercent({ items: task.rows, mode: task.mode }) };
   const read = task.items.reduce((n, i) => n + i.done, 0);
   // Nobody knows how many documents there are, but how much of the file has been read says enough.
   if (['check', 'unlock'].includes(task.kind)) return { done: read, total: 0, percent: task.status === 'done' ? 100 : task.read };
