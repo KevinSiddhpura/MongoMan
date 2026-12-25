@@ -11,7 +11,7 @@
   <a href="#for-developers">For developers</a>
 </p>
 
-MongoMan is a toolkit for MongoDB. Move databases between servers with live sync, schedule backups, check server health, import and export files, and edit documents in bulk. It runs on your own computer, with nothing else to install. You fill in a form, press a button, and it explains anything that goes wrong in plain words.
+MongoMan is a desktop app for MongoDB. Move databases between servers with live sync, schedule backups, check server health, import and export files, and edit documents in bulk. It runs on your own computer, with nothing else to install. You fill in a form, press a button, and it explains anything that goes wrong in plain words.
 
 It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or in MongoDB Atlas.
 
