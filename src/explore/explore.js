@@ -152,13 +152,17 @@ export const explain = (link, q) => plainly(async () => {
 
 // ---------- aggregation ----------
 const WRITES = new Set(['$out', '$merge']);
-export const aggregate = (link, q) => plainly(async () => {
+function stagesOf(q) {
   const stages = (Array.isArray(q.stages) ? q.stages : []).map((s, i) => {
     let body;
     try { body = read(s.body); } catch (e) { throw new Problem(`Step ${i + 1} can't be read`, e.detail, e.fix); }
     return { [String(s.op)]: body };
   });
   if (stages.some((s) => Object.keys(s).some((k) => WRITES.has(k)))) throw new Problem('Steps that write aren\'t allowed here', '$out and $merge change data on the server.', 'Use Move or Export to save results somewhere else.');
+  return stages;
+}
+export const aggregate = (link, q) => plainly(async () => {
+  const stages = stagesOf(q);
   const limit = number(q.limit, 20, 100) || 20;
   const start = Date.now();
   // The extra $limit only trims what is shown. It can't change the result of the steps before it.
@@ -167,6 +171,13 @@ export const aggregate = (link, q) => plainly(async () => {
   try { for await (const d of cursor) list.push(bytes(d)); } finally { await cursor.close(); }
   return { docs: list.slice(0, limit).map((r) => show(r, { change: false })), more: list.length > limit, ms: Date.now() - start };
 });
+
+/** Everything a search or an aggregation finds, for saving it to a file. Gives a function that makes the cursor. */
+export function everything(q) {
+  if (q.kind === 'steps') { const stages = stagesOf(q); return (coll) => coll.aggregate(stages, { raw: true, allowDiskUse: true }); }
+  const [filter, projection, sort] = [toFilter(q), readObject(q.fields, 'The list of fields'), sortOf(q)];
+  return (coll) => coll.find(filter, { raw: true, ...(keysOf(projection).length ? { projection } : {}), ...(sort ? { sort, allowDiskUse: true } : {}) });
+}
 
 // ---------- fields ----------
 const NAMES = { Int32: 'Number', Double: 'Number', Long: 'Number', Decimal128: 'Number', ObjectId: 'ID', Binary: 'Binary', Timestamp: 'Timestamp', BSONRegExp: 'Pattern', MinKey: 'Min key', MaxKey: 'Max key', Code: 'Code', DBRef: 'Reference', BSONSymbol: 'Text' };
