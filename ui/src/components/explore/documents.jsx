@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight, Copy, CopyPlus, Pencil, Plus, Trash2, X } fr
 import { api, ask, say, tell, showError } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { Act, ErrorNote, Note, Row, Segments } from '@/components/common/bits';
-import { SortHead } from '@/components/common/sort';
-import { nextSort, sorted } from '@/lib/sort';
+import { SortHead, useSort } from '@/components/common/sort';
+import { nextSort } from '@/lib/sort';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -118,8 +118,8 @@ function DocTable({ rows, sort, sortable = () => true }) {
 /** Results that are all here already, so they're sorted here too. */
 export function ResultTable({ docs }) {
   const all = useMemo(() => rowsOf(docs), [docs]);
-  const [now, setNow] = useState(null);
-  return <DocTable rows={now ? sorted(all, (r) => sortValue(r[now.key]), now.down) : all} sort={{ now, press: (key) => setNow(nextSort(now, key)) }} />;
+  const [rows, sort] = useSort(all, Object.fromEntries(all.flatMap(Object.keys).map((key) => [key, (r) => sortValue(r[key])])));
+  return <DocTable rows={rows} sort={sort} />;
 }
 
 export function Documents({ where, type, canChange, unlocked, q, setQ, onMany }) {

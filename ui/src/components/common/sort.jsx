@@ -4,11 +4,11 @@ import { cn } from 'cn';
 import { nextSort, sorted } from '@/lib/sort';
 import { TableHead } from '@/components/ui/table';
 
-/** Puts a table's rows in the order of the column somebody pressed. `values` says for each column what to compare. */
+/** Puts a table's rows in the order of the column somebody pressed. `values` says for each column what to compare. A column that's gone no longer counts. */
 export function useSort(rows, values) {
-  const [now, setNow] = useState(null);
-  const value = now && values[now.key];
-  return [value ? sorted(rows, value, now.down) : rows, { now, press: (key) => setNow(nextSort(now, key)) }];
+  const [pressed, setPressed] = useState(null);
+  const now = pressed && Object.hasOwn(values, pressed.key) ? pressed : null;
+  return [now ? sorted(rows, values[now.key], now.down) : rows, { now, press: (key) => setPressed(nextSort(now, key)) }];
 }
 
 /** The heading of a column that can be sorted by. `right` is for numbers, which line up on the right. */
