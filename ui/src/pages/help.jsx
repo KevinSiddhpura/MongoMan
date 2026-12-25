@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '@/lib/store';
+import { usePart } from '@/lib/parts';
 import { Field, Intro } from '@/components/common/bits';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
@@ -66,6 +67,12 @@ const ONLY_APP = [
   ['Where does MongoMan keep my things?', 'In the data and backups folders, next to MongoMan.exe. To move MongoMan to another place, quit it and move the whole folder. If you start it when you sign in, turn that on again afterwards. Saved passwords only open for you, on this computer.'],
   ['Where can I see what MongoMan did?', 'Right-click its icon next to the clock and choose Show log. Passwords are never in it.'],
 ];
+/** One subject. Its questions are inside. */
+function Subject({ title, children }) {
+  const ref = usePart(title);
+  return <section ref={ref} tabIndex={-1} aria-label={title} className="grid content-start gap-2 bg-background px-10 py-8 outline-none"><h2 className="display text-2xl">{title}</h2>{children}</section>;
+}
+
 export function Help() {
   const { desktop } = useApp();
   const topics = desktop ? TOPICS.map(([title, list], i) => [title, [...list.map((one) => IN_APP[one[0]] ?? one), ...(i ? [] : ONLY_APP)]]) : TOPICS;
@@ -78,8 +85,8 @@ export function Help() {
       <div className="grid gap-3 border-b py-6 px-10"><Field className="max-w-xl" type="search" label="Find an answer" placeholder="For example, password" value={text} onChange={(e) => setText(e.target.value)} />
         <p role="status" className={shown.length ? 'sr-only' : ''}>{words.length ? (shown.length ? `${shown.reduce((n, [, l]) => n + l.length, 0)} answers found` : 'Nothing matches. Try another word.') : ''}</p></div>
       <div className="cells border-b" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 28rem), 1fr))' }}>
-        {shown.map(([title, list]) => <section key={title} aria-label={title} className="grid content-start gap-2 bg-background py-8 px-10"><h2 className="display text-2xl">{title}</h2>
-          <Accordion type="multiple">{list.map(([q, a]) => <AccordionItem key={q} value={q}><AccordionTrigger className="text-base">{q}</AccordionTrigger><AccordionContent className="max-w-[65ch] text-muted-foreground">{a}</AccordionContent></AccordionItem>)}</Accordion></section>)}
+        {shown.map(([title, list]) => <Subject key={title} title={title}>
+          <Accordion type="multiple">{list.map(([q, a]) => <AccordionItem key={q} value={q}><AccordionTrigger className="text-base">{q}</AccordionTrigger><AccordionContent className="max-w-[65ch] text-muted-foreground">{a}</AccordionContent></AccordionItem>)}</Accordion></Subject>)}
       </div>
     </>
   );

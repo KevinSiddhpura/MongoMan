@@ -55,8 +55,8 @@ export function Backup() {
           {!roomy && AWARE}
         </div>}
       </Section>}
-      {schedules && <Section title="Automatic backups" meta={schedules.length ? `${schedules.filter((s) => s.on).length} on` : null}><Schedules list={schedules} onList={setSchedules} prefer={app[from]?.saved} /></Section>}
-      {made && <Section title="Backups you've made" meta={made.length ? size(sum(made, (b) => b.size)) : null}>
+      {schedules && <Section title="Automatic backups" short="Automatic" meta={schedules.length ? `${schedules.filter((s) => s.on).length} on` : null}><Schedules list={schedules} onList={setSchedules} prefer={app[from]?.saved} /></Section>}
+      {made && <Section title="Backups you've made" short="Your backups" meta={made.length ? size(sum(made, (b) => b.size)) : null}>
         {made.length ? <><RowList>{made.slice(0, all ? undefined : 6).map((b) => (
           <RowItem key={b.file} title={b.name} text={<>{b.locked && <><Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />Locked. </>}{`${new Date(b.at).toLocaleString()}, ${size(b.size)}`}</>}><Row>
             <Act size="sm" variant="outline" disabled={busy} aria-label={`Check ${b.name}`} title="Find out whether it can still be restored" busy="Starting…" onAct={() => (b.locked ? setWork({ name: 'check', backup: b }) : startWork('check', b))} onError={showError}>Check</Act>

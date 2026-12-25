@@ -73,7 +73,7 @@ export function Compare() {
   return (
     <>
       <Intro title={<>Compare <span className="text-to">two databases</span></>} art="compare">See what's different between two databases, on one server or on two. Both are only read.</Intro>
-      <Section n="01" title="The two databases"><Busy />
+      <Section n="01" title="The two databases" short="Databases"><Busy />
         <div className={wide && connected ? 'grid grid-cols-2 gap-10' : 'grid gap-10'}><Pick title="First" prefer="source" value={left} onChange={setLeft} />{connected && <Pick title="Second" prefer="target" value={right} onChange={setRight} like={left.side === right.side ? null : left.db} />}</div>
         {same && <Note kind="warn" title="That's the same database twice" detail="Choose another one on either side." />}</Section>
       {connected && <Section n="02" title="How closely"><Choices label="What should be compared?" value={mode} onChange={setMode} options={[{ value: 'full', title: 'Every document', text: 'The only way to be certain. Large databases take a while.' }, { value: 'quick', title: 'A quick look', text: 'Counts, indexes, settings and up to 1,000 documents of each collection.' }]} /></Section>}

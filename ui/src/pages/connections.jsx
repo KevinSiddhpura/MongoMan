@@ -19,7 +19,7 @@ export function ConnectionsPage() {
   return (
     <>
       <Intro title={<>Your <span className="text-to">connections</span></>} art="connect">Open, name and remove your servers. Two can be connected at the same time, and opening a third replaces the first.</Intro>
-      {loose.length > 0 && <Section title="Connected, not saved">
+      {loose.length > 0 && <Section title="Connected, not saved" short="Not saved">
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3">{loose.map((side) => (
           <li key={side} className="grid content-between gap-4 rounded-lg border border-input bg-background p-4">
             <div className="flex items-start gap-3"><Database className="mt-1 size-4 shrink-0 text-good" aria-hidden="true" /><div className="min-w-0"><p className="font-semibold break-all">{app[side].address}</p><p className="text-sm text-muted-foreground">{SERVER[app[side].type]}, MongoDB {app[side].version}</p><p className="text-sm text-good">Connected</p></div></div>

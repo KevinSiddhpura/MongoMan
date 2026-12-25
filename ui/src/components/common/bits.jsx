@@ -2,6 +2,7 @@ import { Children, useEffect, useId, useState } from 'react';
 import { ArrowUpRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { cn } from 'cn';
 import { useSettings } from '@/lib/settings';
+import { usePart } from '@/lib/parts';
 import { Art, Dots } from '@/components/common/pixels';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -26,10 +27,12 @@ export function useWide(rem) {
   return wide;
 }
 
-export function Section({ n, title, meta, children, className, bare }) {
+/** One part of a page. Its bar stays in view while you read it. `short` is its name in the list beside the page. */
+export function Section({ n, title, short, meta, children, className, bare }) {
+  const ref = usePart(short ?? title);
   return (
-    <section aria-label={title}>
-      <div className="relative flex min-h-11 items-center justify-between gap-4 py-2 px-10">
+    <section ref={ref} tabIndex={-1} aria-label={title} className="outline-none">
+      <div className="part-bar flex min-h-11 items-center justify-between gap-4 py-2 px-10">
         <h2 className="caps">{n && <span className="text-muted-foreground">{n} / </span>}{title}</h2>
         {meta && <p className="caps text-right text-muted-foreground">{meta}</p>}
         <span aria-hidden="true" className="draw absolute inset-x-0 bottom-0 h-px bg-border" />
@@ -44,12 +47,12 @@ export function Intro({ title, children, art }) {
   const wide = useWide(62);
   const words = (
     <div className="grid content-start gap-4 self-start">
-      <h1 className="display text-[clamp(2.1rem,4.6vw,3.5rem)]">{title}</h1>
+      <h1 className="display text-[clamp(2.1rem,4.6vw,4rem)]">{title}</h1>
       {children && <p className="max-w-[60ch] text-lg text-muted-foreground">{children}</p>}
     </div>
   );
   return (
-    <header className={cn('enter border-b pt-10 pb-9 px-10', art && wide ? 'grid grid-cols-[minmax(0,1fr)_20rem] items-center gap-10' : 'grid gap-6 pt-14')}>
+    <header className={cn('enter border-b pt-12 pb-11 px-10', art && wide ? 'grid grid-cols-[minmax(0,1fr)_20rem] items-center gap-10' : 'grid gap-6 pt-14')}>
       {words}{art && (typeof art !== 'string' ? art : wide && <Art kind={art} />)}
     </header>
   );
@@ -76,7 +79,7 @@ export function Note({ kind = 'info', title, detail, fix, children }) {
 export const ErrorNote = ({ error, children }) => error && <Note kind="bad" title={error.title ?? 'Something went wrong'} detail={error.detail ?? error.message} fix={error.fix}>{children}</Note>;
 
 export const Tag = ({ side, children }) => <Badge className={cn('text-on-badge', side === 'source' ? 'bg-from' : 'bg-to')}>{children}</Badge>;
-export const Chip = ({ children, className }) => <Badge variant="outline" className={cn('border-input', className)}>{children}</Badge>;
+export const Chip = ({ children, className }) => <Badge variant="outline" className={cn('bg-sunken text-muted-foreground', className)}>{children}</Badge>;
 
 /** Runs an action and shows that it is busy. Errors go to onError. */
 export function Act({ onAct, onError, busy = 'One moment…', children, disabled, ...props }) {

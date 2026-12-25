@@ -112,7 +112,7 @@ export function PeoplePage() {
           { value: 'new', title: 'A new one', text: 'You set a password for each user, then change it in your apps.' }]} />
         {asking.length > 0 && <Passwords users={asking} typed={typed} onTyped={setTyped} />}
       </Section>}
-      {done && <Section title="What to do next"><Todo items={['Try logging in to the new server with one of these users.', 'Put the new server\'s address in your app\'s settings and restart it.', 'If the new server lets people in without a login, turn on access control in its settings.']} /></Section>}
+      {done && <Section title="What to do next" short="Next"><Todo items={['Try logging in to the new server with one of these users.', 'Put the new server\'s address in your app\'s settings and restart it.', 'If the new server lets people in without a login, turn on access control in its settings.']} /></Section>}
       {list?.users.length > 0 && <Bar>
         <Act disabled={!users.length || missing.length > 0} busy="Copying…" onError={(e) => { showError(e); again(); }} onAct={async () => {
           const r = await api('people/copy', { users: users.map((u) => u.id), rename: JSON.parse(rename), passwords: Object.fromEntries(asking.map((u) => [u.id, typed[u.id]])) });

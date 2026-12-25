@@ -36,11 +36,11 @@ export function SettingsPage() {
         <Toggle name="caps" on="off" off="on" title="No capital-letter labels" text="Shows buttons and labels in normal writing." />
         <Toggle name="spacing" on="wide" off="normal" title="More space between letters and lines" />
       </Section>
-      <Section title="Moving and pressing" className="gap-0 py-2">
+      <Section title="Moving and pressing" short="Moving" className="gap-0 py-2">
         <Pick name="motion" title="Movement" text="Reduced turns off animations and the drifting pixels." options={[['system', 'Match device'], ['full', 'Full'], ['reduced', 'Reduced']]} />
         <Toggle name="targets" on="large" off="normal" title="Bigger buttons and fields" />
       </Section>
-      <Section title="Hearing and screen readers" className="gap-0 py-2">
+      <Section title="Hearing and screen readers" short="Hearing" className="gap-0 py-2">
         <Toggle name="sound" on="on" off="off" title="Play a sound when something finishes" onTurnOn={() => chime()} />
         <Pick name="announce" title="Read out progress" text="For screen readers. Finished and failed work is always read out." options={[['0', 'Off'], ['25', 'Every 25%'], ['10', 'Every 10%']]} />
       </Section>

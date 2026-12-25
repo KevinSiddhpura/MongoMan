@@ -138,7 +138,7 @@ export function StartUp() {
   const turn = async (on) => { setError(null); try { setLogin(await api('login', { on })); tell(on ? 'MongoMan starts when you sign in' : 'MongoMan no longer starts by itself'); } catch (e) { setError(e); } };
   const stay = async (tray) => { setError(null); try { set({ desktop: await api('desktop', { tray }) }); tell(tray ? 'MongoMan keeps running when you close the window' : 'Closing the window quits MongoMan'); } catch (e) { setError(e); } };
   return (
-    <Section title={desktop ? 'Starting and closing' : 'Starting up'} className="gap-0 py-2">
+    <Section title={desktop ? 'Starting and closing' : 'Starting up'} short="Starting" className="gap-0 py-2">
       {error && <div className="py-5"><ErrorNote error={error} /></div>}
       {login?.can && <SwitchSetting title="Start MongoMan when I sign in to this computer" checked={login.on} onChange={turn} text={<>{desktop ? 'It starts without a window, so automatic backups run on time. To see it, click its icon next to the clock.' : 'It starts without a window and without opening your browser, so automatic backups run on time. To see it, start MongoMan the usual way. To close it, use the power button at the top.'}{login.other && ' A MongoMan in another folder starts now. Turning this on starts this one instead.'}</>} />}
       {desktop && <SwitchSetting title="Keep running when I close the window" checked={desktop.tray} onChange={stay} text="MongoMan stays next to the clock, so moves, live sync and automatic backups go on. Click its icon to open it again. When this is off, closing the window quits MongoMan, and it only asks first if something is still running." />}

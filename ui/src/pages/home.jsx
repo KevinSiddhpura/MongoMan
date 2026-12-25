@@ -10,12 +10,7 @@ import { freeSide, SavedList } from '@/components/connections/saved';
 import { Button } from '@/components/ui/button';
 import { openPast } from './history';
 
-const GROUPS = [
-  ['Look inside your servers', ['explore', 'health']],
-  ['Move to another server', ['move', 'people', 'compare']],
-  ['Keep them safe', ['backup', 'restore']],
-  ['Files in and out', ['import', 'export']],
-];
+const TOOLS = [['explore', 'Look inside'], ['health', 'Look inside'], ['move', 'Another server'], ['people', 'Another server'], ['compare', 'Another server'], ['backup', 'Keep it safe'], ['restore', 'Keep it safe'], ['import', 'Files in'], ['export', 'Files out']];
 const JOBS = [
   ['Find a customer, an order or anything else', 'Pick a field and a value, and save the searches you use often.', 'explore'],
   ['Put a spreadsheet into MongoDB', 'Excel or CSV. Pick the sheet, then check the columns.', 'import'],
@@ -34,40 +29,48 @@ const JOBS = [
   ['Make the text bigger or calm the movement', 'Size, contrast, font and more.', 'settings'],
 ];
 
-function Card({ id }) {
+/** One tool: its picture, its tile, and what it's for. Pointing at it plays the picture. */
+function Card({ id, group }) {
   const app = PAGE[id];
   const [run, replay] = usePixels();
   return (
-    <a href={`#/${id}`} onPointerEnter={replay} onFocus={replay} className="group @container bg-background no-underline transition-colors hover:bg-raised focus-visible:z-10">
-      <span className="grid h-full gap-6 py-7 px-10 @lg:grid-cols-[minmax(0,1fr)_13rem]">
-        <span className="grid content-start gap-4">
-          <span className="flex items-center gap-3"><span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-md text-on-badge ${BADGE[app.color]}`}><app.Icon className="size-5" /></span><span className="display text-3xl">{app.name} <span className={TINT[app.color]}>{app.to}</span></span></span>
-          <span className="text-muted-foreground">{app.text}</span>
-          <span className="flex flex-wrap gap-2">{app.chips.map((c) => <Chip key={c}>{c}</Chip>)}</span>
-        </span>
-        <span className="hidden self-center @lg:block"><Pixels kind={id} run={run} /></span>
+    <a href={`#/${id}`} onPointerEnter={replay} onFocus={replay} className="group flex flex-col bg-background no-underline transition-colors hover:bg-raised focus-visible:z-10">
+      <span className="grid justify-items-center border-b bg-sunken px-10 pt-7 pb-10"><Pixels kind={id} run={run} /></span>
+      <span className="flex flex-1 flex-col gap-4 px-10 pb-7">
+        <span className="flex items-end justify-between gap-4"><span aria-hidden="true" className={`tile -mt-8 size-16 ${BADGE[app.color]}`}><app.Icon className="size-8" strokeWidth={1.75} /></span><span className="caps pt-3 text-right text-muted-foreground">{group}</span></span>
+        <span className="display text-3xl">{app.name} <span className={TINT[app.color]}>{app.to}</span></span>
+        <span className="text-muted-foreground">{app.text}</span>
+        <span className="mt-auto flex flex-wrap gap-2 pt-1">{app.chips.map((c) => <Chip key={c}>{c}</Chip>)}</span>
       </span>
     </a>
   );
 }
 
-/** Fills the middle of a wide screen: every tool, with its picture. Pointing at one plays it, clicking opens it. */
-function Tour() {
-  const [id, setId] = useState('move');
-  const [run, replay] = usePixels();
-  const app = PAGE[id];
-  const show = (next) => () => { setId(next); replay(); };
-  return (
-    <nav aria-label="Tools" className="grid content-start gap-6 self-center">
-      <div className="[&>svg]:max-w-none"><Pixels key={id} kind={id} run={run} /></div>
-      <div aria-hidden="true" className="grid min-h-28 content-start gap-2"><p className="display text-2xl">{app.name} <span className={TINT[app.color]}>{app.to}</span></p><p className="max-w-[44ch] text-muted-foreground">{app.text}</p></div>
-      <ul className="flex flex-wrap gap-3">{GROUPS.flatMap(([, ids]) => ids).map((tool) => {
-        const { Icon, name, to, color } = PAGE[tool];
-        return <li key={tool}><a href={`#/${tool}`} aria-label={`${name} ${to}`} onPointerEnter={show(tool)} onFocus={show(tool)} className={`grid size-11 place-items-center rounded-md text-on-badge transition-opacity ${BADGE[color]} ${tool === id ? '' : 'opacity-60 hover:opacity-100'}`}><Icon className="size-5" aria-hidden="true" /></a></li>;
-      })}</ul>
-    </nav>
-  );
-}
+const RINGS = [[240, 130, 'from', 0.14, 110], [240, 320, 'teal', 0.1, 110], [310, 190, 'to', 0.16, 150], [310, 20, 'violet', 0.12, 150], [380, 300, 'rose', 0.12, 200], [380, 150, 'good', 0.1, 200]];
+/** Documents going round the tools, drawn as rings of little squares. Decoration only. */
+const Rings = () => (
+  <svg viewBox="-400 -400 800 800" aria-hidden="true" className="rings pointer-events-none absolute top-1/2 left-1/2 -z-10 w-[62rem] max-w-none -translate-1/2 [mask-image:linear-gradient(to_right,transparent_4%,black_34%)]">
+    {[...new Set(RINGS.map(([r]) => r))].map((r) => <circle key={r} r={r} fill="none" stroke="var(--border)" strokeWidth="4" strokeDasharray="4 14" />)}
+    {RINGS.map(([r, turn, color, share, time], i) => {
+      const steps = Math.round((2 * Math.PI * r * share) / 18);
+      return <g key={i} className="ring" style={{ animationDuration: `${time}s`, animationDirection: i % 2 ? 'reverse' : 'normal' }}>{Array.from({ length: steps }, (_, n) => {
+        const a = (turn * Math.PI) / 180 + (n * 18) / r;
+        return <rect key={n} x={r * Math.cos(a) - 3} y={r * Math.sin(a) - 3} width="6" height="6" fill={`var(--${color})`} opacity={(i % 2 ? steps - n : n + 1) / steps} />;
+      })}</g>;
+    })}
+  </svg>
+);
+
+/** Every tool, one click away. */
+const Launcher = ({ rings }) => (
+  <nav aria-label="Tools" className="relative isolate grid place-items-center py-4">
+    {rings && <Rings />}
+    <ul className="grid grid-cols-3 gap-x-6 gap-y-5">{TOOLS.map(([id]) => {
+      const { Icon, name, to, color } = PAGE[id];
+      return <li key={id}><a href={`#/${id}`} aria-label={`${name} ${to}`} className="group grid w-24 justify-items-center gap-2 text-center text-sm no-underline"><span aria-hidden="true" className={`tile size-20 transition-transform duration-200 group-hover:-translate-y-1 ${BADGE[color]}`}><Icon className="size-9" strokeWidth={1.75} /></span><span className="font-medium text-muted-foreground transition-colors group-hover:text-foreground">{name}</span></a></li>;
+    })}</ul>
+  </nav>
+);
 
 const Panel = ({ title, link, to, children }) => (
   <section aria-label={title} className="grid content-start gap-4 bg-background py-7 px-10">
@@ -111,30 +114,26 @@ function Glance({ jobs, backups }) {
 export function Home() {
   const { job, saved } = useApp();
   const wide = useWide(70);
-  const roomy = useWide(112);
   const [jobs, setJobs] = useState(null);
   const [backups, setBackups] = useState(null);
   useEffect(() => { api('jobs').then(setJobs, () => {}); api('backups').then(setBackups, () => {}); }, []);
   const paused = jobs?.find((j) => j.canResume);
   return (
     <>
-      <header className={roomy ? 'grid grid-cols-[minmax(42rem,1.1fr)_minmax(20rem,0.8fr)_minmax(28rem,1fr)] items-start gap-14 border-b px-10 pt-20 pb-12' : wide ? 'grid grid-cols-[minmax(0,1fr)_24rem] items-start gap-12 border-b px-10 pt-20 pb-12' : 'grid gap-10 border-b pt-14 pb-12 px-10'}>
-        <div className="grid gap-6">
-          <h1 className="display enter max-w-[18ch] text-[clamp(2.6rem,6.4vw,4.75rem)]">MongoDB, without the <span className="text-to">command line</span>.</h1>
-          <p className="max-w-[56ch] text-lg text-muted-foreground">Look through your data, move it between servers, keep backups, and bring files in or out. Everything runs on this computer.</p>
+      <header className={wide ? 'grid grid-cols-[minmax(0,1.15fr)_minmax(24rem,1fr)] items-center gap-8 overflow-clip border-b px-10 py-14' : 'grid gap-10 overflow-clip border-b px-10 py-12'}>
+        <div className="grid gap-7">
+          <h1 className="display enter max-w-[12ch] text-[clamp(2.6rem,4.5vw,6rem)]">MongoDB, without the <span className="text-to">command line</span>.</h1>
+          <p className="max-w-[48ch] text-lg text-muted-foreground">Look through your data, move it between servers, keep backups, and bring files in or out. Everything runs on this computer.</p>
           <div className="flex flex-wrap gap-3"><Button onClick={() => go('explore')}>Explore your data</Button><Button variant="outline" onClick={() => go('move')}>Move a database</Button></div>
         </div>
-        {roomy && <Tour />}
-        <section aria-label={saved.length ? 'Saved connections' : 'Getting started'} className="grid content-start gap-4 rounded-lg border bg-raised p-5">
-          <h2 className="display text-xl">{saved.length ? 'Saved connections' : 'Getting started'}</h2>
-          {saved.length > 0 && <a href="#/connections" className="-mt-2 justify-self-start underline underline-offset-4">Manage connections</a>}
-          {saved.length ? <div className="-m-1 max-h-[26rem] overflow-y-auto p-1"><SavedList className="grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]" action="Open" side={freeSide} onOpen={(side) => { set({ side: { ...get().side, explore: side } }); go('explore'); }} /></div>
-            : <Todo items={['Connect to a server. It can be on this computer, somewhere else, or in Atlas.', 'Give it a name, and next time it\'s one click away, right here.', 'Look around first. Nothing changes unless you allow it.']} />}
-        </section>
+        <Launcher rings={wide} />
       </header>
+      {saved.length ? <Section title="Saved connections" short="Connections" meta={<a href="#/connections" className="hover:text-foreground">Manage them</a>}>
+        <SavedList className="grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]" action="Open" side={freeSide} onOpen={(side) => { set({ side: { ...get().side, explore: side } }); go('explore'); }} /></Section>
+        : <Section title="Getting started"><Todo items={['Connect to a server. It can be on this computer, somewhere else, or in Atlas.', 'Give it a name, and next time it\'s one click away, right here.', 'Look around first. Nothing changes unless you allow it.']} /></Section>}
       {paused && !job && <div className="border-b py-6 px-10"><Note title="You have an unfinished move" detail={`${paused.source} to ${paused.target}, ${plural(paused.documents, 'document')} copied so far.`}><Button size="sm" onClick={() => openPast(paused.id).catch(showError)}>Carry on</Button></Note></div>}
       <Glance jobs={jobs} backups={backups} />
-      {GROUPS.map(([title, ids]) => <Section key={title} title={title} bare><div className="cells border-b" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 28rem), 1fr))' }}>{ids.map((id) => <Card key={id} id={id} />)}</div></Section>)}
+      <Section title="What it can do" short="Tools" bare><div className="cells border-b" style={{ gridTemplateColumns: wide ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0, 1fr)' }}>{TOOLS.map(([id, group]) => <Card key={id} id={id} group={group} />)}</div></Section>
       <Section title="I want to…" bare>
         <ul className="cells border-b" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 28rem), 1fr))' }}>{JOBS.map(([title, text, to]) => (
           <li key={title} className="grid bg-background"><a href={`#/${to}`} className="group flex items-center justify-between gap-4 py-4 no-underline transition-colors hover:bg-raised focus-visible:z-10 px-10"><span><span className="block font-medium">{title}</span><span className="block text-sm text-muted-foreground">{text}</span></span><ArrowRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" /></a></li>))}</ul>

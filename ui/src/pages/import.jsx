@@ -98,7 +98,7 @@ export function Import() {
           <Columns look={look} columns={columns} onColumns={setColumns} />
           <ErrorNote error={look.error} />
         </Section>}
-        {look.docs.length > 0 && <Section n={table ? '03' : '02'} title="How they'll look" meta={look.count === 1 ? 'The only one' : `The first ${look.docs.length}`}>
+        {look.docs.length > 0 && <Section n={table ? '03' : '02'} title="How they'll look" short="Preview" meta={look.count === 1 ? 'The only one' : `The first ${look.docs.length}`}>
           <ul className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 20rem), 1fr))' }}>{look.docs.map((d, i) => <li key={i} className="min-w-0"><div role="group" tabIndex={0} aria-label={`Document ${i + 1}`} className="max-h-80 overflow-auto rounded-md border bg-raised p-4">{d.length > 20000 ? <p className="text-muted-foreground">This one is too large to show here. It's imported in full.</p> : <Lines value={JSON.parse(d)} />}</div></li>)}</ul>
           <p className="text-sm text-muted-foreground">Documents without an _id get a new one.</p>
         </Section>}
