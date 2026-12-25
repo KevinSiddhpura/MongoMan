@@ -6,6 +6,7 @@ import { num, plural, size } from '@/lib/format';
 import { openAt } from '@/lib/places';
 import { Act, ErrorNote, Intro, NameButton, Note, Row, Section, useWide } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
+import { PastDays } from '@/components/common/past';
 import { Dots, Stream, Waiting } from '@/components/common/pixels';
 import { Meter } from '@/components/tasks/progress-tree';
 import { connectSide, freeSide, OpenDialog } from '@/components/connections/saved';
@@ -241,6 +242,7 @@ export function Health() {
           <div role="group" aria-label="Choose a server" className="cells border-b" style={{ gridTemplateColumns: `repeat(${columns(list.length, six ? 6 : four ? 4 : 2)}, minmax(0, 1fr))` }}>{list.map((c) => <Server key={c.id} server={c} chosen={c.id === current.id} onChoose={() => setPicked(c.id)} />)}</div>
         </Section>
         {['failed', 'password'].includes(current.state) ? <Trouble server={current} onDone={() => (paused ? setPaused(false) : refresh())} /> : current.view ? <Details server={current} view={current.view} past={past[current.id]?.rates ?? []} /> : <Waiting kind="connect">Connecting to {current.name}…</Waiting>}
+        <PastDays server={current} wide={six} />
       </>}
     </>
   );

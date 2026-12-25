@@ -23,6 +23,7 @@ import { Searches } from './explore/searches.js';
 import { checkRules, getRules, saveRules, suggestRules } from './explore/rules.js';
 import { Undo } from './explore/undo.js';
 import { Store } from './move/store.js';
+import { Guard } from './servers/guard.js';
 import { Watch } from './servers/watch.js';
 import { Notices } from './notices.js';
 import { allNews } from './update/news.js';
@@ -53,6 +54,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   const links = { source: null, target: null };
   const unlocked = { source: false, target: false }; // Whether Explore may change data. Off again for every new connection.
   const watch = new Watch({ connections, links, log });
+  const guard = new Guard(dataDir, { connections, links, log, notify: (n) => notices.add(n) });
   let job = null;
   let task = null;
 
@@ -189,9 +191,12 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       const { id, direct, remember } = body;
       body.uri = await connections.open(id, body.password); // Also lets the password be removed from error messages.
       const uri = await watch.retry(id, body.uri, direct || null);
+      guard.release(id);
       const stale = connections.opened(id, uri);
       return { problem: await keepPassword(id, remember ?? (stale || undefined)) };
     },
+    'POST /api/health/past': ({ id }) => guard.view(String(id)),
+    'POST /api/health/watch': ({ on }) => { guard.turn(on); log(on ? 'Watching saved servers, every 5 minutes' : 'Saved servers aren\'t watched any more'); return {}; },
     'POST /api/bulk/preview': (body) => preview(changeable(body.side), body),
     'POST /api/bulk/start': (body) => {
       changeable(body.side);
@@ -217,7 +222,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       const link = await open(body.uri, { role: side, direct: direct || null }, saved || null);
       try {
         needIdle(); needNoExport(side); // Something may have started while this was connecting.
-        if (saved) { const stale = connections.opened(saved, link.uri); remember ??= stale || undefined; }
+        if (saved) { guard.release(saved); const stale = connections.opened(saved, link.uri); remember ??= stale || undefined; }
         else if (save) { link.saved = connections.add(save, link.uri); searches.adopt(link.info.label, link.saved); }
       } catch (err) { await link.client.close().catch(() => {}); throw err; }
       const closed = drop(side);
@@ -230,7 +235,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     'GET /api/connections': () => connections.list(),
     'POST /api/connections/save': async ({ side, name, remember }) => { const link = seen(side); link.saved = connections.add(name, link.uri); searches.adopt(link.info.label, link.saved); log(`Saved the connection ${shown(link)}`); return { ...publicInfo(link), problem: await keepPassword(link.saved, remember) }; },
     'POST /api/connections/rename': async ({ id, name, remember }) => { connections.rename(id, name); return { problem: await keepPassword(id, remember) }; },
-    'POST /api/connections/remove': ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); watch.drop(id); return {}; },
+    'POST /api/connections/remove': ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); watch.drop(id); guard.forget(id); return {}; },
     'POST /api/people': ({ rename }) => { needLinks(); return listPeople(links.source, links.target, rename); },
     'POST /api/people/copy': async ({ users, passwords, rename }) => {
       needLinks(); needNoRestore();
@@ -400,7 +405,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   async function shutdown() {
     updater?.stop();
     task?.cancel();
-    await Promise.all([job?.pause(), task?.done, schedules.stop()]);
+    await Promise.all([job?.pause(), task?.done, schedules.stop(), guard.stop()]);
     await Promise.all([drop('source'), drop('target'), watch.close()]);
   }
 
@@ -438,7 +443,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
         if (req.headers['x-mongoman'] !== '1') return send(res, 403, 'text/plain', 'Forbidden');
         let body = {};
         // Looking at how things are doesn't hold up an update, but everything else does.
-        const counts = req.method === 'POST' && !url.pathname.startsWith('/api/update/') && url.pathname !== '/api/health';
+        const counts = req.method === 'POST' && !url.pathname.startsWith('/api/update/') && !url.pathname.startsWith('/api/health');
         if (counts) asked++;
         try {
           if (counts && leaving) throw new Problem('MongoMan is being updated', '', 'Wait a moment, then try again.');
