@@ -2,7 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { backupFolder, BackupJob, EXTENSION, verifyBackup } from './backup.js';
+import { backupFolder, BackupJob, isBackup, verifyBackup } from './backup.js';
+import { checkPassword } from './lock.js';
 import { connect, Problem, scrub } from '../shared/connection.js';
 import { inventory } from '../shared/inventory.js';
 import { readList, writeList } from '../shared/list-file.js';
@@ -12,6 +13,8 @@ const HOUR = 3600_000;
 const RETRY = 10 * 60_000;
 const TRIES = 3;
 const EVERY = ['hours', 'day', 'week'];
+/** The name and place a schedule's own password has in the vault. */
+const secret = (id) => [`backup:${id}`, 'backup'];
 
 /** The first moment after `from` that a schedule is due, in this computer's own time. */
 export function nextRun({ every, at, weekday }, from) {
@@ -62,7 +65,22 @@ export class Schedules {
     });
   }
 
-  save({ id, connection, db, folder, every, at, weekday, keep }) {
+  /** With `locked`, its backups are locked with a password that's kept in the vault, because nobody is there to type it. */
+  async save({ password, ...body }) {
+    const next = this.#plan(body);
+    const id = body.id ?? randomUUID();
+    if (body.id) this.#get(id);
+    const { vault } = this.connections;
+    if (next.locked && password) {
+      checkPassword(password);
+      try { await vault.save(...secret(id), password); } catch { throw new Problem('The password couldn\'t be remembered', 'Your computer\'s password store didn\'t answer.', 'A schedule needs it to lock backups by itself. Try again, or turn off the lock.'); }
+    }
+    if (next.locked && !vault.has(secret(id)[0])) throw new Problem('Choose a password for these backups', '', 'Or turn off the lock.');
+    if (!next.locked) vault?.remove(secret(id)[0]);
+    this.#keep(id, next);
+  }
+
+  #plan({ connection, db, folder, every, at, weekday, keep, locked }) {
     const entry = this.connections.list().find((c) => c.id === connection);
     if (!entry) throw new Problem('Choose a saved connection first', '', 'A schedule needs one, so it can connect by itself.');
     if (entry.hasPassword && !entry.remembered) throw new Problem(`The password for ${entry.name} isn't remembered`, 'A schedule has to connect without asking you.', 'Edit the connection and tick "Remember the password".');
@@ -72,15 +90,19 @@ export class Schedules {
     if (keep !== null && !(Number.isInteger(keep) && keep >= 1 && keep <= 1000)) throw new Problem('Choose how many backups to keep');
     const place = String(folder ?? '').trim();
     if (place && (!path.isAbsolute(place) || !fs.existsSync(place))) throw new Problem('That folder doesn\'t exist', place, 'Create it first, or choose another one.');
-    const next = { connection, db: db ? String(db) : null, folder: place, every, at: every === 'hours' ? null : at, weekday: every === 'week' ? weekday : null, keep };
+    const next = { connection, db: db ? String(db) : null, folder: place, every, at: every === 'hours' ? null : at, weekday: every === 'week' ? weekday : null, keep, locked: Boolean(locked) };
     next.next = nextRun(next, this.now());
-    if (id) {
-      const s = this.#get(id);
+    return next;
+  }
+
+  #keep(id, next) {
+    const s = this.list.find((x) => x.id === id);
+    if (s) {
       // Backups of something else don't make way for the new ones. They simply stay.
       if (s.connection !== next.connection || s.db !== next.db) s.files = [];
       Object.assign(s, next, { tries: 0 });
     }
-    else this.list.push({ id: randomUUID(), on: true, last: null, files: [], tries: 0, ...next });
+    else this.list.push({ id, on: true, last: null, files: [], tries: 0, ...next });
     this.#write();
   }
 
@@ -93,6 +115,7 @@ export class Schedules {
   /** Stops it. The backups it made stay where they are. */
   remove(id) {
     if (this.#running?.id === id) this.#running.job?.cancel();
+    this.connections.vault?.remove(secret(id)[0]);
     this.list = this.list.filter((s) => s.id !== id);
     this.#write();
   }
@@ -127,10 +150,14 @@ export class Schedules {
     try {
       uri = await this.connections.open(s.connection);
       link = await this.open(uri);
+      if (s.locked) {
+        run.password = await this.connections.vault.load(...secret(s.id));
+        if (!run.password) throw new Problem('The password for locking this backup can\'t be opened', 'It was remembered on another computer, or by another Windows user.', 'Edit the schedule and type the password again. Older backups still open with it.');
+      }
       const items = (await inventory(link.client)).filter((c) => !s.db || c.db === s.db);
       if (this.#stopped || !this.list.includes(s)) return;
       if (!items.length) throw new Problem(s.db ? `There's no database called ${s.db} on this server` : 'There is nothing to back up', '', s.db ? 'Check the name, or remove this schedule.' : '');
-      run.job = new BackupJob({ link, items, label: `${name}, ${s.db ?? 'all databases'}`, folder: s.folder });
+      run.job = new BackupJob({ link, items, label: `${name}, ${s.db ?? 'all databases'}`, folder: s.folder, password: run.password ?? null });
       run.step = 'saving';
       await run.job.start().done;
       const { status, error, file, bytes, left } = run.job.state;
@@ -166,11 +193,11 @@ export class Schedules {
     const old = s.keep ? s.files.slice(0, -s.keep) : [];
     if (old.length) try {
       run.step = 'checking';
-      await verifyBackup(s.files.at(-1).file);
+      await verifyBackup(s.files.at(-1).file, run.password);
       for (const f of old) {
         if (this.#stopped || !fs.existsSync(f.file)) continue;
         // One that was replaced or changed by somebody is no longer ours to delete.
-        if (f.file.endsWith(EXTENSION) && fs.statSync(f.file).size === f.size) { fs.rmSync(f.file); this.log(`Deleted an old scheduled backup: ${f.file}`); }
+        if (isBackup(f.file) && fs.statSync(f.file).size === f.size) { fs.rmSync(f.file); this.log(`Deleted an old scheduled backup: ${f.file}`); }
         s.files = s.files.filter((x) => x !== f);
       }
     } catch (err) {

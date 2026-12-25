@@ -57,7 +57,7 @@ test('backup, restore, export and swapping work through the web server', async (
     assert.equal(backup.status, 'done', JSON.stringify(backup));
     assert.deepEqual((await call('browse', { folder, files: true })).files.map((f) => f.path), [backup.file]);
     assert.match((await call('browse', { folder: 'nope' })).title, /full path/);
-    assert.deepEqual(await call('backup/inspect', { file: backup.file }), [{ db: 'shop', name: 'users', type: 'collection' }]);
+    assert.deepEqual(await call('backup/inspect', { file: backup.file }), { locked: false, items: [{ db: 'shop', name: 'users', type: 'collection' }] });
     await call('restore', { side: 'target', file: backup.file, rename: { shop: 'copy' } });
     assert.equal((await done()).status, 'done');
     assert.equal(await dst.client.db('copy').collection('users').countDocuments(), 2);
