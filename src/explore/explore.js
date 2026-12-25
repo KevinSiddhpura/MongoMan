@@ -86,13 +86,16 @@ function show(raw, { whole = false, change = true } = {}) {
 }
 export const bytes = (d) => Buffer.from(d.buffer, d.byteOffset, d.byteLength);
 
+/** By one field, or by whatever was written. Null leaves the order to MongoDB. */
+const sortOf = (q) => (q.sortText?.trim() ? readObject(q.sortText, 'The sort order') : q.sort ? { [String(q.sort)]: q.down ? -1 : 1 } : null);
+
 export async function find(link, q) {
   const coll = at(link, q);
   const filter = toFilter(q);
   const only = readObject(q.fields, 'The list of fields');
   const partial = keysOf(only).length > 0;
   const limit = number(q.limit, 20, 100) || 20;
-  const sort = q.sortText?.trim() ? readObject(q.sortText, 'The sort order') : q.sort ? { [String(q.sort)]: q.down ? -1 : 1 } : null;
+  const sort = sortOf(q);
   return plainly(async () => {
     const start = Date.now();
     const cursor = coll.find(filter, { raw: true, maxTimeMS: LONG, skip: number(q.skip, 0, 1e9), limit: limit + 1, batchSize: limit + 1, ...(partial ? { projection: only } : {}), ...(sort ? { sort, allowDiskUse: true } : {}) });
@@ -117,7 +120,7 @@ export const count = (link, q) => plainly(async () => {
 
 /** How MongoDB ran a search: which index it used, and how much it had to read. */
 export const explain = (link, q) => plainly(async () => {
-  const sort = q.sortText?.trim() ? readObject(q.sortText, 'The sort order') : q.sort ? { [String(q.sort)]: q.down ? -1 : 1 } : undefined;
+  const sort = sortOf(q);
   const plan = await at(link, q).find(toFilter(q), { maxTimeMS: LONG, limit: number(q.limit, 20, 100) || 20, skip: number(q.skip, 0, 1e9), ...(sort ? { sort } : {}) }).explain('executionStats');
   const indexes = new Set();
   let scan = false;

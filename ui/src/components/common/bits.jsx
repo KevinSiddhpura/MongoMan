@@ -118,6 +118,11 @@ export function Choices({ label, value, onChange, options, className }) {
   );
 }
 
+/** A name in a table that opens what it's about. */
+export const NameButton = (props) => <button type="button" className="min-h-8 text-left font-medium break-all underline decoration-border underline-offset-4 hover:decoration-foreground" {...props} />;
+/** A small bar under a number, for how much of the whole it is. */
+export const ShareBar = ({ share, className }) => <span aria-hidden="true" className={cn('mt-1 block h-1 w-20 bg-muted', className)}><span className="block h-full bg-from" style={{ width: `${Math.max(share * 100, share ? 2 : 0)}%` }} /></span>;
+
 export function Figures({ items }) {
   return (
     <dl className="cells border" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 11rem), 1fr))' }}>

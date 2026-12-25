@@ -23,6 +23,16 @@ export function single(v) {
   if (typeof v === 'boolean') return ['flag', String(v)];
   return Array.isArray(v) ? null : special(v);
 }
+/** What a value is sorted by. Lists and objects go by how much is in them. */
+export function sortValue(v) {
+  if (v == null || typeof v !== 'object') return v;
+  const [kind, text] = single(v) ?? [];
+  if (!kind) return Object.keys(v).length;
+  if (kind === 'date') { const at = v.$date; return new Date(typeof at === 'string' ? at : Number(at.$numberLong)); }
+  if (kind !== 'number') return text;
+  // A long number keeps every digit.
+  return /^-?\d+$/.test(text) && !Number.isSafeInteger(Number(text)) ? BigInt(text) : Number(text);
+}
 const COLOUR = { text: '', number: 'text-to', flag: 'text-violet', id: 'text-muted-foreground', date: 'text-good', other: 'text-muted-foreground' };
 export const describe = (v) => (Array.isArray(v) ? `List of ${num(v.length)}` : `${num(Object.keys(v).length)} ${Object.keys(v).length === 1 ? 'field' : 'fields'}`);
 

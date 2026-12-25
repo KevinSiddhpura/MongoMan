@@ -3,6 +3,7 @@ import { ArrowLeftRight, Check } from 'lucide-react';
 import { api, forgetSource, get, set, showError, tell, useApp } from '@/lib/store';
 import { num, plural } from '@/lib/format';
 import { Act, Bar, Chip, Choices, ErrorNote, Field, Intro, Note, Row, Section, Tag, Todo } from '@/components/common/bits';
+import { SortHead, useSort } from '@/components/common/sort';
 import { Waiting } from '@/components/common/pixels';
 import { ServerCard } from '@/components/connections/server';
 import { Button } from '@/components/ui/button';
@@ -21,15 +22,16 @@ const renames = ({ job, rename }) => Object.fromEntries((job ? job.items.map((i)
 
 function People({ list, ticked, onTicked }) {
   const free = list.users.filter((u) => !u.there);
+  const [rows, sort] = useSort(list.users, { user: (u) => u.user, db: (u) => u.db, roles: (u) => u.roles.map(says).join(', '), there: (u) => (u.there ? 'Already there' : 'Not yet') });
   const all = free.length > 0 && free.every((u) => ticked.has(u.id));
   const flip = (id, on) => { const next = new Set(ticked); if (on) next.add(id); else next.delete(id); onTicked(next); };
   return (
     <Table>
       <TableHeader><TableRow>
         <TableHead className="w-14"><span className="flex min-h-9 items-center"><Checkbox aria-label="Copy every user" disabled={!free.length} checked={all || (ticked.size > 0 && 'indeterminate')} onCheckedChange={() => onTicked(new Set(all ? [] : free.map((u) => u.id)))} /></span></TableHead>
-        <TableHead>User</TableHead><TableHead>Login database</TableHead><TableHead>May do</TableHead><TableHead>On the target</TableHead>
+        <SortHead sort={sort} by="user">User</SortHead><SortHead sort={sort} by="db">Login database</SortHead><SortHead sort={sort} by="roles">May do</SortHead><SortHead sort={sort} by="there">On the target</SortHead>
       </TableRow></TableHeader>
-      <TableBody>{list.users.map((u) => (
+      <TableBody>{rows.map((u) => (
         <TableRow key={u.id}>
           <TableCell><span className="flex min-h-9 items-center"><Checkbox aria-label={`Copy ${u.user}`} disabled={u.there} checked={ticked.has(u.id)} onCheckedChange={(v) => flip(u.id, v === true)} /></span></TableCell>
           <TableCell className="min-w-36 font-medium break-words whitespace-normal">{u.user}</TableCell>

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { api, ask, say, tell } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
-import { Act, Chip, ErrorNote, Field, Note, Row } from '@/components/common/bits';
+import { Act, Chip, ErrorNote, Field, Note, Row, ShareBar } from '@/components/common/bits';
+import { SortHead, useSort } from '@/components/common/sort';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Code, Doc, DocTable } from './documents';
+import { Code, Doc, ResultTable } from './documents';
 import { SearchBar, useSearches } from './searches';
 import { Segments } from '@/components/connections/server';
 
@@ -22,8 +23,10 @@ function useLoad(path, where) {
 // ---------- fields ----------
 const percent = (n) => (n >= 0.995 ? '100%' : n < 0.01 ? 'Under 1%' : `${Math.round(n * 100)}%`);
 const short = (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) ? v.slice(0, 10) : typeof v === 'number' ? num(v) : v);
+const kinds = (f) => f.kinds.map((k) => k.kind).join(', ');
 export function Fields({ where }) {
   const [{ data, error }] = useLoad('explore/fields', where);
+  const [fields, sort] = useSort(data?.fields ?? [], { path: (f) => f.path, share: (f) => f.share, kinds: (f) => kinds(f), values: (f) => f.low ?? f.top[0]?.value });
   return (
     <div className="grid gap-5 px-5 py-5">
       <ErrorNote error={error} />
@@ -31,12 +34,12 @@ export function Fields({ where }) {
       {data && (data.sampled === 0 ? <p>This collection is empty.</p> : <>
         <p className="text-muted-foreground">Based on {plural(data.sampled, 'document')}, picked at random.</p>
         <Table>
-          <TableHeader><TableRow><TableHead>Field</TableHead><TableHead>Filled in</TableHead><TableHead>Holds</TableHead><TableHead>Values</TableHead></TableRow></TableHeader>
-          <TableBody>{data.fields.map((f) => (
+          <TableHeader><TableRow><SortHead sort={sort} by="path">Field</SortHead><SortHead sort={sort} by="share">Filled in</SortHead><SortHead sort={sort} by="kinds">Holds</SortHead><SortHead sort={sort} by="values">Values</SortHead></TableRow></TableHeader>
+          <TableBody>{fields.map((f) => (
             <TableRow key={f.path} className="align-top">
               <TableCell className="font-medium break-all whitespace-normal align-top">{f.path}</TableCell>
-              <TableCell className="align-top"><span className="tabular-nums">{percent(f.share)}</span><span aria-hidden="true" className="mt-1 block h-1 w-20 bg-muted"><span className="block h-full bg-from" style={{ width: `${f.share * 100}%` }} /></span></TableCell>
-              <TableCell className="align-top whitespace-normal">{f.kinds.map((k) => k.kind).join(', ')}{f.kinds.length > 1 && <span className="block text-sm text-warn">Mixed types</span>}</TableCell>
+              <TableCell className="align-top"><span className="tabular-nums">{percent(f.share)}</span><ShareBar share={f.share} /></TableCell>
+              <TableCell className="align-top whitespace-normal">{kinds(f)}{f.kinds.length > 1 && <span className="block text-sm text-warn">Mixed types</span>}</TableCell>
               <TableCell className="align-top whitespace-normal">{f.low != null && <span className="block">{short(f.low)} to {short(f.high)}</span>}
                 {f.top.length > 0 ? <ul className="flex flex-wrap gap-x-4 gap-y-1">{f.top.map((t) => <li key={t.value} className="break-all">{t.value === '' ? 'Empty text' : short(t.value)} <span className="text-sm text-muted-foreground tabular-nums">{num(t.n)}</span></li>)}</ul> : f.unique ? <span className="text-muted-foreground">All different</span> : null}</TableCell>
             </TableRow>))}</TableBody>
@@ -49,6 +52,7 @@ export function Fields({ where }) {
 const KIND = { up: 'low to high', down: 'high to low' };
 export function Indexes({ where, canChange, unlocked }) {
   const [{ data, error }, load] = useLoad('explore/indexes', where);
+  const [rows, sort] = useSort(data ?? [], { name: (ix) => ix.name, fields: (ix) => ix.fields.map((f) => f.field).join(', '), used: (ix) => ix.used, size: (ix) => ix.size || null });
   const [adding, setAdding] = useState(false);
   const change = canChange && unlocked;
   const remove = (ix) => ask(`Remove the index ${ix.name}?`, 'Your documents stay. Searches that use this index get slower.', 'Remove', async () => { await api('explore/index/remove', { ...where, index: ix.name }); tell('Index removed'); load(); }, true);
@@ -58,8 +62,8 @@ export function Indexes({ where, canChange, unlocked }) {
       <ErrorNote error={error} />
       {!data && !error && <Waiting>Loading indexes…</Waiting>}
       {data && <Table>
-        <TableHeader><TableRow><TableHead>Index</TableHead><TableHead>Fields</TableHead><TableHead className="text-right">Used</TableHead><TableHead className="text-right">Size</TableHead>{change && <TableHead><span className="sr-only">Remove</span></TableHead>}</TableRow></TableHeader>
-        <TableBody>{data.map((ix) => (
+        <TableHeader><TableRow><SortHead sort={sort} by="name">Index</SortHead><SortHead sort={sort} by="fields">Fields</SortHead><SortHead sort={sort} by="used" right>Used</SortHead><SortHead sort={sort} by="size" right>Size</SortHead>{change && <TableHead><span className="sr-only">Remove</span></TableHead>}</TableRow></TableHeader>
+        <TableBody>{rows.map((ix) => (
           <TableRow key={ix.name}>
             <TableCell className="whitespace-normal"><span className="font-medium break-all">{ix.name}</span><span className="mt-1 flex flex-wrap gap-2 empty:hidden">{ix.unique && <Chip>No duplicates</Chip>}{ix.expires != null && <Chip>Expires after {ix.expires >= 86400 ? plural(Math.round(ix.expires / 86400), 'day') : plural(ix.expires, 'second')}</Chip>}{ix.sparse && <Chip>Sparse</Chip>}{ix.partial && <Chip>Partial</Chip>}{ix.hidden && <Chip>Hidden</Chip>}</span></TableCell>
             <TableCell className="whitespace-normal">{ix.fields.map((f) => <span key={f.field} className="block break-all">{f.field} <span className="text-sm text-muted-foreground">{KIND[f.kind] ?? f.kind}</span></span>)}</TableCell>
@@ -140,7 +144,7 @@ export function Aggregation({ where, steps, setSteps }) {
       <Row className="px-5"><Act busy="Running…" onAct={() => run()}>Run</Act><Button variant="outline" onClick={() => setSteps([...steps, step('$match')])}><Plus aria-hidden="true" />Add a step</Button></Row>
       {error && <div className="px-5"><ErrorNote error={error} /></div>}
       {result && <div className="border-t"><div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4"><p role="status">{result.more ? 'The first 50 results' : plural(result.docs.length, 'result')}<span className="text-muted-foreground">, in {num(result.ms)} ms</span></p><Segments label="Show results as" value={view} onChange={setView} options={[['table', 'Table'], ['list', 'List']]} /></div>
-        {!result.docs.length ? <div className="p-5"><Note title="No documents came out of the last step" /></div> : view === 'table' ? <DocTable docs={result.docs} /> : <ul className="mt-4 border-t">{result.docs.map((d, i) => <Doc key={i} n={i + 1} doc={d} where={where} />)}</ul>}</div>}
+        {!result.docs.length ? <div className="p-5"><Note title="No documents came out of the last step" /></div> : view === 'table' ? <ResultTable docs={result.docs} /> : <ul className="mt-4 border-t">{result.docs.map((d, i) => <Doc key={i} n={i + 1} doc={d} where={where} />)}</ul>}</div>}
     </div>
     </>
   );

@@ -4,6 +4,7 @@ import { ACTIVE, api, ask, get, go, goStep, jobProgress, poll, resume, set, show
 import { duration, ns, num, plural, sum } from '@/lib/format';
 import { Act, Bar, Choices, ErrorNote, Field, Figures, Intro, Note, ReportLinks, Row, Section, Tag, Todo, useWide } from '@/components/common/bits';
 import { Collections } from '@/components/common/collections';
+import { SortHead, useSort } from '@/components/common/sort';
 import { StepIndex } from '@/components/common/frame';
 import { ServerCard } from '@/components/connections/server';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -13,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { copyRows, Meter, Now, ProgressTree, verifyPercent, verifyRows } from '@/components/tasks/progress-tree';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 
 const STEPS = [['connect', 'Connect'], ['check', 'Check'], ['choose', 'Choose'], ['copy', 'Copy'], ['verify', 'Verify']];
 const Fold = ({ title, children, open }) => <Accordion type="single" collapsible defaultValue={open ? 'x' : undefined} className="border-y"><AccordionItem value="x"><AccordionTrigger>{title}</AccordionTrigger><AccordionContent className="grid gap-5 px-1 pt-1">{children}</AccordionContent></AccordionItem></Accordion>;
@@ -204,6 +205,8 @@ function Verify() {
   const seen = Math.floor(sum(rows, (x) => x.done));
   const r = v?.status === 'done' ? v.report : null;
   const bad = r?.results.filter((x) => x.problems.length) ?? [];
+  // What needs a look comes first.
+  const [results, sort] = useSort([...bad, ...(r?.results.filter((x) => !x.problems.length) ?? [])], { to: (x) => x.to, source: (x) => x.sourceCount, target: (x) => x.targetCount, problems: (x) => x.problems.length });
   const buttons = <Row><Act variant={r ? 'outline' : 'default'} onError={showError} onAct={run('full')}>Compare every document</Act><Act variant="outline" onError={showError} onAct={run('quick')}>Quick check</Act></Row>;
   return (
     <>
@@ -218,8 +221,8 @@ function Verify() {
           {r.ok ? <Note kind="good" title={r.mode === 'full' ? 'Every document, index and setting is the same' : 'Counts, indexes, settings and sampled documents are the same'} />
             : <Note kind="bad" title={`${plural(bad.length, 'collection')} with differences`} detail="If your app wrote to either side after the copy, some differences are expected." fix="Look at the list. To copy a collection again, start another move, select only that collection and choose Replace." />}
           {r.notCopied.length > 0 && <Note title="Also on the source, but not part of this move" detail={r.notCopied.join(', ')} />}
-          <Table><TableHeader><TableRow><TableHead>Collection</TableHead><TableHead className="text-right"><Tag side="source">From</Tag></TableHead><TableHead className="text-right"><Tag side="target">To</Tag></TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
-            <TableBody>{[...bad, ...r.results.filter((x) => !x.problems.length)].map((x) => <TableRow key={x.to}><TableCell className="break-all whitespace-normal">{x.to}</TableCell><TableCell className="text-right tabular-nums">{num(x.sourceCount)}</TableCell><TableCell className="text-right tabular-nums">{num(x.targetCount)}</TableCell>
+          <Table><TableHeader><TableRow><SortHead sort={sort} by="to">Collection</SortHead><SortHead sort={sort} by="source" right><Tag side="source">From</Tag></SortHead><SortHead sort={sort} by="target" right><Tag side="target">To</Tag></SortHead><SortHead sort={sort} by="problems">Result</SortHead></TableRow></TableHeader>
+            <TableBody>{results.map((x) => <TableRow key={x.to}><TableCell className="break-all whitespace-normal">{x.to}</TableCell><TableCell className="text-right tabular-nums">{num(x.sourceCount)}</TableCell><TableCell className="text-right tabular-nums">{num(x.targetCount)}</TableCell>
               <TableCell className="whitespace-normal">{!x.problems.length ? <span className="flex items-center gap-2"><Check className="size-4 text-good" aria-hidden="true" />Match</span> : <div className="grid gap-2">{x.problems.map((t) => <span key={t}>{t}</span>)}{x.hint && <span className="text-sm text-muted-foreground">{x.hint}</span>}{x.examples.length > 0 && <Fold title="Show examples"><ul className="text-sm">{x.examples.map((e) => <li key={e.kind + e.id} className="break-all">{e.kind}: {e.id}</li>)}</ul></Fold>}</div>}</TableCell></TableRow>)}</TableBody></Table>
           <ReportLinks id={job.id} />
         </>}

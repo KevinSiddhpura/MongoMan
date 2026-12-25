@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, CopyPlus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api, ask, say, tell, showError } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { Act, ErrorNote, Note, Row } from '@/components/common/bits';
+import { SortHead } from '@/components/common/sort';
+import { nextSort, sorted } from '@/lib/sort';
 import { Segments } from '@/components/connections/server';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
@@ -14,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { BulkDialog, BulkPanel } from './bulk';
 import { inWords, isEmpty, NO_VALUE, OPS, SearchBar, useSearches } from './searches';
-import { describe, Lines, names, single } from './value';
+import { describe, Lines, names, single, sortValue } from './value';
 
 const line = () => ({ key: Math.random(), field: '', op: 'is', value: '' });
 export const blank = () => ({ mode: 'form', rules: [line()], any: 'all', filter: '', fields: '', sort: '', down: 'up', sortText: '', limit: '20', skip: 0 });
@@ -23,6 +25,15 @@ const refill = (query, limit) => { const q = { ...blank(), ...query, limit }; re
 const toQuery = (q) => ({ ...(q.mode === 'form' ? { rules: q.rules, any: q.any === 'any', sort: q.sort.trim(), down: q.down === 'down' } : { filter: q.filter, fields: q.fields, sortText: q.sortText }), limit: q.limit, skip: q.skip });
 /** Only what decides which documents match, without the order or the page. */
 const justSearch = (q) => { const { rules, any, filter } = toQuery(q); return { rules, any, filter }; };
+/** The column a search is sorted by, or null when it's something a single column can't show. */
+function sortOf(q) {
+  if (q.mode === 'form') return q.sort.trim() ? { key: q.sort.trim(), down: q.down === 'down' } : null;
+  const [, quoted, plain, way] = q.sortText.trim().match(/^\{\s*(?:("(?:[^"\\]|\\.)*")|(\w+))\s*:\s*(-?1)\s*,?\s*\}$/) ?? [];
+  try { return way ? { key: plain ?? JSON.parse(quoted), down: way === '-1' } : null; } catch { return null; }
+}
+const withSort = (q, next) => ({ ...q, skip: 0, ...(q.mode === 'form' ? { sort: next?.key ?? '', down: next?.down ? 'down' : 'up' } : { sortText: next ? `{ ${/^[a-z_]\w*$/i.test(next.key) ? next.key : JSON.stringify(next.key)}: ${next.down ? -1 : 1} }` : '' }) });
+/** MongoDB reads a dot as "inside of", and $ as a command, so it can't sort by a field with such a name. */
+const canSort = (field) => field !== '' && !field.includes('.') && !field.startsWith('$') && field === field.trim();
 const found = (q) => { const only = { ...q, sort: '', sortText: '', fields: '' }; return isEmpty('find', only) ? null : inWords('find', only); };
 export const Code = ({ label, hint, ...props }) => { const id = useId(); return <div className="grid content-start gap-2"><Label htmlFor={id} className="text-base">{label}</Label><Textarea id={id} spellCheck={false} autoComplete="off" className="font-mono text-sm" aria-describedby={hint ? `${id}-hint` : undefined} {...props} />{hint && <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p>}</div>; };
 
@@ -92,11 +103,22 @@ export function Doc({ doc, where, onChange, onEdit, onCopy, onDelete, canChange,
     </li>
   );
 }
-export function DocTable({ docs }) {
-  const rows = docs.filter((d) => d.text).map((d) => JSON.parse(d.text));
-  const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))].slice(0, 40);
+const rowsOf = (docs) => docs.filter((d) => d.text).map((d) => JSON.parse(d.text));
+/** Documents as a table. The columns stay where they are when the order changes, and so does the one it's sorted by. */
+function DocTable({ rows, sort, sortable = () => true }) {
+  const order = useRef([]);
+  const here = new Set(rows.flatMap((r) => Object.keys(r)));
+  if (sort.now && sortable(sort.now.key)) here.add(sort.now.key);
+  const columns = [...new Set([...order.current, ...here])].filter((c) => here.has(c)).slice(0, 40);
+  useEffect(() => { order.current = columns; });
   const cell = (v) => { if (v === undefined) return ''; const one = single(v); return one ? one[1].slice(0, 120) : describe(v); };
-  return <div className="px-5 py-4"><Table><TableHeader><TableRow>{columns.map((c) => <TableHead key={c}>{c}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i}>{columns.map((c) => <TableCell key={c} className={`max-w-80 truncate ${single(r[c] ?? null)?.[0] === 'number' ? 'tabular-nums' : ''}`}>{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+  return <div className="px-5 py-4"><Table><TableHeader><TableRow>{columns.map((c) => (sortable(c) ? <SortHead key={c} sort={sort} by={c}>{c}</SortHead> : <TableHead key={c}>{c}</TableHead>))}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i}>{columns.map((c) => <TableCell key={c} className={`max-w-80 truncate ${single(r[c] ?? null)?.[0] === 'number' ? 'tabular-nums' : ''}`}>{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+}
+/** Results that are all here already, so they're sorted here too. */
+export function ResultTable({ docs }) {
+  const all = useMemo(() => rowsOf(docs), [docs]);
+  const [now, setNow] = useState(null);
+  return <DocTable rows={now ? sorted(all, (r) => sortValue(r[now.key]), now.down) : all} sort={{ now, press: (key) => setNow(nextSort(now, key)) }} />;
 }
 
 export function Documents({ where, type, canChange, unlocked, q, setQ, onMany }) {
@@ -125,7 +147,10 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
   const { docs, more, ms, error, busy } = state;
   const refresh = () => load(used.current);
   const page = (step) => { load({ ...used.current, skip: Math.max(0, used.current.skip + step * Number(used.current.limit)) }, false); top.current?.scrollIntoView({ block: 'nearest' }); };
-  const parsed = docs?.filter((d) => d.text).map((d) => JSON.parse(d.text)) ?? [];
+  const parsed = useMemo(() => rowsOf(docs ?? []), [docs]);
+  // Sorts everything that matches, not only this page. What's typed but not searched for yet stays typed.
+  const order = sortOf(used.current);
+  const sort = { now: order, press: (key) => { const next = nextSort(order, key); load(withSort(used.current, next), false); setQ(withSort(q, next)); } };
   const change = canChange && unlocked;
   const actions = {
     onEdit: (d) => setEditor({ title: 'Edit document', about: 'Your change is saved on the server when you press Save.', action: 'Save', start: d.text, onSave: async (text) => { const saved = await api('explore/replace', { ...where, id: d.id, version: d.version, text }); setState((s) => ({ ...s, docs: s.docs.map((x) => (x.id === d.id ? saved : x)) })); setEditor(null); tell('Document saved'); } }),
@@ -150,7 +175,7 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
       {plan && <div className="border-b px-5 py-4"><Note kind={plan.scan && plan.read > 1000 ? 'warn' : 'good'} title={plan.scan ? 'This search reads the whole collection' : `This search uses the index ${plan.indexes.join(', ')}`} detail={`MongoDB read ${plural(plan.read, 'document')} to find ${num(plan.found)}, in ${num(plan.ms)} ms.`} fix={plan.scan && plan.read > 1000 ? 'If you search like this often, add an index for these fields under Indexes.' : undefined} /></div>}
       {error && <div className="px-5 py-5"><ErrorNote error={error} /></div>}
       {!docs && !error && <Waiting>{null}</Waiting>}
-      {docs && (view === 'table' ? docs.length > 0 && <DocTable docs={docs} /> : <ul>{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
+      {docs && (view === 'table' ? docs.length > 0 && <DocTable rows={parsed} sort={sort} sortable={canSort} /> : <ul>{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
       {docs && (more || state.skip > 0) && <Row className="px-5 py-5"><Button variant="outline" disabled={!state.skip || busy} onClick={() => page(-1)}><ChevronLeft aria-hidden="true" />Previous</Button><Button variant="outline" disabled={!more || busy} onClick={() => page(1)}>Next<ChevronRight aria-hidden="true" /></Button>
         <NativeSelect aria-label="Documents per page" value={used.current.limit} onChange={(e) => load({ ...used.current, limit: e.target.value, skip: 0 }, false)}>{['20', '50', '100'].map((v) => <NativeSelectOption key={v} value={v}>{v} per page</NativeSelectOption>)}</NativeSelect></Row>}
       {bulk && <BulkDialog action={bulk} where={where} search={justSearch(used.current)} words={found(used.current)} known={names(parsed)} onClose={() => setBulk(null)} />}

@@ -1,11 +1,12 @@
 import { api, go, poll, set, showError, TASK, taskProgress, useApp } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { Act, Bar, ErrorNote, Figures, Intro, Note, Section } from '@/components/common/bits';
+import { SortHead, useSort } from '@/components/common/sort';
 import { Working } from '@/components/common/pixels';
 import { openAt } from '@/lib/places';
 import { Button } from '@/components/ui/button';
 import { Meter } from '@/components/tasks/progress-tree';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 
 const PHASE = { waiting: 'Waiting', reading: 'Reading fields', running: 'Working', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', skipped: 'Skipped' };
 
@@ -27,6 +28,7 @@ export function TaskPanel() {
   const { task, desktop } = app;
   const p = taskProgress(task);
   const words = TASK[task.kind];
+  const [rows, sort] = useSort(task.items, { ns: (i) => i.ns, done: (i) => (i.type === 'view' && !i.done ? null : i.done), phase: (i) => PHASE[i.phase] });
   const running = task.status === 'running';
   // A backup is one file, so it's there or it isn't. An export can have worked for some collections.
   const saved = task.kind === 'backup' ? task.status === 'done' : task.kind === 'export' && task.items.some((i) => i.phase === 'done');
@@ -40,8 +42,8 @@ export function TaskPanel() {
         {task.left?.length > 0 && <Note kind="warn" title="Time-series collections aren't in this backup" detail={task.left.join(', ')} fix="Export them as JSON instead." />}
         {task.kind === 'import' ? <Imported task={task} /> : <><Figures items={[['Documents', num(p.done)], ['Collections', num(task.items.length)], task.kind !== 'restore' && ['File size', size(task.bytes ?? task.items.reduce((n, i) => n + i.bytes, 0))]]} />
         <Table>
-          <TableHeader><TableRow><TableHead>Collection</TableHead><TableHead className="text-right">Documents</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-          <TableBody>{task.items.map((i) => (
+          <TableHeader><TableRow><SortHead sort={sort} by="ns">Collection</SortHead><SortHead sort={sort} by="done" right>Documents</SortHead><SortHead sort={sort} by="phase">Status</SortHead></TableRow></TableHeader>
+          <TableBody>{rows.map((i) => (
             <TableRow key={i.ns}><TableCell className="break-all whitespace-normal">{i.ns}{i.file && <span className="block text-sm text-muted-foreground">{i.file}</span>}</TableCell><TableCell className="text-right tabular-nums">{i.type === 'view' && !i.done ? 'View' : num(i.done)}</TableCell>
               <TableCell className="whitespace-normal">{PHASE[i.phase]}{(i.error || i.note) && <span className={`block text-sm ${i.error ? 'text-destructive' : 'text-muted-foreground'}`}>{i.error ?? i.note}</span>}</TableCell></TableRow>
           ))}</TableBody>
