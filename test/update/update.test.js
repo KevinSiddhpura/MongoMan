@@ -89,12 +89,13 @@ test('it looks for a new version, waits until nothing is running, and then resta
   const u = new Updater({ root, dataDir: tempDir(), feed, files, working: () => work, restart: async () => { restarted++; } });
   assert.throws(() => u.start(), /no new version/);
   await u.check();
-  assert.equal(u.view().latest.version, '1.1.0');
+  assert.deepEqual([u.view().latest.version, u.view().latest.news], ['1.1.0', ['Something new']]);
+  assert.equal(u.view().busy, 'a backup', 'known before the update starts');
   assert.equal(asked[0].headers['user-agent'], 'MongoMan');
   assert.ok(!Object.values(asked[0].headers).some((v) => /kevin|@/i.test(v)), 'nothing personal is sent');
   u.start(); u.start();
   await waitFor(() => u.view().work?.phase === 'waiting', 'the download', 5000);
-  assert.equal(u.view().work.waitingFor, 'a backup');
+  assert.deepEqual([u.view().work.waitingFor, u.view().busy], ['a backup', 'a backup']);
   assert.equal(restarted, 0);
   work = null;
   await u.done;
@@ -164,4 +165,23 @@ test('looking can be turned off, and a copy that somebody develops in is left al
   fs.mkdirSync(path.join(root, '.git'));
   assert.equal(u.view().canInstall, false);
   assert.throws(() => u.start(), /can't update itself/);
+});
+
+test('a version that was put off stays quiet, also after a restart, until there is a newer one', async () => {
+  const [root, dataDir] = [home(), tempDir()];
+  const first = await release('1.1.0', tiny('1.1.0'));
+  const make = (r) => new Updater({ root, dataDir, feed: r.feed, files: r.files, working: () => 'something small', restart: async () => {} });
+  const u = make(first);
+  u.later(); // Nothing to put off yet.
+  await u.check();
+  assert.deepEqual([u.view().later, u.view().busy], [false, null], 'something small isn\'t worth telling');
+  u.later();
+  assert.equal(u.view().later, true);
+  u.turn(false); u.turn(true);
+  const again = make(first);
+  await again.check();
+  assert.deepEqual([again.view().later, again.view().on, again.view().latest.version], [true, true, '1.1.0']);
+  const next = make(await release('1.2.0', tiny('1.2.0'), { notes: null }));
+  await next.check();
+  assert.deepEqual([next.view().later, next.view().latest.news], [false, []]);
 });
