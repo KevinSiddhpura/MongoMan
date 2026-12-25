@@ -38,7 +38,7 @@ export function Overview({ items, info, db, action, onDb, onPick }) {
   const biggest = [...items].filter((i) => i.type !== 'view').sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, 5);
   const total = sum(list, (i) => i.size);
   return (
-    <div className="grid gap-8 py-8 px-8">
+    <div className="grid gap-5 px-6 py-5">
       <div className="grid justify-items-start gap-2">
         {db && <Button variant="link" onClick={() => onDb(null)}><ArrowLeft aria-hidden="true" />All databases</Button>}
         <div className="flex w-full flex-wrap items-center justify-between gap-3"><h2 className="display text-3xl break-all">{db ?? info.label}</h2>{action}</div>

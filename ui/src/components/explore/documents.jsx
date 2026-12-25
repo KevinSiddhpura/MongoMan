@@ -38,11 +38,18 @@ const found = (q) => { const only = { ...q, sort: '', sortText: '', fields: '' }
 
 function Search({ q, edit, known, onSearch }) {
   const list = useId();
+  const form = q.mode === 'form';
+  const buttons = (
+    <Row className="ml-auto">
+      <Button type="button" variant="link" className="mr-2" onClick={() => edit({ mode: form ? 'code' : 'form' })}>{form ? 'Write a MongoDB filter instead' : 'Use the simple search'}</Button>
+      <Button type="button" variant="outline" onClick={() => onSearch({ ...blank(), mode: q.mode, limit: q.limit })}>Clear</Button><Button type="submit">Search</Button>
+    </Row>
+  );
   const rule = (i, patch) => edit({ rules: q.rules.map((r, n) => (n === i ? { ...r, ...patch } : r)) });
   return (
-    <form className="grid gap-4 border-b px-5 py-5" onSubmit={(e) => { e.preventDefault(); onSearch(); }} aria-label="Search">
+    <form className="grid gap-3 border-b px-5 py-4" onSubmit={(e) => { e.preventDefault(); onSearch(); }} aria-label="Search">
       <datalist id={list}>{known.map((k) => <option key={k} value={k} />)}</datalist>
-      {q.mode === 'form' ? <>
+      {form ? <>
         <ul className="grid gap-3">{q.rules.map((r, i) => (
           <li key={r.key} role="group" aria-label={`Condition ${i + 1}`} className="flex flex-wrap items-center gap-2">
             <Input list={list} className="w-52 flex-none" aria-label="Field" placeholder="Field, such as city" autoComplete="off" spellCheck={false} value={r.field} onChange={(e) => rule(i, { field: e.target.value })} />
@@ -55,10 +62,10 @@ function Search({ q, edit, known, onSearch }) {
           {q.rules.length > 1 && <Segments label="Which conditions must match" value={q.any} onChange={(any) => edit({ any })} options={[['all', 'Match all'], ['any', 'Match any']]} />}
           <div className="flex flex-wrap items-center gap-2"><Label htmlFor={`${list}-sort`}>Sort by</Label><Input id={`${list}-sort`} list={list} className="w-40" placeholder="Any order" autoComplete="off" value={q.sort} onChange={(e) => edit({ sort: e.target.value })} />
             <NativeSelect aria-label="Sort direction" value={q.down} onChange={(e) => edit({ down: e.target.value })}><NativeSelectOption value="up">Low to high</NativeSelectOption><NativeSelectOption value="down">High to low</NativeSelectOption></NativeSelect></div>
+          {buttons}
         </Row>
       </> : <div className="grid gap-4 grid-cols-3"><Code label="Filter" placeholder={'{ total: { $gt: 100 } }'} value={q.filter} onChange={(e) => edit({ filter: e.target.value })} /><Code label="Sort" placeholder="{ total: -1 }" value={q.sortText} onChange={(e) => edit({ sortText: e.target.value })} /><Code label="Only these fields" placeholder="{ name: 1 }" value={q.fields} onChange={(e) => edit({ fields: e.target.value })} /></div>}
-      <Row><Button type="submit">Search</Button><Button type="button" variant="outline" onClick={() => onSearch({ ...blank(), mode: q.mode, limit: q.limit })}>Clear</Button>
-        <Button type="button" variant="link" className="ml-auto" onClick={() => edit({ mode: q.mode === 'form' ? 'code' : 'form' })}>{q.mode === 'form' ? 'Write a MongoDB filter instead' : 'Use the simple search'}</Button></Row>
+      {!form && <Row>{buttons}</Row>}
     </form>
   );
 }
@@ -177,7 +184,7 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
       <Search q={q} edit={(patch) => setQ({ ...q, ...patch })} known={names(parsed)} onSearch={(fresh) => load({ ...(fresh ?? q), skip: 0 }, true, true)} />
       <SearchBar kind="find" query={q} searches={searches} onRun={(query) => load(refill(query, q.limit), true, true)} />
       <BulkPanel where={where} onDone={() => { load({ ...used.current, skip: 0 }); onMany(); }} />
-      <div ref={top} className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
+      <div ref={top} className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-2">
         <p role="status">{error ? 'Nothing to show' : !docs || busy ? 'Searching…' : !docs.length ? 'No documents found' : <>{num(state.skip + 1)} to {num(state.skip + docs.length)}{total != null && <> of {num(Math.max(total, state.skip + docs.length))}</>}<span className="text-muted-foreground">, in {num(ms)} ms</span></>}</p>
         <Row>
           {change && undoable.count > 0 && <Act size="sm" variant="outline" busy="Undoing…" onError={showError} onAct={undo}><Undo2 aria-hidden="true" />{undoable.last === 'edit' ? 'Undo the last edit' : 'Undo the last deletion'}</Act>}

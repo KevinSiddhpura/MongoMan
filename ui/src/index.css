@@ -15,7 +15,7 @@
   --destructive: #b3261e; --good: #0f6b39; --warn: #7d4e00; --from: #8f4700; --to: #1659c4; --on-badge: #ffffff;
   --violet: #6636cf; --rose: #b01c5c; --teal: #0a6172;
   --body-font: 'Inter Variable', system-ui, sans-serif; --label-font: 'Geist Mono Variable', ui-monospace, monospace; --display-font: 'Archivo Variable', system-ui, sans-serif;
-  --caps: uppercase; --caps-spacing: .09em; --control: 3rem; --focus: 2px;
+  --caps: uppercase; --caps-spacing: .09em; --control: 2.75rem; --focus: 2px;
 }
 .dark {
   color-scheme: dark;
@@ -68,9 +68,24 @@
 @utility tile { display: grid; flex-shrink: 0; place-items: center; border-radius: 22%; color: var(--on-badge); }
 @utility cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1px; & > * { box-shadow: 0 0 0 1px var(--border), var(--mark, 0 0 #0000); } }
 
-/* A ruled frame around the page, with room beside it once the window has some. The names of the parts go on its right. */
-.frame { --gutter: clamp(0rem, (100vw - 80rem) / 2, 4.5rem); margin-inline: var(--gutter) calc(var(--gutter) + var(--rail, 0rem)); border-inline: 1px solid var(--border); }
+/* A ruled frame around the page, with room beside it once the window has some. */
+.frame { --gutter: clamp(0rem, (100vw - 80rem) / 2, 4.5rem); margin-inline: var(--gutter); border-inline: 1px solid var(--border); }
 .frame[data-full] { --gutter: 0rem; border: 0; }
+/* A page that's one screen. Everything around its panes keeps its height, and only a pane scrolls. */
+.app { display: flex; flex-direction: column; min-height: 100dvh; }
+html:has(.screen) { scrollbar-gutter: auto; }
+.app:has(.screen) { height: 100dvh; }
+.app:has(.screen) :is(.frame, main) { min-height: 0; }
+.app:has(.screen) main, .screen { display: flex; flex-direction: column; }
+.screen { flex: 1 1 0; min-height: 0; }
+.screen > .panes { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+.screen > .panes > * { position: relative; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
+.screen > .panes > * + * { border-left: 1px solid var(--border); }
+/* The same for Explore: the list and the page beside it each scroll by themselves. */
+.screen > .split { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.screen :is(.split-list, .split-page) { position: relative; top: 0; min-height: 0; height: 100%; max-height: none; overflow-y: auto; scrollbar-width: thin; }
+.panes:not(.screen > .panes) > * + * { border-top: 1px solid var(--border); }
+.screen .part-bar { top: 0; margin-inline: 0; }
 .part-bar { position: sticky; top: 3.0625rem; z-index: 20; margin-inline: 1px; background: var(--background); }
 .index { container-type: size; font-family: var(--display-font); font-stretch: 122%; font-weight: 600; letter-spacing: -.01em; text-transform: var(--caps); }
 .index li { position: absolute; top: 0; right: 0; max-width: 100%; transform: translateY(var(--at)); transition: transform .6s var(--ease-settle); }

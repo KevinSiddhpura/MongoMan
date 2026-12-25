@@ -1,6 +1,6 @@
 import { api, go, poll, set, showError, TASK, taskProgress, useApp } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
-import { Act, Bar, ErrorNote, Figures, Intro, Note, Section } from '@/components/common/bits';
+import { Act, Bar, ErrorNote, Figures, Intro, Note, Panes, Screen, Section } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
 import { ShowFolder } from '@/components/common/folder';
 import { Working } from '@/components/common/pixels';
@@ -44,24 +44,27 @@ export function TaskPanel() {
   // A backup is one file, so it's there or it isn't. An export can have worked for some collections.
   const saved = ['backup', 'unlock'].includes(task.kind) ? task.status === 'done' : task.kind === 'export' && task.items.some((i) => i.phase === 'done');
   const act = (name) => async () => { await api(`task/${name}`, {}); await poll(); };
+  const plain = ['import', 'unlock'].includes(task.kind);
   return (
-    <>
+    <Screen>
       <Intro title={words[task.status]} art={<Working kind={task.kind} percent={p.percent} running={running} />}>{running ? `You can use the rest of the app${!desktop ? ', or close this browser tab. Keep the MongoMan window open.' : desktop.tray ? ', or close this window. The icon next to the clock brings it back.' : '. If you close the window, MongoMan asks first.'}` : outcome(task, saved)}</Intro>
-      <Section title="Progress" meta={p.percent == null ? `${num(p.done)} documents` : `${p.percent}%`}>
+      <Panes cols={plain ? '1fr' : '1fr 1.4fr'}><Section title="Progress" meta={p.percent == null ? `${num(p.done)} documents` : `${p.percent}%`}>
         {p.percent != null && <Meter value={p.percent} label={words.running} className="h-8" />}
         {task.kind === 'check' && <p className="break-all text-muted-foreground">{task.file}</p>}
         {task.locked && task.status === 'done' && <Note title="This backup is locked" detail="It only opens with the password you chose. Write that password down if you haven't yet." />}
         <ErrorNote error={task.error} />
         {task.left?.length > 0 && <Note kind="warn" title="Time-series collections aren't in this backup" detail={task.left.join(', ')} fix="Export them as JSON instead." />}
-        {task.kind === 'import' ? <Imported task={task} /> : task.kind === 'unlock' ? <Figures items={[['File size', size(task.bytes)]]} /> : <><Figures items={[task.kind === 'backup' && p.known && ['Found', num(p.total)], [task.kind === 'backup' ? 'Backed up' : 'Documents', num(p.done)], ['Collections', num(task.items.length)], !['restore', 'check'].includes(task.kind) && ['File size', size(task.bytes ?? task.items.reduce((n, i) => n + i.bytes, 0))]]} />
+        {task.kind === 'import' ? <Imported task={task} /> : task.kind === 'unlock' ? <Figures items={[['File size', size(task.bytes)]]} /> : <Figures items={[task.kind === 'backup' && p.known && ['Found', num(p.total)], [task.kind === 'backup' ? 'Backed up' : 'Documents', num(p.done)], ['Collections', num(task.items.length)], !['restore', 'check'].includes(task.kind) && ['File size', size(task.bytes ?? task.items.reduce((n, i) => n + i.bytes, 0))]]} />}
+      </Section>
+      {!plain && <Section title="Collections" className="py-2">
         <Table>
           <TableHeader><TableRow><SortHead sort={sort} by="ns">Collection</SortHead><SortHead sort={sort} by="done" right>Documents</SortHead><SortHead sort={sort} by="phase">Status</SortHead></TableRow></TableHeader>
           <TableBody>{rows.map((i) => (
             <TableRow key={i.ns}><TableCell className="break-all whitespace-normal">{i.ns}{i.file && <span className="block text-sm text-muted-foreground">{i.file}</span>}</TableCell><TableCell className="text-right tabular-nums">{i.type === 'view' && !i.done ? 'View' : num(i.done)}</TableCell>
               <TableCell className="whitespace-normal">{PHASE[i.phase]}{(i.error || i.note) && <span className={`block text-sm ${i.error ? 'text-destructive' : 'text-muted-foreground'}`}>{i.error ?? i.note}</span>}</TableCell></TableRow>
           ))}</TableBody>
-        </Table></>}
-      </Section>
+        </Table>
+      </Section>}</Panes>
       <Bar>
         {running ? <Act variant="outline" onAct={act('cancel')} onError={showError}>Cancel</Act> : <>
           {task.kind === 'import' && task.status === 'done' && app[task.side] && <Button onClick={() => { openAt(app[task.side], task); set({ side: { ...app.side, explore: task.side } }); go('explore'); }}>See them in Explore</Button>}
@@ -69,7 +72,7 @@ export function TaskPanel() {
           <Act variant="outline" onAct={async () => { await api('task/clear', {}); set({ task: null }); }} onError={showError}>{AGAIN[task.kind]}</Act>
         </>}
       </Bar>
-    </>
+    </Screen>
   );
 }
 /** Shown on a page when one of the other kinds of work is running. */

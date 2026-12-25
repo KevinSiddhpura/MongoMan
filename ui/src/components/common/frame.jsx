@@ -90,9 +90,9 @@ const LINK = 'text-foreground underline decoration-border underline-offset-4 hov
 export function Footer() {
   const { update } = useApp();
   return (
-    <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t px-10 py-6 text-sm text-muted-foreground">
+    <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-t px-6 py-1 min-h-(--control) text-sm text-muted-foreground">
       <p>Made by <a href={AUTHOR.github} target="_blank" rel="noreferrer" aria-label={`${AUTHOR.name} on GitHub, ${opens()}`} className={cn(LINK, 'font-medium')}>{AUTHOR.name}</a></p>
-      {update && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button type="button" onClick={() => set({ newsOpen: true })} aria-label={`Version ${update.version}, see what's new`} className={LINK}>Version {update.version}</button>{update.latest && !update.work ? <button type="button" onClick={openUpdate} className={LINK}>Version {update.latest.version} is ready</button> : !update.work && <Act size="sm" variant="outline" busy="Checking…" onAct={checkUpdate} onError={showError}>Check for updates</Act>}</div>}
+      {update && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button type="button" onClick={() => set({ newsOpen: true })} aria-label={`Version ${update.version}, see what's new`} className={LINK}>Version {update.version}</button>{update.latest && !update.work ? <button type="button" onClick={openUpdate} className={LINK}>Version {update.latest.version} is ready</button> : !update.work && <Act size="sm" variant="link" busy="Checking…" onAct={checkUpdate} onError={showError}>Check for updates</Act>}</div>}
       <a href={AUTHOR.project} target="_blank" rel="noreferrer" aria-label={`MongoMan on GitHub, ${opens()}`} className={cn(LINK, 'flex items-center gap-1.5')}>GitHub<ArrowUpRight className="size-4" aria-hidden="true" /></a>
     </footer>
   );
@@ -111,7 +111,7 @@ export function Flakes() {
 
 /** The five steps of a move: beside the page, or above it in a narrow window. */
 export function StepIndex({ steps, step, allowed, side }) {
-  if (side) return <div className="sticky top-12 h-[calc(100vh-3rem)] self-start px-6 py-6"><Index label="Steps of the move" now={steps.findIndex(([id]) => id === step)} onPick={goStep} items={steps.map(([id, name], i) => ({ id, name, about: `Step ${i + 1}, ${name}`, off: !allowed[id] }))} /></div>;
+  if (side) return <div className="min-h-0 overflow-y-auto border-l px-6 py-6"><Index label="Steps of the move" now={steps.findIndex(([id]) => id === step)} onPick={goStep} items={steps.map(([id, name], i) => ({ id, name, about: `Step ${i + 1}, ${name}`, off: !allowed[id] }))} /></div>;
   return (
     <nav aria-label="Steps of the move" className="overflow-x-auto border-b">
       <ol className="flex">

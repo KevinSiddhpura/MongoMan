@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { SERVER } from '@/lib/format';
-import { ErrorNote, Field, Note, Row, Segments, Tag, Todo, useWide } from '@/components/common/bits';
+import { ErrorNote, Field, Fold, Note, Row, Segments, Tag, Todo, useWide } from '@/components/common/bits';
 import { connectSide, Disconnect, Remember, SaveConnection, SavedList, useIdle } from '@/components/connections/saved';
 import { Dots, Waiting } from '@/components/common/pixels';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -90,40 +89,33 @@ function ConnectForm({ side, to, busy, setBusy, onClose, onDone }) {
   const kind = f.mode === 'paste' ? 'paste' : f.kind;
   const [question, tips] = GUIDE[kind];
   const fields = (
-    <div className="grid content-start gap-5">
-      <Segments label="How to enter the server" value={f.mode} onChange={(mode) => edit({ mode })} options={[['form', 'Fill in a form'], ['paste', 'Paste an address']]} />
+    <div className="grid content-start gap-4">
+      <Segments label="Where is the server?" value={kind} onChange={(to) => edit(to === 'paste' ? { mode: 'paste' } : { mode: 'form', kind: to, host: to === 'local' ? 'localhost' : f.host === 'localhost' ? '' : f.host })} options={[['local', 'This computer'], ['server', 'Another server'], ['atlas', 'Atlas'], ['paste', 'Paste an address']]} />
       {f.mode === 'paste' ? field('uri', 'Connection address', 'It may contain your password, so it\'s hidden as you type.', { type: 'password', placeholder: 'mongodb://… or mongodb+srv://…' }) : (
         <>
-          <div className="grid gap-2"><p className="font-medium">Where is it?</p>
-            <Segments label="Where is it?" value={f.kind} onChange={(kind) => edit({ kind, host: kind === 'local' ? 'localhost' : f.host === 'localhost' ? '' : f.host })} options={[['local', 'This computer'], ['server', 'Another server'], ['atlas', 'Atlas']]} /></div>
-          {f.kind === 'atlas' ? field('host', 'Cluster address', 'In Atlas, press Connect on your cluster, then Drivers. Copy the part after the @ sign.', { placeholder: 'cluster0.ab1cd.mongodb.net' })
+          {f.kind === 'atlas' ? field('host', 'Cluster address', null, { placeholder: 'cluster0.ab1cd.mongodb.net' })
             : <div className="grid grid-cols-[2fr_1fr] gap-4">{field('host', 'Server name or IP')}{field('port', 'Port', null, { inputMode: 'numeric' })}</div>}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">{field('user', 'Username')}{field('password', 'Password', null, { type: 'password' })}</div>
-          {f.kind !== 'atlas' && <>
-            <p className="text-sm text-muted-foreground">No username or password on your server? Leave them empty.</p>
-            <Accordion type="single" collapsible defaultValue={f.replicaSet || f.tls ? 'more' : undefined} className="border-y"><AccordionItem value="more"><AccordionTrigger>More settings</AccordionTrigger>
-              <AccordionContent className="grid gap-5 px-1 pt-1">
-                {field('replicaSet', 'Replica set name', 'Only if your server is part of a replica set.', { placeholder: 'rs0' })}
-                {field('authSource', 'Login database', 'Where the user was created. Almost always admin.', { placeholder: 'admin' })}
-                <label className="flex items-center gap-3"><Checkbox checked={Boolean(f.tls)} onCheckedChange={(tls) => edit({ tls: tls === true })} />Use a secure (TLS) connection</label>
-              </AccordionContent></AccordionItem></Accordion>
-          </>}
+          {f.kind !== 'atlas' && <Fold title="More settings" open={Boolean(f.replicaSet || f.tls)}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">{field('replicaSet', 'Replica set name', 'Only if it\'s part of one.', { placeholder: 'rs0' })}{field('authSource', 'Login database', 'Almost always admin.', { placeholder: 'admin' })}</div>
+            <label className="flex items-center gap-3"><Checkbox checked={Boolean(f.tls)} onCheckedChange={(tls) => edit({ tls: tls === true })} />Use a secure (TLS) connection</label>
+          </Fold>}
         </>
       )}
-      {field('name', 'Save it as', 'Optional. Next time you can connect with one click.', { placeholder: 'For example, Shop live server', maxLength: 60 })}
+      {field('name', 'Save it as (optional)', null, { placeholder: 'For example, Shop live server', maxLength: 60 })}
       {f.name?.trim() && (f.mode === 'paste' || f.user) && <Remember value={f.keep !== false} onChange={(keep) => edit({ keep })} />}
       <div ref={trouble} className="scroll-mb-24 empty:hidden"><ErrorNote error={error}>{error?.direct && <Button variant="outline" onClick={() => connect(error.direct)} type="button">Connect directly to {error.direct}</Button>}</ErrorNote></div>
     </div>
   );
   return (
-    <form className="grid gap-6" onSubmit={(e) => { e.preventDefault(); if (!busy) connect(); }}>
+    <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (!busy) connect(); }}>
       <div className={wide ? 'grid grid-cols-[minmax(0,1fr)_21rem] gap-8' : 'grid gap-8'}>{fields}
-        <aside aria-label="Help with connecting" className="grid content-start gap-5 self-start border bg-raised p-6">
+        <aside aria-label="Help with connecting" className="grid content-start gap-4 self-start border bg-raised p-5">
         {busy ? <Waiting kind="connect">Talking to the server…</Waiting>
           : error ? <><h3 className="display text-xl">If it doesn't connect</h3><dl className="grid gap-4">{TROUBLE[kind].map(([t, d]) => <div key={t}><dt className="font-medium">{t}</dt><dd className="text-muted-foreground">{d}</dd></div>)}</dl></>
             : <><h3 className="display text-xl">{question}</h3><Todo items={tips} /></>}
       </aside></div>
-      <Row className="sticky -bottom-6 -mx-6 -mb-6 justify-end border-t bg-background px-6 py-4 shadow-[0_1.5rem_0_var(--background)]"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Go back</Button><Button type="submit" disabled={busy} aria-busy={busy}>{busy ? <><Dots />Connecting…</> : error ? 'Try again' : 'Connect'}</Button></Row>
+      <Row className="sticky -bottom-6 -mx-6 -mb-6 justify-end border-t bg-background px-6 py-3 shadow-[0_1.5rem_0_var(--background)]"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Go back</Button><Button type="submit" disabled={busy} aria-busy={busy}>{busy ? <><Dots />Connecting…</> : error ? 'Try again' : 'Connect'}</Button></Row>
     </form>
   );
 }
@@ -135,7 +127,7 @@ export function ServerCard({ side }) {
   const saved = useIdle();
   const source = side === 'source';
   return (
-    <section aria-label={source ? 'Copy from' : 'Copy to'} className="grid content-start gap-5 bg-background py-8 px-10">
+    <section aria-label={source ? 'Copy from' : 'Copy to'} className="grid content-start gap-5 bg-background px-6 py-5">
       <div className="flex items-center justify-between gap-3"><Tag side={side}>{source ? 'Copy from' : 'Copy to'}</Tag><span className="caps text-muted-foreground">{source ? 'Only read' : 'Receives the copy'}</span></div>
       {info ? <>
         <div><h3 className="display text-2xl break-words">{info.label}</h3>{info.label !== info.address && <p className="break-all text-muted-foreground">{info.address}</p>}</div>

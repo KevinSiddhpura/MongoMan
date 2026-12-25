@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Check } from 'lucide-react';
 import { api, forgetSource, get, set, showError, tell, useApp } from '@/lib/store';
 import { num, plural } from '@/lib/format';
-import { Act, Bar, Chip, Choices, ErrorNote, Field, Intro, Note, Row, Section, Tag, Todo } from '@/components/common/bits';
+import { Act, Bar, Chip, Choices, ErrorNote, Field, Intro, Note, Panes, Row, Screen, Section, Tag, Todo } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
 import { Waiting } from '@/components/common/pixels';
 import { ServerCard } from '@/components/connections/server';
@@ -50,7 +50,7 @@ function Passwords({ users, typed, onTyped }) {
     <div className="grid gap-5">
       <Row className="gap-x-6"><Button size="sm" variant="outline" onClick={() => { onTyped({ ...typed, ...Object.fromEntries(users.map((u) => [u.id, password()])) }); setShow(true); }}>Make strong passwords for me</Button>
         <label className="flex items-center gap-3"><Checkbox checked={show} onCheckedChange={(v) => setShow(v === true)} />Show passwords</label></Row>
-      <div className="grid max-w-3xl gap-5 grid-cols-2">{users.map((u) => <Field key={u.id} label={`New password for ${u.user}`} hint={u.db === 'admin' ? undefined : `Logs in at ${u.db}`} type={show ? 'text' : 'password'} autoComplete="new-password" value={typed[u.id] ?? ''} onChange={(e) => onTyped({ ...typed, [u.id]: e.target.value })} />)}</div>
+      <div className="grid gap-4">{users.map((u) => <Field key={u.id} label={`New password for ${u.user}`} hint={u.db === 'admin' ? undefined : `Logs in at ${u.db}`} type={show ? 'text' : 'password'} autoComplete="new-password" value={typed[u.id] ?? ''} onChange={(e) => onTyped({ ...typed, [u.id]: e.target.value })} />)}</div>
       <Note title="Write these down now" detail="MongoMan doesn't keep them, and they can't be shown again later." />
     </div>
   );
@@ -68,6 +68,8 @@ export function PeoplePage() {
   const [way, setWay] = useState('keep');
   const [typed, setTyped] = useState({});
   const [done, setDone] = useState(null);
+  const result = useRef(null);
+  useEffect(() => { if (done) result.current?.scrollIntoView({ block: 'nearest' }); }, [done]);
   useEffect(() => { setDone(null); setTyped({}); }, [source?.id, target?.id]);
   useEffect(() => {
     setList(null); setError(null);
@@ -87,41 +89,42 @@ export function PeoplePage() {
   const brings = [...new Set(users.flatMap((u) => u.brings))];
   const differs = list?.roles.filter((r) => r.differs) ?? [];
   return (
-    <>
-      <Intro title={<>Users <span className="text-to">and roles</span></>} art="people">Copy the logins your apps and team use, so they work on the new server too. Nobody who's already there is changed.</Intro>
-      <Section n="01" title="Servers" bare={!both}>
-        {both ? <><Row className="justify-between gap-x-8"><Row className="min-w-0"><Tag side="source">From</Tag><span className="break-all">{source.label}</span></Row><Row className="min-w-0"><Tag side="target">To</Tag><span className="break-all">{target.label}</span></Row></Row>
-          <div><Act size="sm" variant="outline" busy="Swapping…" onError={showError} onAct={async () => { const r = await api('swap', {}); forgetSource(); set({ ...r, live: false, message: 'Sides swapped' }); }}><ArrowLeftRight aria-hidden="true" />Swap sides</Act></div></>
-          : <div className="cells border-b"><ServerCard side="source" /><ServerCard side="target" /></div>}
+    <Screen>
+      <Intro title={<>Users <span className="text-to">and roles</span></>} art="people">Copy the logins your apps and team use to the new server. Nobody who's already there is changed.</Intro>
+      <Panes cols={both ? '1fr 2.1fr' : '1fr 1fr'}>
+      {!both ? <><ServerCard side="source" /><ServerCard side="target" /></> : <div><Section title="Servers" meta={<Act size="sm" variant="ghost" className="-mr-4" busy="Swapping…" onError={showError} onAct={async () => { const r = await api('swap', {}); forgetSource(); set({ ...r, live: false, message: 'Sides swapped' }); }}><ArrowLeftRight aria-hidden="true" />Swap sides</Act>}>
+        <div className="grid gap-3"><Row className="min-w-0"><Tag side="source">From</Tag><span className="break-all">{source.label}</span></Row><Row className="min-w-0"><Tag side="target">To</Tag><span className="break-all">{target.label}</span></Row></div>
       </Section>
-      {both && <Section n="02" title="Users" meta={list && `${num(users.length)} of ${num(list.users.length)} ticked`}>
-        {done && <Note kind="good" title={`${plural(done.users.length, 'user')} copied`} detail={`${done.users.join(', ')}.${done.roles.length ? ` ${done.roles.length === 1 ? 'This role came' : 'These roles came'} along: ${done.roles.join(', ')}.` : ''}`} />}
+      {list && users.length > 0 && <Section title="Passwords">
+        <Choices label="Which password should they use?" value={way} onChange={setWay} options={[
+          { value: 'keep', title: 'The one they have now', disabled: !list.secret, text: list.secret ? 'Your apps log in as before. It\'s copied in scrambled form, so nobody sees it.' : 'Not available: your login on the source isn\'t allowed to read them. A user with the root or backup role is.' },
+          { value: 'new', title: 'A new one', text: 'You set one for each user, then change it in your apps.' }]} />
+        {asking.length > 0 && <Passwords users={asking} typed={typed} onTyped={setTyped} />}
+      </Section>}
+      </div>}
+      {both && <Section title="Users" meta={list && `${num(users.length)} of ${num(list.users.length)} ticked`}>
+        {done && <div ref={result} className="grid gap-5"><Note kind="good" title={`${plural(done.users.length, 'user')} copied`} detail={`${done.users.join(', ')}.${done.roles.length ? ` ${done.roles.length === 1 ? 'This role came' : 'These roles came'} along: ${done.roles.join(', ')}.` : ''}`} />
+          <div className="grid gap-3"><h3 className="font-semibold">What to do next</h3><Todo items={['Try logging in to the new server with one of these users.', 'Put the new server\'s address in your app\'s settings and restart it.', 'If the new server lets people in without a login, turn on access control in its settings.']} /></div></div>}
         {!list && !error && <Waiting kind="connect">Looking up the users on both servers…</Waiting>}
         <ErrorNote error={error}><Button size="sm" variant="outline" onClick={again}>Try again</Button></ErrorNote>
         {list?.renamed.length > 0 && <Note title="Some databases have a new name" detail={`${list.renamed.map(([a, b]) => `${a} becomes ${b}`).join(', ')}. Logins and roles follow along.`} />}
         {list && (list.users.length ? <>
-          {list.users.some((u) => !u.there && strong(u)) && <p className="max-w-[65ch] text-muted-foreground">Users marked "Powerful" can do almost anything on a server, so they aren't ticked to start with.</p>}
+          {list.users.some((u) => !u.there && strong(u)) && <p className="max-w-[90ch] text-muted-foreground">Users marked "Powerful" can do almost anything on a server, so they aren't ticked to start with.</p>}
           <People list={list} ticked={ticked} onTicked={setTicked} />
           {brings.length > 0 && <Note title={`${plural(brings.length, 'custom role')} will be copied too`} detail={`${brings.join(', ')}. The users you ticked need ${brings.length === 1 ? 'it' : 'them'}.`} />}
           {differs.length > 0 && <Note kind="warn" title={`${plural(differs.length, 'role')} on the target allow${differs.length === 1 ? 's' : ''} something else`} detail={`${differs.map((r) => r.id).join(', ')}. The target's version stays as it is, so users with that role may be able to do more or less than before.`} />}
         </> : <Note title="The source has no users" detail="It lets everyone in without a login, so there's nothing to copy." fix="If the new server asks for a login, add a user for your app there." />)}
       </Section>}
-      {list && users.length > 0 && <Section n="03" title="Passwords">
-        <Choices label="Which password should they use?" value={way} onChange={setWay} options={[
-          { value: 'keep', title: 'The one they have now', disabled: !list.secret, text: list.secret ? 'Your apps can log in as before. Passwords are copied in scrambled form, so nobody sees them.' : 'Not available: your login on the source isn\'t allowed to read them. A user with the root or backup role is.' },
-          { value: 'new', title: 'A new one', text: 'You set a password for each user, then change it in your apps.' }]} />
-        {asking.length > 0 && <Passwords users={asking} typed={typed} onTyped={setTyped} />}
-      </Section>}
-      {done && <Section title="What to do next" short="Next"><Todo items={['Try logging in to the new server with one of these users.', 'Put the new server\'s address in your app\'s settings and restart it.', 'If the new server lets people in without a login, turn on access control in its settings.']} /></Section>}
+      </Panes>
       {list?.users.length > 0 && <Bar>
         <Act disabled={!users.length || missing.length > 0} busy="Copying…" onError={(e) => { showError(e); again(); }} onAct={async () => {
           const r = await api('people/copy', { users: users.map((u) => u.id), rename: JSON.parse(rename), passwords: Object.fromEntries(asking.map((u) => [u.id, typed[u.id]])) });
           setDone(r); setTyped({}); again(); tell(`${plural(r.users.length, 'user')} copied to ${get().target?.label}`);
-          document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0);
+          document.getElementById('main')?.focus({ preventScroll: true });
         }}>{users.length ? `Copy ${plural(users.length, 'user')}` : 'Copy users'}</Act>
         <Button variant="outline" onClick={again}>Look again</Button>
         {!users.length ? <span className="text-sm text-muted-foreground">{list.users.every((u) => u.there) ? 'Everyone is on the target already' : 'Tick at least one user first'}</span> : missing.length > 0 && <span className="text-sm text-muted-foreground">Fill in every password first</span>}
       </Bar>}
-    </>
+    </Screen>
   );
 }

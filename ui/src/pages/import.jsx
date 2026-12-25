@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { api, poll, set, showError, useApp } from '@/lib/store';
 import { ns, num, plural, size } from '@/lib/format';
-import { Act, Bar, ErrorNote, Field, Intro, Note, Row, Section } from '@/components/common/bits';
+import { Act, Bar, ErrorNote, Field, Intro, Note, Panes, Row, Screen, Section, Segments } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
 import { PlacePicker } from '@/components/common/folder';
 import { Lines } from '@/components/explore/value';
@@ -50,6 +50,7 @@ export function Import() {
   const [look, setLook] = useState(null);
   const [columns, setColumns] = useState(null);
   const [error, setError] = useState(null);
+  const [seen, setSeen] = useState('columns');
   const [db, setDb] = useState(importTo?.db ?? '');
   const [name, setName] = useState(importTo?.name ?? '');
   const id = useId();
@@ -71,18 +72,19 @@ export function Import() {
   const choose = (path) => { again(); setFile(path); setReading({ header: true, delimiter: null }); if (!importTo?.name) setName(''); };
   const csv = look?.type === 'csv';
   const table = csv || look?.type === 'excel';
+  const preview = look?.docs.length > 0 && (!table || seen === 'preview' || !columns);
   const there = items?.find((i) => i.db === db.trim() && i.name === name.trim());
   const dbs = [...new Set(items?.map((i) => i.db))];
   return (
-    <>
+    <Screen>
       <Intro title={<>Import <span className="text-teal">a file</span></>} art="import">Turn an Excel, CSV or JSON file into documents. You'll see how they look before anything is saved.</Intro>
-      <Section n="01" title="File" meta={look && (look.count != null ? plural(look.count, 'document') : size(look.size))}>
+      <Panes cols={look ? '1fr 2.1fr 1fr' : '2fr 1fr'}><Section n="01" title="File" meta={look && (look.count != null ? plural(look.count, 'document') : size(look.size))}>
         <Busy />
         <Row>
           {file && <p className="flex min-w-0 items-center gap-3 border border-dashed border-input px-4 py-3 break-all"><FileText className="size-5 shrink-0 text-teal" aria-hidden="true" />{file}</p>}
           <PlacePicker pickFile="data" start={file || folders.export} onPick={choose}>{file ? 'Choose another file' : 'Choose a file'}</PlacePicker>
         </Row>
-        {!file && <ul className="cells border" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))' }}>{FORMATS.map(([t, d]) => <li key={t} className="grid content-start gap-2 bg-background p-5"><h3 className="font-semibold">{t}</h3><p className="text-muted-foreground">{d}</p></li>)}</ul>}
+        {!file && <ul className="cells border" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))' }}>{FORMATS.map(([t, d]) => <li key={t} className="grid content-start gap-1 bg-background px-4 py-3"><h3 className="font-semibold">{t}</h3><p className="text-sm text-muted-foreground">{d}</p></li>)}</ul>}
         {file && !look && !error && <Waiting>Reading the file…</Waiting>}
         <ErrorNote error={error} />
         {table && <Row className="gap-x-8">
@@ -92,30 +94,30 @@ export function Import() {
         </Row>}
         {look?.oldLetters && <Note title="This file uses an older kind of text" detail={'Check that accented letters look right below. If they don\'t, save the file again as "CSV UTF-8".'} />}
       </Section>
-      {look && <>
-        {table && columns && <Section n="02" title="Columns" meta={`${num(columns.filter((c) => c.use).length)} of ${num(columns.length)} used`}>
-          <p className="max-w-[65ch] text-muted-foreground">Rename a field, or change what it holds. A name with a dot, such as address.city, puts the value inside address. Empty cells are left out.</p>
+      {look && <Section n="02" title={table ? 'Columns' : 'Preview'} meta={table && columns ? <Segments label="What to show" value={seen} onChange={setSeen} options={[['columns', `${num(columns.filter((c) => c.use).length)} of ${num(columns.length)} used`], ['preview', 'Preview']]} /> : null}>
+        {table && columns && !preview && <>
+          <p className="text-sm text-muted-foreground">Rename a field, or change what it holds. A name with a dot, such as address.city, puts the value inside address. Empty cells are left out.</p>
           <Columns look={look} columns={columns} onColumns={setColumns} />
-          <ErrorNote error={look.error} />
-        </Section>}
-        {look.docs.length > 0 && <Section n={table ? '03' : '02'} title="How they'll look" short="Preview" meta={look.count === 1 ? 'The only one' : `The first ${look.docs.length}`}>
+        </>}
+        <ErrorNote error={look.error} />
+        {preview && <>
+          <p className="text-sm text-muted-foreground">{look.count === 1 ? 'The only one' : `The first ${look.docs.length}`}, as {look.count === 1 ? 'it' : 'they'}'ll be saved. Documents without an _id get a new one.</p>
           <ul className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 20rem), 1fr))' }}>{look.docs.map((d, i) => <li key={i} className="min-w-0"><div role="group" tabIndex={0} aria-label={`Document ${i + 1}`} className="max-h-80 overflow-auto rounded-md border bg-raised p-4">{d.length > 20000 ? <p className="text-muted-foreground">This one is too large to show here. It's imported in full.</p> : <Lines value={JSON.parse(d)} />}</div></li>)}</ul>
-          <p className="text-sm text-muted-foreground">Documents without an _id get a new one.</p>
-        </Section>}
-      </>}
-      <Section n={look ? (table ? '04' : '03') : '02'} title="Where to">
+        </>}
+      </Section>}
+      <Section n={look ? '03' : '02'} title="Where to">
         <ServerPicker side={to} prefer="target" onSide={(s) => set({ side: { ...side, import: s } })} label="Which server should it go to?" />
-        {to && <div className="grid max-w-3xl gap-5 grid-cols-2">
-          <Field label="Database" list={`${id}-dbs`} value={db} onChange={(e) => setDb(e.target.value)} hint="Pick one, or type a new name to make it." />
-          <Field label="Collection" list={`${id}-names`} value={name} onChange={(e) => setName(e.target.value)} hint="It's made for you if it doesn't exist." />
+        {to && <div className="grid gap-4">
+          <Field label="Database" list={`${id}-dbs`} value={db} onChange={(e) => setDb(e.target.value)} />
+          <Field label="Collection" list={`${id}-names`} value={name} onChange={(e) => setName(e.target.value)} hint="Pick one of each, or type a new name to make it." />
           <datalist id={`${id}-dbs`}>{dbs.map((d) => <option key={d} value={d} />)}</datalist>
           <datalist id={`${id}-names`}>{items?.filter((i) => i.db === db.trim() && i.type !== 'view').map((i) => <option key={i.name} value={i.name} />)}</datalist>
         </div>}
         {there && (there.type === 'view' ? <Note kind="warn" title={`${ns(there)} is a view`} detail="Nothing can be added to a view. Pick a collection." />
           : <Note title={`${ns(there)} already has ${plural(there.count ?? 0, 'document')}`} detail="The new ones are added next to them. Nothing that's there is changed or deleted, and a document whose _id is already used is left out." />)}
-      </Section>
+      </Section></Panes>
       <Bar><Act disabled={!look || Boolean(look.error) || !to || !db.trim() || !name.trim() || there?.type === 'view' || task?.status === 'running'} busy="Starting…" onError={showError} onAct={async () => { set({ task: await api('import', { side: to, file, db, name, ...reading, delimiter: look.delimiter, columns: columns ?? undefined }), importTo: { db: db.trim() } }); await poll(); }}>{look?.count != null ? `Import ${plural(look.count, 'document')}` : 'Import this file'}</Act>
         {!look ? <span className="text-sm text-muted-foreground">Choose a file first</span> : to && (!db.trim() || !name.trim()) && <span className="text-sm text-muted-foreground">Fill in a database and a collection first</span>}</Bar>
-    </>
+    </Screen>
   );
 }

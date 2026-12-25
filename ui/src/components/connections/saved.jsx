@@ -93,22 +93,24 @@ export function useIdle() {
   return saved.filter((c) => ![source?.saved, target?.saved].includes(c.id));
 }
 
-/** The saved connections, each one click away. `side` may be a function that picks where to connect. */
-export function SavedList({ side, onOpen, className, action = 'Connect', list, manage }) {
+/** The saved connections, each one click away. `side` may be a function that picks where to connect. `slim` is one line each, with the connected ones first. */
+export function SavedList({ side, onOpen, action = 'Connect', list, manage, slim }) {
   const { saved, source, target } = useApp();
   const [dialog, setDialog] = useState(null);
   const [renaming, setRenaming] = useState(null);
   const [opening, setOpening] = useState(null);
   const where = () => (typeof side === 'function' ? side() : side);
+  const open = (c) => [['source', source], ['target', target]].filter(([, info]) => info?.saved === c.id).map(([s]) => s);
+  const shown = list ?? (slim ? [...saved].sort((a, b) => open(b).length - open(a).length) : saved);
   return (
     <>
-      <ul className={cn('grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3', className)}>
-        {(list ?? saved).map((c) => {
-          const live = [['source', source], ['target', target]].filter(([, info]) => info?.saved === c.id).map(([s]) => s);
+      <ul className={slim ? '' : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3'}>
+        {shown.map((c) => {
+          const live = open(c);
           return (
-            <li key={c.id} className="relative grid content-between gap-4 rounded-lg border border-input bg-background p-4">
-              <div className="flex items-start gap-3"><Database className={cn('mt-1 size-4 shrink-0', live.length ? 'text-good' : 'text-from')} aria-hidden="true" />
-                <div className="min-w-0"><p className="font-semibold break-words">{c.name}</p><p className="text-sm break-all text-muted-foreground">{c.user && `${c.user} at `}{c.address}</p>{live.length > 0 && <p className="text-sm text-good">Connected</p>}</div></div>
+            <li key={c.id} className={slim ? 'relative flex items-center justify-between gap-3 border-t py-2.5 first:border-t-0' : 'relative grid content-between gap-3 rounded-lg border border-input bg-background p-3'}>
+              <div className="flex min-w-0 items-start gap-3"><Database className={cn('mt-1 size-4 shrink-0', live.length ? 'text-good' : 'text-from')} aria-hidden="true" />
+                <div className="min-w-0"><p className="font-semibold break-words">{c.name}</p>{!(slim && live.length) && <p className="text-sm break-all text-muted-foreground">{c.user && `${c.user} at `}{c.address}</p>}{live.length > 0 && <p className="text-sm text-good">Connected</p>}</div></div>
               <Row className="gap-1">
                 <Act size="sm" variant="outline" className="mr-auto" busy="Connecting…" aria-label={`${action} ${action === 'Connect' ? 'to ' : ''}${c.name}`} onAct={async () => {
                   if (onOpen && live.length) return onOpen(live[0]);
@@ -119,8 +121,8 @@ export function SavedList({ side, onOpen, className, action = 'Connect', list, m
                   return onOpen?.(s);
                 }}>{action}</Act>
                 {manage && live.map((s) => <Disconnect key={s} side={s} variant="ghost" size="sm" aria-label={`Disconnect ${c.name}`} />)}
-                <Button size="icon" variant="ghost" aria-label={`Edit ${c.name}`} title="Edit" onClick={() => setRenaming(c)}><Pencil aria-hidden="true" /></Button>
-                <Button size="icon" variant="ghost" aria-label={`Remove ${c.name}`} title="Remove" onClick={() => ask(`Remove ${c.name} from the list?`, 'The saved name, address and password are removed, and so are its searches and automatic backup schedules. The server, its data and the backups you have aren\'t touched.', 'Remove', async () => { await api('connections/remove', { id: c.id }); await loadSaved(); await poll(); tell('Connection removed'); }, true)}><Trash2 aria-hidden="true" /></Button>
+                {!slim && <><Button size="icon" variant="ghost" aria-label={`Edit ${c.name}`} title="Edit" onClick={() => setRenaming(c)}><Pencil aria-hidden="true" /></Button>
+                <Button size="icon" variant="ghost" aria-label={`Remove ${c.name}`} title="Remove" onClick={() => ask(`Remove ${c.name} from the list?`, 'The saved name, address and password are removed, and so are its searches and automatic backup schedules. The server, its data and the backups you have aren\'t touched.', 'Remove', async () => { await api('connections/remove', { id: c.id }); await loadSaved(); await poll(); tell('Connection removed'); }, true)}><Trash2 aria-hidden="true" /></Button></>}
               </Row>
               {opening === c.id && <Stream />}
             </li>);

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useApp } from '@/lib/store';
-import { usePart } from '@/lib/parts';
-import { Field, Intro } from '@/components/common/bits';
+import { ArrowRight } from 'lucide-react';
+import { cn } from 'cn';
+import { Field, Intro, Panes, Screen } from '@/components/common/bits';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
+const WANT = 'I want to…';
 const TOPICS = [
   ['The basics', [
     ['What does MongoMan do?', 'It lets you look through your MongoDB data, move databases from one server to another, compare two databases, make and restore backups, import Excel, CSV and JSON files, and save collections as files. When it copies from a server, that server is only read, never changed.'],
@@ -67,27 +69,50 @@ const ONLY_APP = [
   ['Where does MongoMan keep my things?', 'In the data and backups folders, next to MongoMan.exe. To move MongoMan to another place, quit it and move the whole folder. If you start it when you sign in, turn that on again afterwards. Saved passwords only open for you, on this computer.'],
   ['Where can I see what MongoMan did?', 'Right-click its icon next to the clock and choose Show log. Passwords are never in it.'],
 ];
-/** One subject. Its questions are inside. */
-function Subject({ title, children }) {
-  const ref = usePart(title);
-  return <section ref={ref} tabIndex={-1} aria-label={title} className="grid content-start gap-2 bg-background px-10 py-8 outline-none"><h2 className="display text-2xl">{title}</h2>{children}</section>;
-}
+/** What people come to do, and the page for it. */
+const JOBS = [
+  ['Find a customer, an order or anything else', 'Pick a field and a value, and save the searches you use often.', 'explore'],
+  ['Put a spreadsheet into MongoDB', 'Excel or CSV. Pick the sheet, then check the columns.', 'import'],
+  ['Move from this computer to Atlas', 'Or the other way round, or between any two servers.', 'move'],
+  ['Let my app log in to the new server', 'Copy its user, with the same password.', 'people'],
+  ['Open my data in Excel', 'Export a collection as CSV.', 'export'],
+  ['Make a copy before I change something', 'One file you can restore later.', 'backup'],
+  ['Back up every night by itself', 'Set it once, and old ones can tidy themselves up.', 'backup'],
+  ['Fix the same mistake in many documents', 'Search for them, then see the change before you make it.', 'explore'],
+  ['Stop bad data from being saved', 'Set rules, and see which documents break them.', 'explore'],
+  ['Get back what I had before', 'Restore a backup under another name and compare.', 'restore'],
+  ['See what changed between two databases', 'Down to single documents, on one server or on two.', 'compare'],
+  ['Find out why everything is slow', 'See how busy the server is, and which searches take long.', 'health'],
+  ['Hear about it when a server is in trouble', 'MongoMan can watch them, and keep a week of figures.', 'health'],
+  ['Make the text bigger or calm the movement', 'Size, contrast, font and more.', 'settings'],
+];
+const Job = ([title, text, to]) => <a key={title} href={`#/${to}`} className="group flex items-center justify-between gap-4 border-b py-2 no-underline"><span><span className="block font-medium group-hover:underline">{title}</span><span className="block text-sm text-muted-foreground">{text}</span></span><ArrowRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" /></a>;
+const Question = ([q, a]) => <AccordionItem key={q} value={q}><AccordionTrigger className="min-h-10 py-2">{q}</AccordionTrigger><AccordionContent className="max-w-[65ch] text-muted-foreground">{a}</AccordionContent></AccordionItem>;
+/** A list in two halves next to each other, if there's room. */
+const Halves = ({ list, children }) => { const half = Math.ceil(list.length / 2); return <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] items-start gap-x-10">{[list.slice(0, half), list.slice(half)].map((part, i) => part.length > 0 && <div key={i}>{part.map(children)}</div>)}</div>; };
 
 export function Help() {
   const { desktop } = useApp();
   const topics = desktop ? TOPICS.map(([title, list], i) => [title, [...list.map((one) => IN_APP[one[0]] ?? one), ...(i ? [] : ONLY_APP)]]) : TOPICS;
   const [text, setText] = useState('');
+  const [topic, setTopic] = useState(WANT);
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = topics.map(([title, list]) => [title, list.filter(([q, a]) => words.every((w) => `${title} ${q} ${a}`.toLowerCase().includes(w)))]).filter(([, list]) => list.length);
+  // A search looks through every subject.
+  const shown = words.length ? topics.map(([title, list]) => [title, list.filter(([q, a]) => words.every((w) => `${title} ${q} ${a}`.toLowerCase().includes(w)))]).filter(([, list]) => list.length) : topics.filter(([title]) => title === topic);
   return (
-    <>
+    <Screen>
       <Intro title={<>Help <span className="text-to">and answers</span></>} art="help">Short answers to common questions. Updates, starting up, text size and colours are in <a href="#/settings" className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Settings</a>.</Intro>
-      <div className="grid gap-3 border-b py-6 px-10"><Field className="max-w-xl" type="search" label="Find an answer" placeholder="For example, password" value={text} onChange={(e) => setText(e.target.value)} />
-        <p role="status" className={shown.length ? 'sr-only' : ''}>{words.length ? (shown.length ? `${shown.reduce((n, [, l]) => n + l.length, 0)} answers found` : 'Nothing matches. Try another word.') : ''}</p></div>
-      <div className="cells border-b" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 28rem), 1fr))' }}>
-        {shown.map(([title, list]) => <Subject key={title} title={title}>
-          <Accordion type="multiple">{list.map(([q, a]) => <AccordionItem key={q} value={q}><AccordionTrigger className="text-base">{q}</AccordionTrigger><AccordionContent className="max-w-[65ch] text-muted-foreground">{a}</AccordionContent></AccordionItem>)}</Accordion></Subject>)}
-      </div>
-    </>
+      <Panes cols="17rem 1fr">
+        <div className="grid content-start gap-5 px-6 py-5">
+          <Field type="search" label="Find an answer" placeholder="For example, password" value={text} onChange={(e) => setText(e.target.value)} />
+          <nav aria-label="Subjects"><ul>{[WANT, ...topics.map(([title]) => title)].map((title) => { const on = !words.length && title === topic; return <li key={title}><button type="button" aria-current={on ? 'true' : undefined} onClick={() => { setTopic(title); setText(''); }} className={cn('min-h-10 w-full px-3 py-1.5 text-left font-medium hover:bg-muted', on ? 'bg-muted shadow-[inset_2px_0_0_var(--to)]' : 'text-muted-foreground')}>{title}</button></li>; })}</ul></nav>
+        </div>
+        <div className="grid content-start gap-5 px-6 py-5">
+          <p role="status" className={words.length && !shown.length ? '' : 'sr-only'}>{words.length ? (shown.length ? `${shown.reduce((n, [, l]) => n + l.length, 0)} answers found` : 'Nothing matches. Try another word.') : ''}</p>
+          {!words.length && topic === WANT && <section aria-label={WANT}><h2 className="display mb-2 text-xl">{WANT}</h2><Halves list={JOBS}>{Job}</Halves></section>}
+          {shown.map(([title, list]) => <section key={title} aria-label={title}><h2 className="display mb-2 text-xl">{title}</h2><Accordion type="multiple"><Halves list={list}>{Question}</Halves></Accordion></section>)}
+        </div>
+      </Panes>
+    </Screen>
   );
 }

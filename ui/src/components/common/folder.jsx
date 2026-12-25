@@ -41,6 +41,6 @@ export function PlacePicker({ start, onPick, pickFile, children }) {
 export const ShowFolder = ({ size, variant = 'outline' }) => <><Act size={size} variant={variant} onAct={() => api('task/open', {})} onError={showError}>Open folder</Act><Act size={size} variant="outline" onAct={() => api('task/reveal', {})} onError={showError}>View in folder</Act></>;
 
 export const SaveTo = ({ folder, fallback, onPick }) => (
-  <div className="grid gap-3"><h3 className="font-semibold">Save to</h3>
-    <Row><p className="min-w-0 border border-dashed border-input px-4 py-3 break-all">{folder || fallback}</p><PlacePicker start={folder} onPick={onPick}>Change folder</PlacePicker></Row></div>
+  <div className="grid gap-2"><h3 className="font-semibold">Save to</h3>
+    <Row><p className="min-w-0 flex-1 basis-60 border border-dashed border-input px-3 py-2.5 text-sm break-all">{folder || fallback}</p><PlacePicker start={folder} onPick={onPick}>Change folder</PlacePicker></Row></div>
 );
