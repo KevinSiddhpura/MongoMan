@@ -89,15 +89,28 @@ export const bytes = (d) => Buffer.from(d.buffer, d.byteOffset, d.byteLength);
 /** By one field, or by whatever was written. Null leaves the order to MongoDB. */
 const sortOf = (q) => (q.sortText?.trim() ? readObject(q.sortText, 'The sort order') : q.sort ? { [String(q.sort)]: q.down ? -1 : 1 } : null);
 
+/** Equal values have no order of their own, so each page could put them differently: some documents would show up twice and others never.
+ *  An index always gives the same order. Without one MongoDB sorts by itself, and then _id decides between equals. */
+async function steady(coll, filter, sort) {
+  const keys = keysOf(sort);
+  if (!keys.length || keys.includes('_id') || keys.includes('$natural')) return sort;
+  const sorts = (v) => Boolean(v) && typeof v === 'object' && (/^SORT/.test(v.stage) || Object.hasOwn(v, '$sort') || Object.entries(v).some(([k, x]) => k !== 'rejectedPlans' && sorts(x)));
+  // If MongoDB can't say how it would do it, _id is the safe choice.
+  const plan = await coll.find(filter, { sort, maxTimeMS: LONG }).explain('queryPlanner').catch(() => null);
+  if (plan && !sorts({ ...plan, command: null })) return sort;
+  return new Map([...keys.map((k) => [k, get(sort, k)]), ['_id', 1]]);
+}
+
 export async function find(link, q) {
   const coll = at(link, q);
   const filter = toFilter(q);
   const only = readObject(q.fields, 'The list of fields');
   const partial = keysOf(only).length > 0;
   const limit = number(q.limit, 20, 100) || 20;
-  const sort = sortOf(q);
+  const order = sortOf(q);
   return plainly(async () => {
     const start = Date.now();
+    const sort = order && await steady(coll, filter, order);
     const cursor = coll.find(filter, { raw: true, maxTimeMS: LONG, skip: number(q.skip, 0, 1e9), limit: limit + 1, batchSize: limit + 1, ...(partial ? { projection: only } : {}), ...(sort ? { sort, allowDiskUse: true } : {}) });
     const list = [];
     try { for await (const d of cursor) list.push(bytes(d)); } finally { await cursor.close(); }

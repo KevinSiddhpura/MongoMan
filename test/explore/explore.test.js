@@ -61,6 +61,20 @@ test('finds, sorts, pages, counts and explains', async () => {
   await fails(x.find(link, { db: 'admin', name: 'system.users' }), /can't be opened/);
 });
 
+test('pages of a sorted list hold every document once, with or without an index', async () => {
+  const coll = rs.client.db('look').collection('ties');
+  await coll.insertMany(Array.from({ length: 300 }, (_, i) => ({ n: i, city: i % 3 ? 'Pune' : 'Delhi', pad: 'x'.repeat((i * 37) % 200) })));
+  const pages = async (more) => { const seen = []; for (let skip = 0; skip < 300; skip += 20) seen.push(...(await x.find(link, { db: 'look', name: 'ties', limit: 20, skip, ...more })).docs.map((d) => read(d.text))); return seen; };
+  const every = (docs) => assert.equal(new Set(docs.map((d) => String(d._id))).size, 300);
+  for (const more of [{ rules: [], sort: 'city' }, { rules: [], sort: 'city', down: true }, { filter: '', sortText: '{ city: -1, gone: 1 }' }, { rules: [], sort: 'gone' }]) every(await pages(more));
+  await coll.createIndex({ city: 1 });
+  every(await pages({ rules: [], sort: 'city' }));
+  every(await pages({ rules: [], sort: 'city', down: true }));
+  assert.equal((await pages({ filter: '', sortText: '{ _id: -1 }' }))[0].n.valueOf(), 299);
+  await rs.client.db('look').createCollection('tied', { viewOn: 'ties', pipeline: [] });
+  assert.equal((await x.find(link, { db: 'look', name: 'tied', type: 'view', rules: [], sort: 'city' })).docs.length, 20);
+});
+
 test('describes fields and runs steps, but never lets them write', async () => {
   await people();
   const { fields, sampled } = await x.fields(link, at);
