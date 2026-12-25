@@ -73,7 +73,7 @@ function CheckStep() {
   const fatal = checks && (!get().target?.writable || checks.some((c) => /same server/.test(c.title)));
   return (
     <Screen>
-      <Intro title="Is everything ready?" art="connect">Problems show up here, before anything is copied.</Intro>
+      <Intro back={null} title="Is everything ready?" art="connect">Problems show up here, before anything is copied.</Intro>
       <Panes><Section n="02" title="Check">
         {!checks && !error && <Waiting kind="check">Checking versions, permissions and names…</Waiting>}
         <ErrorNote error={error} />
@@ -103,7 +103,7 @@ function Choose() {
   const [review, setReview] = useState(null);
   return (
     <Screen>
-      <Intro title="What do you want to copy?" art="move">Everything is selected to start with. Untick what you don't need.</Intro>
+      <Intro back={null} title="What do you want to copy?" art="move">Everything is selected to start with. Untick what you don't need.</Intro>
       <Panes cols="1.2fr 1fr"><Section n="03" title="Choose"><Collections items={items} selected={selected} onSelected={(s) => set({ selected: s })} rename={rename} onRename={(r) => set({ rename: r })} /></Section>
       <Section title="How should it work?">
         <Choices label="Is your app still using the source?" value={live ? 'live' : 'once'} onChange={(v) => set({ live: v === 'live' })} options={[
@@ -166,7 +166,7 @@ function Copy() {
   }[job.status];
   return (
     <Screen>
-      <Intro title={TITLES[job.status]} art={<Working kind="move" percent={p.percent} running={active} streaming={job.status === 'syncing' || job.status === 'finishing'} />}>{text}</Intro>
+      <Intro back={null} title={TITLES[job.status]} art={<Working kind="move" percent={p.percent} running={active} streaming={job.status === 'syncing' || job.status === 'finishing'} />}>{text}</Intro>
       <Panes cols="1fr 1.25fr"><Section n="04" title="Copy" meta={`${p.percent}%`}>
         <Row className="justify-between gap-x-8"><Row className="min-w-0"><Tag side="source">From</Tag><span className="break-all">{job.source.label}</span></Row><Row className="min-w-0"><Tag side="target">To</Tag><span className="break-all">{job.target.label}</span></Row></Row>
         <Meter value={p.percent} label="Copy progress" className="h-8" />
@@ -204,7 +204,7 @@ function Verify() {
   const bad = r?.results.filter((x) => x.problems.length) ?? [];
   return (
     <Screen>
-      <Intro title={running ? 'Comparing both sides' : r ? (r.ok ? 'Both sides match' : 'Some things don\'t match') : 'Make sure it all arrived'} art={<Comparing running={running} percent={r ? 100 : percent} wrong={r ? bad.length / r.results.length : 0} />}>
+      <Intro back={null} title={running ? 'Comparing both sides' : r ? (r.ok ? 'Both sides match' : 'Some things don\'t match') : 'Make sure it all arrived'} art={<Comparing running={running} percent={r ? 100 : percent} wrong={r ? bad.length / r.results.length : 0} />}>
         {running ? `${num(seen)} of ${plural(Math.max(seen, sum(rows, (x) => x.total)), 'document')} compared, and ${rows.filter((x) => x.finished).length} of ${plural(rows.length, 'collection')} finished.` : !r && 'Comparing every document is the safest. The quick check compares counts, indexes and up to 1,000 documents per collection.'}
       </Intro>
       <Panes cols={r?.ok ? '2fr 1fr' : '1fr'}><Section n="05" title="Verify" meta={running ? `${percent}%` : r && plural(r.results.length, 'collection')}>
@@ -220,10 +220,11 @@ function Verify() {
         </>}
       </Section>
       {r?.ok && <Section title="What to do next"><Todo items={['Put the new server\'s address in your app\'s settings and restart it.', <>Copy the logins your app uses, under <a href="#/people" className="underline underline-offset-4">Users and roles</a>.</>, 'Try the important parts of your app.', 'Keep the old server for a week or two before you remove it.']} /></Section>}</Panes>
-      {!running && <Bar>
-        <Act variant={r ? 'outline' : 'default'} onError={showError} onAct={run('full')}>Compare every document</Act><Act variant="outline" onError={showError} onAct={run('quick')}>Quick check</Act>
-        <Button variant={r?.ok ? 'default' : 'outline'} onClick={startOver}>Start another move</Button>
-      </Bar>}
+      <Bar>
+        {!running && <><Act variant={r ? 'outline' : 'default'} onError={showError} onAct={run('full')}>Compare every document</Act><Act variant="outline" onError={showError} onAct={run('quick')}>Quick check</Act>
+        <Button variant={r?.ok ? 'default' : 'outline'} onClick={startOver}>Start another move</Button></>}
+        <Button variant="outline" onClick={() => goStep('copy')}>Back</Button>
+      </Bar>
     </Screen>
   );
 }

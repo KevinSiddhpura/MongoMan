@@ -1,4 +1,4 @@
-import { MongoClient } from 'mongodb';
+import { MongoClient, MongoNetworkError } from 'mongodb';
 import { ConnectionString } from 'mongodb-connection-string-url';
 
 /** An error with a plain-words title, detail and fix. */
@@ -159,6 +159,17 @@ async function describe(client, uri) {
     clusterId,
     label: cs.hosts.join(','),
   };
+}
+
+/** A connection that broke while nobody used it, such as after the computer slept, only shows with the next question. The second one gets a new connection. */
+export const twice = (ask) => ask().catch((err) => { if (err instanceof MongoNetworkError) return ask(); throw err; });
+
+/** Asks a connection that's already open whether the server still answers, and whether it still takes changes. Three seconds is long enough, because the other way is to connect again. */
+export async function recheck({ client, info }) {
+  let timer;
+  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error('No answer')), 3000); });
+  const h = await Promise.race([twice(() => hello(client)), late]).finally(() => clearTimeout(timer));
+  Object.assign(info, { writable: info.type === 'sharded' || isPrimary(h), processId: h.topologyVersion?.processId?.toString() ?? null });
 }
 
 /** Connect and identify a deployment. role is 'source' or 'target'. Throws Problem. */

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { SERVER } from '@/lib/format';
-import { ErrorNote, Field, Fold, Note, Row, Segments, Tag, Todo, useWide } from '@/components/common/bits';
+import { ErrorNote, Field, Fold, Note, Row, Section, Segments, Todo, useWide } from '@/components/common/bits';
 import { connectSide, Disconnect, Remember, SaveConnection, SavedList, useIdle } from '@/components/connections/saved';
 import { Dots, Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
@@ -122,18 +122,17 @@ function ConnectForm({ side, to, busy, setBusy, onClose, onDone }) {
 
 /** What kind of server it is, in a few words. */
 export const describe = (i) => `${SERVER[i.type]}${i.setName ? ` "${i.setName}"` : ''}, MongoDB ${i.version}`;
-export function ServerCard({ side }) {
+export function ServerCard({ side, n }) {
   const info = useApp()[side];
   const saved = useIdle();
   const source = side === 'source';
   return (
-    <section aria-label={source ? 'Copy from' : 'Copy to'} className="grid content-start gap-5 bg-background px-6 py-5">
-      <div className="flex items-center justify-between gap-3"><Tag side={side}>{source ? 'Copy from' : 'Copy to'}</Tag><span className="caps text-muted-foreground">{source ? 'Only read' : 'Receives the copy'}</span></div>
+    <Section n={n} side={side} title={source ? 'Copy from' : 'Copy to'} meta={source ? 'Only read' : 'Receives the copy'}>
       {info ? <>
         <div><h3 className="display text-2xl break-words">{info.label}</h3>{info.label !== info.address && <p className="break-all text-muted-foreground">{info.address}</p>}</div>
         <Note kind="good" title="Connected" detail={`${describe(info)}.`}>{info.direct && <p>Connected directly to this one member. If another member takes over, you'll need to reconnect.</p>}</Note>
-        <Row className="gap-x-6"><Disconnect side={side} variant="outline">Use a different server</Disconnect><SaveConnection side={side} /></Row>
+        <Row className="gap-x-6"><Disconnect side={side} stay variant="outline">Use a different server</Disconnect><SaveConnection side={side} /></Row>
       </> : <><p className="text-muted-foreground">{source ? 'The server that has your data now. It\'s only ever read, never changed.' : 'The server that will receive the copy.'}</p>{saved.length > 0 && <SavedList list={saved} side={side} />}<div><AddConnection side={side} variant={saved.length ? 'outline' : 'default'} /></div></>}
-    </section>
+    </Section>
   );
 }

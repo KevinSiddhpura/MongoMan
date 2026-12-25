@@ -1,6 +1,6 @@
 import { api, explore, poll, set, showError, TASK, taskProgress, useApp } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
-import { Act, Bar, ErrorNote, Figures, Intro, Note, Panes, Screen, Section } from '@/components/common/bits';
+import { Act, Back, Bar, ErrorNote, Figures, Intro, Note, Panes, Screen, Section } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
 import { ShowFolder } from '@/components/common/folder';
 import { Working } from '@/components/common/pixels';
@@ -44,10 +44,11 @@ export function TaskPanel() {
   // A backup is one file, so it's there or it isn't. An export can have worked for some collections.
   const saved = ['backup', 'unlock'].includes(task.kind) ? task.status === 'done' : task.kind === 'export' && task.items.some((i) => i.phase === 'done');
   const act = (name) => async () => { await api(`task/${name}`, {}); await poll(); };
+  const again = async () => { await api('task/clear', {}); set({ task: null }); };
   const plain = ['import', 'unlock'].includes(task.kind);
   return (
     <Screen>
-      <Intro title={words[task.status]} art={<Working kind={task.kind} percent={p.percent} running={running} />}>{running ? `You can use the rest of the app${!desktop ? ', or close this browser tab. Keep the MongoMan window open.' : desktop.tray ? ', or close this window. The icon next to the clock brings it back.' : '. If you close the window, MongoMan asks first.'}` : outcome(task, saved)}</Intro>
+      <Intro back={running || app.from ? undefined : <Back onBack={again}>Back</Back>} title={words[task.status]} art={<Working kind={task.kind} percent={p.percent} running={running} />}>{running ? `You can use the rest of the app${!desktop ? ', or close this browser tab. Keep the MongoMan window open.' : desktop.tray ? ', or close this window. The icon next to the clock brings it back.' : '. If you close the window, MongoMan asks first.'}` : outcome(task, saved)}</Intro>
       <Panes cols={plain ? '1fr' : '1fr 1.4fr'}><Section title="Progress" meta={p.percent == null ? `${num(p.done)} documents` : `${p.percent}%`}>
         {p.percent != null && <Meter value={p.percent} label={words.running} className="h-8" />}
         {task.kind === 'check' && <p className="break-all text-muted-foreground">{task.file}</p>}
@@ -69,7 +70,7 @@ export function TaskPanel() {
         {running ? <Act variant="outline" onAct={act('cancel')} onError={showError}>Cancel</Act> : <>
           {task.kind === 'import' && task.status === 'done' && app[task.side] && <Button onClick={() => { openAt(app[task.side], task); explore(task.side); }}>See them in Explore</Button>}
           {saved && task.status !== 'cancelled' && <ShowFolder variant="default" />}
-          <Act variant="outline" onAct={async () => { await api('task/clear', {}); set({ task: null }); }} onError={showError}>{AGAIN[task.kind]}</Act>
+          <Act variant="outline" onAct={again} onError={showError}>{AGAIN[task.kind]}</Act>
         </>}
       </Bar>
     </Screen>

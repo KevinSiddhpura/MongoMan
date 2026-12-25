@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.3.6",
+    "date": "2026-12-26",
+    "items": [
+      "New: a saved server stays connected until you disconnect it or close MongoMan. Going back to one takes a moment instead of a new login, and more than two can be connected.",
+      "New: automatic backups show their week at a glance, with the next one marked.",
+      "New: a link back on pages you open from another one, such as a collection or a comparison.",
+      "Better: updates show each step. The download is verified, and a short countdown before the restart lets you cancel.",
+      "Better: the list of collections loads about twice as fast on servers far away, and shows at once when you come back to it.",
+      "Better: Users and roles looks and works like the other pages."
+    ]
+  },
+  {
     "version": "1.3.5",
     "date": "2026-12-25",
     "items": [

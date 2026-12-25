@@ -26,7 +26,7 @@ const quit = async () => { log('MongoMan is closed'); await log.flush(); process
 // Only start.js, which is waiting behind this, can put a new version in place.
 const restart = process.send && (async () => { await log.flush(); process.exit(UPDATE); });
 // Tests use a pretend release on this computer.
-const feed = process.env.MONGOMAN_TEST_RELEASES?.startsWith('http://127.0.0.1:') ? { feed: `${process.env.MONGOMAN_TEST_RELEASES}/latest`, files: `${process.env.MONGOMAN_TEST_RELEASES}/` } : {};
+const feed = process.env.MONGOMAN_TEST_RELEASES?.startsWith('http://127.0.0.1:') ? { feed: `${process.env.MONGOMAN_TEST_RELEASES}/latest`, files: `${process.env.MONGOMAN_TEST_RELEASES}/`, ...(process.env.MONGOMAN_TEST_PACE ? {} : { pace: { full: 0, check: 0, countdown: 0 } }) } : {};
 /** Only the window's process can make a shortcut. */
 const shortcut = (file) => new Promise((done, fail) => {
   process.once('message', (m) => (m.shortcut ? done() : fail(new Error('Windows couldn\'t make the shortcut.'))));

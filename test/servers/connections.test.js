@@ -29,12 +29,12 @@ test('connections are saved under a name, and the password only reaches the disk
     assert.equal(info.label, 'Shop live', JSON.stringify(info));
     assert.equal(info.address, db.addr);
     const [saved] = await app.call('connections');
-    assert.deepEqual({ ...saved, id: 0 }, { id: 0, name: 'Shop live', address: db.addr, user: 'boss', atlas: false, needsPassword: false, hasPassword: true, remembered: false });
+    assert.deepEqual({ ...saved, id: 0 }, { id: 0, name: 'Shop live', address: db.addr, user: 'boss', atlas: false, needsPassword: false, hasPassword: true, remembered: false, open: ['source'] });
 
     assert.equal((await app.call('connect', { side: 'target', saved: saved.id })).label, 'Shop live', 'the password is remembered while the app is open');
     const { source } = await app.call('swap', {});
     assert.equal(source.label, 'Shop live');
-    assert.notEqual(source.id, info.id);
+    assert.equal(source.id, info.id, 'the same server on both sides, and it was still open as a source');
     await app.call('connections/rename', { id: saved.id, name: 'Shop' });
     assert.equal((await app.call('state')).source.label, 'Shop');
     await app.stop();

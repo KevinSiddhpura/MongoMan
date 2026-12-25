@@ -77,7 +77,7 @@ You can also keep using the old version. It gets the same updates, but it stays 
 
 <p><img src="docs/images/connections.png" alt="The Connections page, with a production server, an Atlas cluster, a staging server and a laptop"></p>
 
-Give a connection a name when you connect, such as "Shop production", and next time it's one click away on the home screen and everywhere you pick a server. The **Connections** page lists them all: open, rename, disconnect or remove them there, or add a new one.
+Give a connection a name when you connect, such as "Shop production", and next time it's one click away on the home screen and everywhere you pick a server. The **Connections** page lists them all: open, rename, disconnect or remove them there, or add a new one. A saved server stays connected until you disconnect it or close MongoMan, so switching between servers is instant. Health, automatic backups and the rest of the app share that connection.
 
 Tick "Remember the password" and you won't be asked for it again. Without that, you type it once after starting MongoMan, and it's forgotten when you quit. To make the app forget a password, press the pencil next to the connection.
 
@@ -123,7 +123,7 @@ Explore starts as read-only. Nothing can be changed until you turn on **Allow ch
 
 <p><img src="docs/images/health.png" alt="The Health page, with four servers doing fine and the figures of the production server"></p>
 
-**Health** connects to all your saved servers by itself and shows how each one is doing right now. It says in plain words whether a figure is a problem and what to do about it. It reads again every 5 seconds, changes nothing, and disconnects about a minute after you leave the page. A server whose password isn't remembered waits until you type it.
+**Health** connects to all your saved servers by itself and shows how each one is doing right now. It says in plain words whether a figure is a problem and what to do about it. It reads again every 5 seconds, and changes nothing. A server whose password isn't remembered waits until you type it.
 
 - **Memory:** how full MongoDB's working memory is, and how much is waiting to be saved to disk.
 - **Connections:** how many are open, and how close that is to the most the server allows.
@@ -168,12 +168,14 @@ To find out what's different between two databases without moving anything, open
 <p><img src="docs/images/backup.png" alt="The Back up page, with the server to save, and a button for each database"></p>
 
 - **Back up in one click.** Save one database, or everything on a server, to a single compressed file. It holds documents, indexes, settings and views.
-- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open or next to the clock, and a missed one is made the next time you start it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them. While one runs, you see how many documents were found and how many are saved.
+- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open or next to the clock, and a missed one is made the next time you start it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them. The **Automatic** tab shows the coming week, with the next backup marked. While one runs, you see how many documents were found and how many are saved.
 - **Easy to find.** Backups go in the `backups` folder inside the MongoMan folder, unless you choose another one. If you delete or replace the MongoMan folder, move your backups out first. **View in folder** shows any of them in File Explorer.
 - **Lock them with a password.** A locked backup is encrypted (AES-256-GCM) and only opens with its password. This works for automatic backups too. Nobody can recover a lost password, so write it down.
 - **Check them.** **Check** reads a backup to its end and tells you whether it's still whole.
 - **Restore anywhere.** Restore everything or only the collections you pick. Each backup is checked for damage as it's read. Collections that already exist are skipped, and you can restore a database under a new name.
 - **No lock-in.** Backups use MongoDB's own archive format, so they also work with the official tools: `mongorestore --gzip --archive="your file"`. Files made by `mongodump --archive` can be restored in MongoMan too. A locked one needs an unlocked copy first, which **Unlock** makes.
+
+<p><img src="docs/images/automatic.png" alt="The Automatic tab, with two schedules and the backups of the coming week"></p>
 
 ## Import and export files
 
@@ -207,7 +209,7 @@ In **Settings**, turn on **Start MongoMan when I sign in to this computer**. It 
 
 ## Updates
 
-When there's a new version, a small window says so and shows what's new. Press **Update now** and MongoMan downloads the new version, checks it, closes for a few seconds and comes back by itself. If something is still running, such as a backup, it lets that finish first.
+When there's a new version, a small window says so and shows what's new. Press **Update now** and MongoMan downloads the new version, verifies it, counts down a few seconds and comes back by itself. You can cancel until it restarts. If something is still running, such as a backup, it lets that finish first.
 
 - **Your things stay.** Saved connections, passwords, past moves and backups aren't touched.
 - **You see what changed.** What's new opens once after an update. Press the version number at the bottom of any page to read it again.

@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import { Database } from 'lucide-react';
-import { explore, useApp } from '@/lib/store';
+import { explore, loadSaved, useApp } from '@/lib/store';
 import { SERVER } from '@/lib/format';
 import { Intro, Panes, Row, Screen, Section } from '@/components/common/bits';
 import { Disconnect, freeSide, SaveConnection, SavedList } from '@/components/connections/saved';
@@ -11,10 +12,11 @@ export function ConnectionsPage() {
   const app = useApp();
   const { saved } = app;
   const loose = ['source', 'target'].filter((s) => app[s] && !app[s].saved);
-  const open = ['source', 'target'].filter((s) => app[s]).length;
+  const open = loose.length + saved.filter((c) => c.open?.length).length;
+  useEffect(() => { loadSaved(); }, []); // Health or an automatic backup may have connected one meanwhile.
   return (
     <Screen>
-      <Intro title={<>Your <span className="text-to">connections</span></>} art="connect" action={<AddConnection to={freeSide} />}>Open, name and remove your servers. Two can be connected at the same time, and opening a third replaces the first.</Intro>
+      <Intro title={<>Your <span className="text-to">connections</span></>} art="connect" action={<AddConnection to={freeSide} />}>Open, name and remove your servers. A saved one stays connected until you disconnect it or close MongoMan, so coming back to it is instant.</Intro>
       <Panes><div>
       {loose.length > 0 && <Section title="Connected, not saved">
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3">{loose.map((side) => (

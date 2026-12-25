@@ -1,10 +1,11 @@
 import { useEffect, useId, useState } from 'react';
-import { CalendarClock, Lock, Pencil, Trash2 } from 'lucide-react';
+import { Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { cn } from 'cn';
 import { api, ask, go, loadSaved, showError, tell, useApp } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { useInventory } from '@/lib/inventory';
 import { Meter, share } from '@/components/tasks/progress-tree';
-import { Act, ErrorNote, Field, Note, Row, useWide } from '@/components/common/bits';
+import { Act, ErrorNote, Field, Note, Panes, Row, Section, useWide } from '@/components/common/bits';
 import { SaveTo } from '@/components/common/folder';
 import { LockFields, lockReady, noLock } from '@/components/tasks/lock';
 import { Stream } from '@/components/common/pixels';
@@ -42,9 +43,10 @@ function Select({ label, hint, children, ...props }) {
   return <div className="grid content-start gap-2 [&_[data-slot=native-select-wrapper]]:w-full"><Label htmlFor={id} className="text-base">{label}</Label><NativeSelect id={id} className="w-full" {...props}>{children}</NativeSelect>{hint && <p className="text-sm text-muted-foreground">{hint}</p>}</div>;
 }
 
-function ScheduleDialog({ entry, prefer, onClose, onSaved }) {
+/** `every` is how often a new one runs to begin with. */
+function ScheduleDialog({ entry, every = 'day', prefer, onClose, onSaved }) {
   const { saved, source, target, folders } = useApp();
-  const [f, setF] = useState(() => (entry ? { ...entry, folder: entry.place, keep: entry.keep ?? 0, one: Boolean(entry.db), db: entry.db ?? '' } : { connection: prefer ?? saved[0]?.id, one: false, db: '', every: 'day', at: '02:00', weekday: 0, keep: 0, folder: '' }));
+  const [f, setF] = useState(() => (entry ? { ...entry, folder: entry.place, keep: entry.keep ?? 0, one: Boolean(entry.db), db: entry.db ?? '' } : { connection: prefer ?? saved[0]?.id, one: false, db: '', every, at: '02:00', weekday: 0, keep: 0, folder: '' }));
   const [remember, setRemember] = useState(true);
   const [lock, setLock] = useState({ ...noLock, on: Boolean(entry?.locked) });
   const [error, setError] = useState(null);
@@ -103,53 +105,104 @@ function Progress({ run, what }) {
   );
 }
 
-function Schedule({ s, onList, onEdit }) {
+const SIX_HOURS = 6 * 3600_000;
+/** Midnight at the start of today and of the six days after it. */
+const week = () => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); return d; });
+/** When a schedule runs in the coming week. The first one can be late or a new try, and the others are at the chosen time. */
+function runs({ every, at, weekday, next }) {
+  const first = Math.max(next, Date.now());
+  if (every === 'hours') return Array.from({ length: 28 }, (_, i) => first + i * SIX_HOURS);
+  const [hour, minute] = at.split(':').map(Number);
+  return [first, ...week().filter((d) => every === 'day' || d.getDay() === weekday).map((d) => d.setHours(hour, minute)).filter((t) => t > first)];
+}
+/** The coming week, with four squares to a day. A square is lit when a backup runs in those six hours, and the next one is brightest. */
+function Week({ at, className }) {
+  const slot = (ms) => { const d = new Date(ms); return `${d.toDateString()} ${Math.floor(d.getHours() / 6)}`; };
+  const lit = new Set(at.map(slot));
+  const first = at.length ? slot(at[0]) : null;
+  return (
+    <div aria-hidden="true" className={cn('grid grid-cols-7 gap-1.5', className)}>
+      {week().map((d) => <span key={d.getTime()} className="grid grid-cols-4 gap-0.5">{[0, 1, 2, 3].map((q) => { const id = `${d.toDateString()} ${q}`; return <i key={q} className={cn('h-6', !lit.has(id) ? 'bg-muted' : id === first ? 'bg-good' : 'bg-good/45')} />; })}</span>)}
+    </div>
+  );
+}
+const WeekDays = () => <div aria-hidden="true" className="caps grid grid-cols-7 gap-1.5 text-muted-foreground">{week().map((d, i) => <span key={d.getTime()} className={cn('truncate', !i && 'text-foreground')}>{i ? d.toLocaleDateString(undefined, { weekday: 'short' }) : 'Today'}</span>)}</div>;
+
+const STEP = { connecting: 'Connecting…', saving: 'Saving now', checking: 'Checking the new backup, before older ones are deleted' };
+const COLS = 'grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.5fr)_minmax(0,1fr)_14rem] gap-x-8';
+/** One schedule as a line of the week. In a small window its parts are below each other. */
+function Schedule({ s, wide, onList, onEdit }) {
   const id = useId();
   const act = (name, body) => async () => onList(await api(`schedules/${name}`, { id: s.id, ...body }));
   const what = `${s.db ?? 'All databases'} on ${s.name}`;
+  const bad = s.last && !s.last.ok;
   return (
-    <li className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] content-between gap-4 break-words rounded-lg border border-input bg-background p-4">
-      <div className="flex items-start gap-3"><CalendarClock className={`mt-1 size-4 shrink-0 ${s.on ? 'text-good' : 'text-muted-foreground'}`} aria-hidden="true" />
-        <div className="grid min-w-0 flex-1 gap-1"><p className="font-semibold break-words">{what}</p>
-          <p className="text-sm text-muted-foreground">Saved {often(s)}. {s.keep ? `Keeps the newest ${s.keep}` : 'Keeps all of them'}, {num(s.kept)} so far.{s.locked && <> <Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />Locked with a password.</>}</p>
-          <p className="text-sm">{s.running ? { connecting: 'Connecting…', saving: 'Saving now', checking: 'Checking the new backup, before older ones are deleted' }[s.running.step] : s.on ? `${s.retrying ? 'Trying again' : 'Next'}: ${when(Math.max(s.next, Date.now()))}` : 'Paused'}</p>
-          {s.last?.ok && !s.running && <p className="text-sm text-good">Last one worked: {when(s.last.at)}, {size(s.last.size)}</p>}
-          {s.last?.ok && !s.running && s.last.documents != null && <p className="text-sm text-muted-foreground">{s.last.found != null && `Found ${plural(s.last.found, 'document')}. `}Backed up {plural(s.last.documents, 'document')}.</p>}</div>
-        <span className="flex shrink-0 items-center gap-2"><label htmlFor={id} className="sr-only">Run {what} automatically</label><Switch id={id} checked={s.on} onCheckedChange={(on) => act('turn', { on })().catch(showError)} /></span></div>
+    <li className="relative grid min-w-0 gap-4 border-b px-6 py-4">
+      <div className={wide ? cn(COLS, 'items-center') : 'grid gap-4'}>
+        <div className="flex min-w-0 items-start gap-4"><label htmlFor={id} className="sr-only">Run {what} automatically</label><Switch id={id} className="mt-0.5" checked={s.on} onCheckedChange={(on) => act('turn', { on })().catch(showError)} />
+          <div className="min-w-0"><p className="font-semibold break-words">{s.db ?? 'All databases'}</p><p className="text-sm break-words text-muted-foreground">{s.name}, {often(s)}</p>
+            <p className="text-sm text-muted-foreground">{s.keep ? `Keeps the newest ${s.keep}` : 'Keeps all of them'}, {num(s.kept)} so far{s.locked && <>. <Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />Locked</>}</p></div></div>
+        <div className="grid min-w-0 gap-2">{!wide && <WeekDays />}<Week at={s.on ? runs(s) : []} /></div>
+        <div className="grid min-w-0 gap-0.5 text-sm">
+          <p className="font-medium">{s.running ? STEP[s.running.step] : s.on ? `${s.retrying ? 'Trying again' : 'Next'}: ${when(Math.max(s.next, Date.now()))}` : 'Paused'}</p>
+          {s.last?.ok && !s.running ? <><p className="text-good">Last one worked: {when(s.last.at)}, {size(s.last.size)}</p>
+            {s.last.documents != null && <p className="text-muted-foreground">{s.last.found != null && `Found ${plural(s.last.found, 'document')}. `}Backed up {plural(s.last.documents, 'document')}.</p>}</> : bad ? <p className="text-warn">The last one didn't work</p> : !s.last && !s.running && <p className="text-muted-foreground">Hasn't run yet</p>}
+        </div>
+        <Row className="gap-1"><Act size="sm" variant="outline" disabled={Boolean(s.running)} aria-label={`Back up ${what} now`} onAct={act('run')} onError={showError}>Back up now</Act>
+          <Button size="icon" variant="ghost" aria-label={`Edit the schedule for ${what}`} title="Edit" onClick={onEdit}><Pencil aria-hidden="true" /></Button>
+          <Button size="icon" variant="ghost" aria-label={`Remove the schedule for ${what}`} title="Remove" onClick={() => ask('Remove this schedule?', `${what} won't be saved automatically any more. The backups it made stay where they are.`, 'Remove', async () => { await act('remove')(); tell('Schedule removed'); }, true)}><Trash2 aria-hidden="true" /></Button></Row>
+      </div>
       {s.running && <Progress run={s.running} what={what} />}
-      {s.last && !s.last.ok && <Note kind="warn" title={`The last one didn't work: ${s.last.problem.title}`} detail={[when(s.last.at), s.last.problem.detail].filter(Boolean).join('. ')} fix={s.last.problem.fix} />}
+      {bad && <Note kind="warn" title={`The last one didn't work: ${s.last.problem.title}`} detail={[when(s.last.at), s.last.problem.detail].filter(Boolean).join('. ')} fix={s.last.problem.fix} />}
       {s.last?.left?.length > 0 && <Note kind="warn" title="Time-series collections aren't in this backup" detail={s.last.left.join(', ')} />}
       {s.last?.warning && <Note kind="warn" title={s.last.warning} />}
-      <Row className="gap-1"><Act size="sm" variant="outline" className="mr-auto" disabled={Boolean(s.running)} aria-label={`Back up ${what} now`} onAct={act('run')} onError={showError}>Back up now</Act>
-        <Button size="icon" variant="ghost" aria-label={`Edit the schedule for ${what}`} title="Edit" onClick={onEdit}><Pencil aria-hidden="true" /></Button>
-        <Button size="icon" variant="ghost" aria-label={`Remove the schedule for ${what}`} title="Remove" onClick={() => ask('Remove this schedule?', `${what} won't be saved automatically any more. The backups it made stay where they are.`, 'Remove', async () => { await act('remove')(); tell('Schedule removed'); }, true)}><Trash2 aria-hidden="true" /></Button></Row>
       {s.running && savedPercent(s.running) == null && <Stream />}
     </li>
   );
 }
 
+/** The three ways to begin, each with the week it would give you. */
+const STARTS = [['hours', 'Every 6 hours', 'For data that changes all day. You never lose more than a few hours.'], ['day', 'Every day', 'Right for most apps. Pick a quiet moment, such as the middle of the night.'], ['week', 'Every week', 'For data that hardly changes, or as an extra copy.']];
+function Starts({ onPick }) {
+  const night = new Date(); night.setDate(night.getDate() + 1); night.setHours(2, 0, 0, 0);
+  return (
+    <div className="cells border" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))' }}>
+      {STARTS.map(([every, title, text]) => (
+        <button key={every} type="button" onClick={() => onPick(every)} className="group grid content-start gap-4 bg-background p-6 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2">
+          <Week at={runs({ every, at: '02:00', weekday: night.getDay(), next: every === 'hours' ? Date.now() : night.getTime() })} />
+          <span className="grid gap-1.5"><span className="display text-2xl">{title}</span><span className="text-muted-foreground">{text}</span></span>
+          <span className="caps mt-auto flex items-center gap-2"><Plus className="size-4" aria-hidden="true" />Set it up</span>
+        </button>))}
+    </div>
+  );
+}
+
 const FACTS = [
-  ['If the app is closed', 'One backup is made the next time you open MongoMan, however many were missed.'],
+  ['If the app is closed', 'One backup is made the next time you open MongoMan.'],
   ['If a backup fails', 'It\'s tried twice more, ten minutes apart. The reason is shown here and on Home.'],
-  ['If you keep only the newest', 'The new backup is read back and checked before an old one is deleted. Only files this schedule made are deleted.'],
+  ['If you keep only the newest', 'An old one is only deleted once the new one is checked. Other files are left alone.'],
   ['While it runs', 'You can keep using the app. The server is only read.'],
 ];
-const Facts = () => <dl className="grid content-start gap-x-10 gap-y-5 grid-cols-2">{FACTS.map(([t, d]) => <div key={t}><dt className="font-semibold">{t}</dt><dd className="text-muted-foreground">{d}</dd></div>)}</dl>;
+/** What's good to know, in one strip at the bottom of the page. */
+const Facts = () => <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-x-8 gap-y-3 border-t px-6 py-3 text-sm">{FACTS.map(([t, d]) => <div key={t}><dt className="font-semibold">{t}</dt><dd className="text-muted-foreground">{d}</dd></div>)}</dl>;
 
+/** The Automatic part of the Back up page: every schedule on one week. */
 export function Schedules({ list, onList, prefer }) {
-  const wide = useWide(100);
+  const wide = useWide(76);
   const { saved } = useApp();
   const [editing, setEditing] = useState(null);
+  const add = <Button size="sm" variant="outline" onClick={() => setEditing({})}><Plus aria-hidden="true" />Add a schedule</Button>;
   return (
-    <div className={wide ? 'grid grid-cols-2 gap-10' : 'grid gap-6'}>
-      <div className="grid min-w-0 content-start gap-6">
-      {list.length > 0 ? <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-3">{list.map((s) => <Schedule key={s.id} s={s} onList={onList} onEdit={() => setEditing(s)} />)}</ul>
-        : <p className="max-w-[65ch] text-muted-foreground">Let MongoMan make a backup every day, every week or every 6 hours. It runs while the app is open, and catches up on a missed one the next time you open it.</p>}
-      {saved.length ? <div><Button variant="outline" onClick={() => setEditing({})}>{list.length ? 'Add another schedule' : 'Set up automatic backups'}</Button></div>
-        : <Note title="Save a connection first" detail="A schedule needs one, so it can connect by itself."><Button size="sm" variant="outline" onClick={() => go('connections')}>Go to Connections</Button></Note>}
-      </div>
-      {(wide || !list.length) && <Facts />}
-      {editing && <ScheduleDialog entry={editing.id ? editing : null} prefer={prefer} onSaved={onList} onClose={() => setEditing(null)} />}
-    </div>
+    <>
+      <Panes><Section title={list?.length ? 'The coming week' : 'Automatic backups'} bare meta={list?.length > 0 && <Row className="justify-end"><span>{list.filter((s) => s.on).length} of {list.length} on</span>{saved.length > 0 && add}</Row>}>
+        {list && !saved.length && <div className="px-6 py-5"><Note title="Save a connection first" detail="A schedule needs one, so it can connect by itself."><Button size="sm" variant="outline" onClick={() => go('connections')}>Go to Connections</Button></Note></div>}
+        {list?.length > 0 ? <>
+          {wide && <div className={cn(COLS, 'border-b px-6 py-2')}><span /><WeekDays /></div>}
+          <ul>{list.map((s) => <Schedule key={s.id} s={s} wide={wide} onList={onList} onEdit={() => setEditing(s)} />)}</ul>
+        </> : list && saved.length > 0 && <div className="grid gap-5 px-6 py-5"><p className="text-lg">How often should MongoMan make a backup for you?</p><Starts onPick={(every) => setEditing({ every })} /></div>}
+      </Section></Panes>
+      <Facts />
+      {editing && <ScheduleDialog entry={editing.id ? editing : null} every={editing.every} prefer={prefer} onSaved={onList} onClose={() => setEditing(null)} />}
+    </>
   );
 }

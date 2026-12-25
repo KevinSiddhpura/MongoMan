@@ -13,7 +13,7 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 | `src/backup/` | Backups, restoring, checking, schedules, and `lock.js` for the ones with a password |
 | `src/files/` | Importing, exporting and choosing folders. `xlsx.js` reads Excel files |
 | `src/explore/` | Looking at and changing data, bulk edit and delete, undo, rules, saved searches |
-| `src/servers/` | Saved connections, encrypted passwords, health, watching it, users and roles |
+| `src/servers/` | Saved connections, the open ones everything shares, encrypted passwords, health, watching it, users and roles |
 | `src/update/` | Looking for a new version, downloading, checking and installing it. `supervise.js` runs the server and puts updates in place |
 | `src/news.json` | What's new in each version, newest first. MongoMan shows it, and it becomes the notes of the release on GitHub |
 | `scripts/` | `pack.js` packs the app for a release, `notes.js` writes its notes |

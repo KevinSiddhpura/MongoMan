@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -6,7 +5,7 @@ import { backupFolder, BackupJob, CheckJob, inspectBackup, listBackups, RestoreJ
 import { browse } from './files/browse.js';
 import { examine } from './move/check.js';
 import { BulkJob, preview } from './explore/bulk.js';
-import { connect, Problem, sameIdentity, scrub } from './shared/connection.js';
+import { Problem, sameIdentity, scrub } from './shared/connection.js';
 import { Connections, hasPassword } from './servers/connections.js';
 import * as explore from './explore/explore.js';
 import { defaultFolder, ExportJob } from './files/export.js';
@@ -25,10 +24,11 @@ import { Undo } from './explore/undo.js';
 import { Store } from './move/store.js';
 import { CompareJob, sideOf } from './move/compare.js';
 import { Guard } from './servers/guard.js';
+import { Servers } from './servers/servers.js';
 import { Watch } from './servers/watch.js';
 import { Notices } from './notices.js';
 import { allNews } from './update/news.js';
-import { Updater } from './update/update.js';
+import { SMALL, Updater } from './update/update.js';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 export const APP_NAME = 'mongoman';
@@ -55,8 +55,9 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   const undo = new Undo();
   const links = { source: null, target: null };
   const unlocked = { source: false, target: false }; // Whether Explore may change data. Off again for every new connection.
-  const watch = new Watch({ connections, links, log });
-  const guard = new Guard(dataDir, { connections, links, log, notify: (n) => notices.add(n) });
+  const servers = new Servers(connections);
+  const watch = new Watch({ connections, links, servers, log });
+  const guard = new Guard(dataDir, { connections, links, servers, log, notify: (n) => notices.add(n) });
   let job = null;
   let task = null;
 
@@ -82,14 +83,21 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     if (!id || typeof remember !== 'boolean') return null;
     try { await connections.remember(id, remember); return null; } catch (err) { log(err.message, { bad: true }); return { title: err.message, detail: err.detail, fix: err.fix }; }
   };
-  const open = async (uri, options, saved = null) => Object.assign(await connect(uri, options), { id: randomUUID(), saved });
 
+  /** Takes a server off one side. A saved one stays connected, so coming back to it is instant. */
   async function drop(side) {
     const link = links[side];
     links[side] = null;
     unlocked[side] = false;
-    if (link) undo.forget(link);
-    await link?.client.close().catch(() => {});
+    if (!link) return;
+    if (!servers.holds(link)) undo.forget(link);
+    await servers.release(link);
+  }
+
+  /** Disconnects a saved server, on whatever side it was used. */
+  async function part(id) {
+    for (const link of servers.of(id)) if (!Object.values(links).includes(link)) undo.forget(link);
+    await Promise.all([servers.part(id), watch.drop(id)]);
   }
 
   async function chosen({ items = [], rename = {} }) {
@@ -99,7 +107,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   }
 
   // Not while something is being restored or imported, because that would save half of it.
-  const schedules = new Schedules(dataDir, connections, { log, free: () => !task?.running, notify: (n) => notices.add(n) });
+  const schedules = new Schedules(dataDir, connections, { servers, log, free: () => !task?.running, notify: (n) => notices.add(n) });
 
   let asked = 0; // Requests that are being answered right now, because one may be changing something.
   let leaving = false;
@@ -110,7 +118,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     if (schedules.running) return 'an automatic backup';
     return null;
   };
-  const working = () => work() ?? (asked ? 'something small' : null);
+  const working = () => work() ?? (asked ? SMALL : null);
   const updater = updates && new Updater({ ...updates, dataDir, log, working, restart: updates.restart && (async () => { leaving = true; await shutdown(); await updates.restart(); }) });
   updater?.watch();
 
@@ -220,25 +228,34 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       let { remember } = body;
       if (!['source', 'target'].includes(side)) throw new Problem('Unknown side');
       needIdle(); needNoExport(side);
-      if (saved) body.uri = await connections.open(saved, body.password); // Also lets the password be removed from error messages.
-      if (save) connections.check(save, body.uri);
-      const link = await open(body.uri, { role: side, direct: direct || null }, saved || null);
+      // Setting body.uri also lets the password be removed from error messages.
+      let link = saved && !body.password && !direct ? await servers.ready(saved, side) : null;
+      if (link) body.uri = link.uri;
+      else {
+        if (saved) body.uri = await connections.open(saved, body.password);
+        if (save) connections.check(save, body.uri);
+        link = await servers.open(body.uri, { role: side, direct: direct || null, saved: saved || null });
+      }
       try {
         needIdle(); needNoExport(side); // Something may have started while this was connecting.
         if (saved) { guard.release(saved); const stale = connections.opened(saved, link.uri); remember ??= stale || undefined; }
         else if (save) { link.saved = connections.add(save, link.uri); searches.adopt(link.info.label, link.saved); }
-      } catch (err) { await link.client.close().catch(() => {}); throw err; }
+        servers.keep(link);
+      } catch (err) { await servers.release(link); throw err; }
       const closed = drop(side);
       links[side] = link; // Before waiting, so nothing can come in between.
       await closed;
       log(`Connected to ${shown(link)}, MongoDB ${link.info.version}`);
       return { ...publicInfo(link), problem: await keepPassword(link.saved, remember) };
     },
-    'POST /api/disconnect': async ({ side }) => { needIdle(); needNoExport(side); if (Object.hasOwn(links, side) && links[side]) { log(`Disconnected from ${shown(links[side])}`); await drop(side); } return {}; },
-    'GET /api/connections': () => connections.list(),
-    'POST /api/connections/save': async ({ side, name, remember }) => { const link = seen(side); link.saved = connections.add(name, link.uri); searches.adopt(link.info.label, link.saved); log(`Saved the connection ${shown(link)}`); return { ...publicInfo(link), problem: await keepPassword(link.saved, remember) }; },
+    // With `stay` the server only makes room on this side, and a saved one stays connected.
+    'POST /api/disconnect': async ({ side, stay }) => { needIdle(); needNoExport(side); if (Object.hasOwn(links, side) && links[side]) { const link = links[side]; if (stay && servers.holds(link)) { await drop(side); return {}; } log(`Disconnected from ${shown(link)}`); await drop(side); undo.forget(link); if (Object.values(links).some((l) => l?.saved && l.saved === link.saved)) await servers.lose(link); else if (link.saved) await part(link.saved); } return {}; },
+    'GET /api/connections': () => connections.list().map((c) => ({ ...c, open: servers.of(c.id).map((l) => l.role) })),
+    // One that's still connected, but not on either side.
+    'POST /api/connections/close': async ({ id }) => { if (servers.of(id).length) { log(`Disconnected from ${connections.name(id)}`); await part(id); } return {}; },
+    'POST /api/connections/save': async ({ side, name, remember }) => { const link = seen(side); link.saved = connections.add(name, link.uri); servers.keep(link); searches.adopt(link.info.label, link.saved); log(`Saved the connection ${shown(link)}`); return { ...publicInfo(link), problem: await keepPassword(link.saved, remember) }; },
     'POST /api/connections/rename': async ({ id, name, remember }) => { connections.rename(id, name); return { problem: await keepPassword(id, remember) }; },
-    'POST /api/connections/remove': ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); watch.drop(id); guard.forget(id); return {}; },
+    'POST /api/connections/remove': async ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); guard.forget(id); await part(id); return {}; },
     'POST /api/people': ({ rename }) => { needLinks(); return listPeople(links.source, links.target, rename); },
     'POST /api/people/copy': async ({ users, passwords, rename }) => {
       needLinks(); needNoRestore();
@@ -247,16 +264,18 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       log(`Copied ${count(done.users.length, 'user')}${done.roles.length ? ` and ${count(done.roles.length, 'role')}` : ''} from ${shown(from)} to ${shown(to)}`);
       return done;
     },
-    // Each side is opened with its own safety settings, so swapping means connecting again.
+    // Each side has its own safety settings, so the first swap connects both again.
     'POST /api/swap': async () => {
       needIdle(); needNoExport('source'); needNoExport('target'); needLinks();
       const [a, b] = [links.source, links.target];
-      const made = await Promise.allSettled([open(b.uri, { role: 'source' }, b.saved), open(a.uri, { role: 'target' }, a.saved)]);
+      const turned = async (link, role) => (link.saved && await servers.ready(link.saved, role)) || servers.open(link.uri, { role, saved: link.saved });
+      const made = await Promise.allSettled([turned(b, 'source'), turned(a, 'target')]);
       const failed = made.find((m) => m.status === 'rejected');
       if (failed || busy() || task?.running || links.source !== a || links.target !== b) {
-        await Promise.all(made.map((m) => m.value?.client.close()));
+        await Promise.all(made.map((m) => m.value && servers.release(m.value)));
         throw failed?.reason ?? new Problem('Something changed while this was starting', '', 'Try again.');
       }
+      for (const { value } of made) servers.keep(value);
       await Promise.all([drop('source'), drop('target')]);
       [links.source, links.target] = made.map((m) => m.value);
       log(`Swapped sides: now from ${shown(links.source)} to ${shown(links.target)}`);
@@ -419,6 +438,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     task?.cancel();
     await Promise.all([job?.pause(), task?.done, schedules.stop(), guard.stop()]);
     await Promise.all([drop('source'), drop('target'), watch.close()]);
+    await servers.close();
   }
 
   function send(res, status, type, body, extra = {}) {
