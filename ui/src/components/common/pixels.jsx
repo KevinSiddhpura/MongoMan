@@ -15,7 +15,7 @@ const SCENES = {
   move: { from: grid(6, 5, 8, 20), to: grid(6, 5, 206, 20), a: 'var(--from)', b: 'var(--to)' },
   people: { from: folk(8), to: folk(206), a: 'var(--from)', b: 'var(--to)' },
   help: { from: grid(4, 5, 8, 20), to: letters(242, ['###.', '...#', '.##.', '....', '.#..']), a: 'var(--foreground)', b: 'var(--to)' },
-  accessibility: { from: grid(4, 5, 8, 20), to: letters(170, ['.##.....', '#..#.....', '####..##', '#..#.#.#', '#..#..##']), a: 'var(--foreground)', b: 'var(--to)' },
+  settings: { from: grid(4, 5, 8, 20), to: letters(170, ['.##.....', '#..#.....', '####..##', '#..#.#.#', '#..#..##']), a: 'var(--foreground)', b: 'var(--to)' },
   backup: { from: grid(16, 2, 17, 0), to: grid(8, 4, 90, 56), a: 'var(--foreground)', b: 'var(--good)', file: true },
   restore: { from: grid(8, 4, 90, 56), to: grid(16, 2, 17, 0), a: 'var(--good)', b: 'var(--violet)', file: true },
   export: { from: grid(4, 5, 8, 20), to: WIDTHS.map((w, i) => [150 + [0, 24, 84, 108][i % 4], 20 + Math.floor(i / 4) * P, w]), a: 'var(--foreground)', b: 'var(--rose)' },

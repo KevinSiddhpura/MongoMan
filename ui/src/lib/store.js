@@ -30,12 +30,15 @@ const loadDesktop = () => api('desktop').then((desktop) => set({ desktop }), () 
 export const opens = () => (state.desktop ? 'opens in your browser' : 'opens in a new tab');
 
 // ---------- moving around ----------
-const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'accessibility'];
+const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'settings'];
+/** What a page was called before, for old links. */
+const OLD_ROUTES = { accessibility: 'settings' };
 export const go = (route) => { window.location.hash = `/${route}`; };
 const focusMain = () => { document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0); };
 export function goStep(step) { set({ step }); requestAnimationFrame(focusMain); if (state.route !== 'move') go('move'); }
 function readRoute(first) {
-  const route = window.location.hash.replace(/^#\/?/, '');
+  const name = window.location.hash.replace(/^#\/?/, '');
+  const route = OLD_ROUTES[name] ?? name;
   set({ route: ROUTES.includes(route) ? route : 'home' });
   if (first !== true) requestAnimationFrame(focusMain);
 }
@@ -156,11 +159,11 @@ export async function loadUpdate() {
   }
   updateTimer = setTimeout(loadUpdate, state.update?.work ? 700 : 60_000);
 }
-/** Asks GitHub right away. The result is shown on the Help page, where the update can be started. */
+/** Asks GitHub right away. The result is shown on the Settings page, where the update can be started. */
 export async function checkUpdate() {
   const update = await api('update/check', {});
   set({ update });
-  if (update.latest) go('help'); else tell(`You have the newest version, ${update.version}`);
+  if (update.latest) go('settings'); else tell(`You have the newest version, ${update.version}`);
 }
 export async function begin() {
   readRoute(true);

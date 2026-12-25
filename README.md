@@ -56,13 +56,13 @@ Closing the window leaves MongoMan running next to the clock, so moves, live syn
 - **Quit:** right-click the icon and choose **Quit**, or press the power button at the top of the page.
 - **See what it did:** right-click the icon and choose **Show log**. Passwords are never in it.
 
-If you'd rather have it quit when you close the window, turn off **Keep running when I close the window** at the top of **Help**. It then asks first if something is still running.
+If you'd rather have it quit when you close the window, turn off **Keep running when I close the window** in **Settings**. It then asks first if something is still running.
 
 <details>
 <summary><b>Coming from the version that opens in your browser</b></summary>
 <br>
 
-1. If MongoMan starts when you sign in, turn that off in **Help**.
+1. If MongoMan starts when you sign in, turn that off in **Settings**.
 2. Close the old MongoMan with the power button at the top of the page.
 3. Move the `data` and `Backups` folders from the old MongoMan folder into the new one, next to `MongoMan.exe`. MongoMan renames `Backups` to `backups` by itself. Do this before you open the new one for the first time.
 4. Open `MongoMan.exe`. Your connections, past moves and remembered passwords are there, as long as it's the same computer and Windows account. Choose your colours and text size once more, because those were kept by your browser.
@@ -189,7 +189,7 @@ Pick any collections, compress the files, limit how many documents to save, or e
 
 ## Start with your computer
 
-At the top of **Help**, turn on **Start MongoMan when I sign in to this computer**. It then starts without a window, so automatic backups happen on time. To see it, click its icon next to the clock. It's off until you turn it on. If you move the MongoMan folder, turn it on again afterwards, and if you delete the folder, turn it off first.
+In **Settings**, turn on **Start MongoMan when I sign in to this computer**. It then starts without a window, so automatic backups happen on time. To see it, click its icon next to the clock. It's off until you turn it on. If you move the MongoMan folder, turn it on again afterwards, and if you delete the folder, turn it off first.
 
 ## Updates
 
@@ -199,7 +199,7 @@ When there's a new version, MongoMan says so on the home screen. Press **Update 
 - **It can go back.** If the new version doesn't start, the one from before is put back by itself.
 - **It's checked.** The download is compared with the fingerprint GitHub gives for it, and only used if they match.
 - **Now and then it needs a full download,** because it comes with a newer `MongoMan.exe`. MongoMan tells you. Quit it, then unzip the new download over the same folder. Your `data` and `backups` folders stay.
-- **It's your choice.** Nothing is installed until you press the button. To stop the daily check, turn it off at the top of **Help**. **Check for updates** at the bottom of every page checks right away.
+- **It's your choice.** Nothing is installed until you press the button. To stop the daily check, turn it off in **Settings**. **Check for updates** at the bottom of every page checks right away.
 
 ## Accessibility
 
@@ -221,7 +221,7 @@ When there's a new version, MongoMan says so on the home screen. Press **Update 
 - Moving, backing up and exporting only read from the server your data is on.
 - A move replaces nothing on the target unless you confirm it by typing "replace". A restore or an import never replaces anything.
 - Passwords stay in memory until you quit MongoMan. They're only saved if you tick "Remember the password", and never as readable text. Each one is encrypted (AES-256-GCM), and the key is kept by Windows data protection. A copy of the `data` folder can't be opened on another computer or by another user. Programs running under your own account could still open it, so leave the box unticked on a shared account.
-- The app can only be reached from your own computer, and only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Help**.
+- The app can only be reached from your own computer, and only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Settings**.
 
 Backup and export files aren't encrypted, so keep them somewhere safe. Make a backup before any migration, whichever tool you use.
 

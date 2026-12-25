@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Accessibility, ArrowUpRight, Check, ChevronDown, Menu, Moon, Power, Sun, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Menu, Moon, Power, Settings, Sun, X } from 'lucide-react';
 import { cn } from 'cn';
 import { change, inBar, isDark, isStill, useSettings } from '@/lib/settings';
 import { ACTIVE, api, ask, checkUpdate, go, goStep, jobProgress, opens, set, showError, TASK, taskProgress, TITLES, useApp } from '@/lib/store';
@@ -71,7 +71,7 @@ export function TopNav() {
         </a>
         {wide && <nav aria-label="Main" className="flex px-2">{links}</nav>}
         <div className="ml-auto flex items-stretch">
-          <a href="#/accessibility" aria-label="Accessibility options" title="Accessibility options" aria-current={route === 'accessibility' ? 'page' : undefined} className={cn(cell, route === 'accessibility' && 'text-foreground')}><Accessibility className="size-5" aria-hidden="true" /></a>
+          <a href="#/settings" aria-label="Settings" title="Settings" aria-current={route === 'settings' ? 'page' : undefined} className={cn(cell, route === 'settings' && 'text-foreground')}><Settings className="size-5" aria-hidden="true" /></a>
           <button type="button" className={cell} aria-label={isDark() ? 'Use light colours' : 'Use dark colours'} title={isDark() ? 'Use light colours' : 'Use dark colours'} onClick={() => change({ theme: isDark() ? 'light' : 'dark' })}>{isDark() ? <Sun className="size-5" aria-hidden="true" /> : <Moon className="size-5" aria-hidden="true" />}</button>
           {wide && <button type="button" className={cell} aria-label="Quit MongoMan" title="Quit" onClick={quit}><Power className="size-5" aria-hidden="true" /></button>}
           {!wide && <button type="button" className={cell} aria-expanded={open} aria-controls="menu" aria-label="Menu" onClick={() => setOpen(!open)}>{open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}</button>}
@@ -90,7 +90,7 @@ export function Footer() {
   return (
     <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t px-10 py-5 text-sm text-muted-foreground">
       <p>Made by <a href={AUTHOR.github} target="_blank" rel="noreferrer" aria-label={`${AUTHOR.name} on GitHub, ${opens()}`} className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{AUTHOR.name}</a></p>
-      {update && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><p>Version {update.version}</p>{update.latest && !update.work ? <a href="#/help" className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Version {update.latest.version} is ready</a> : !update.work && <Act size="sm" variant="outline" busy="Checking…" onAct={checkUpdate} onError={showError}>Check for updates</Act>}</div>}
+      {update && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><p>Version {update.version}</p>{update.latest && !update.work ? <a href="#/settings" className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">Version {update.latest.version} is ready</a> : !update.work && <Act size="sm" variant="outline" busy="Checking…" onAct={checkUpdate} onError={showError}>Check for updates</Act>}</div>}
       <a href={AUTHOR.project} target="_blank" rel="noreferrer" aria-label={`MongoMan on GitHub, ${opens()}`} className="flex items-center gap-1.5 text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">GitHub<ArrowUpRight className="size-4" aria-hidden="true" /></a>
     </footer>
   );
