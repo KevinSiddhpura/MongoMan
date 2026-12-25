@@ -34,7 +34,7 @@ function MenuGroup({ group, route }) {
 function useRunning() {
   const app = useApp();
   const { task, job } = app;
-  if (task?.status === 'running') return { name: TASK[task.kind].running, percent: taskProgress(task).percent, open: () => { if (!['edit', 'delete'].includes(task.kind)) return go(task.kind); if (app[task.side]) openAt(app[task.side], task); set({ side: { ...app.side, explore: task.side } }); return go('explore'); } };
+  if (task?.status === 'running') return { name: TASK[task.kind].running, percent: taskProgress(task).percent, open: () => { if (!['edit', 'delete'].includes(task.kind)) return go({ check: 'backup', unlock: 'backup' }[task.kind] ?? task.kind); if (app[task.side]) openAt(app[task.side], task); set({ side: { ...app.side, explore: task.side } }); return go('explore'); } };
   if (job && ACTIVE.includes(job.status)) return { name: job.status === 'syncing' ? 'In sync' : TITLES[job.status].split(' ')[0], percent: job.status === 'copying' ? jobProgress(job).percent : null, open: () => goStep('copy') };
   if (job?.verify?.status === 'running') return { name: 'Comparing', percent: null, open: () => goStep('verify') };
   return null;

@@ -11,7 +11,7 @@
   <a href="#for-developers">For developers</a>
 </p>
 
-MongoMan is a desktop app for MongoDB. Move databases between servers with live sync, schedule backups, check server health, import and export files, and edit documents in bulk. It runs on your own computer, with nothing else to install. You fill in a form, press a button, and it explains anything that goes wrong in plain words.
+MongoMan is a desktop app for MongoDB. Move databases between servers with live sync, compare them, schedule backups, watch server health, import Excel files, and edit documents in bulk. It runs on your own computer, with nothing else to install. You fill in a form, press a button, and it explains anything that goes wrong in plain words.
 
 It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or in MongoDB Atlas.
 
@@ -20,18 +20,18 @@ It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or i
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/icons/explore.svg" width="36" height="36" alt=""><br><b>Explore your data</b><br>Search, sort and edit documents, one at a time or thousands at once.</td>
-<td width="50%" valign="top"><img src="docs/images/icons/health.svg" width="36" height="36" alt=""><br><b>Check your servers</b><br>Memory, connections, load, disk space and slow operations, each explained.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/health.svg" width="36" height="36" alt=""><br><b>Check your servers</b><br>Memory, connections, load, disk space and slow operations, each explained. It can warn you when one is in trouble.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/icons/move.svg" width="36" height="36" alt=""><br><b>Move databases</b><br>Copy to another server, keep both in sync, then prove that everything arrived.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/move.svg" width="36" height="36" alt=""><br><b>Move databases</b><br>Copy to another server, keep both in sync, then prove that everything arrived. Or just compare two databases.</td>
 <td width="50%" valign="top"><img src="docs/images/icons/users.svg" width="36" height="36" alt=""><br><b>Copy users and roles</b><br>Bring logins to the new server, with the passwords they have now.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/icons/backup.svg" width="36" height="36" alt=""><br><b>Back up</b><br>One click, or every night by itself.</td>
-<td width="50%" valign="top"><img src="docs/images/icons/restore.svg" width="36" height="36" alt=""><br><b>Restore</b><br>Put a backup back on any server, without replacing what's there.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/backup.svg" width="36" height="36" alt=""><br><b>Back up</b><br>One click, or every night by itself. Locked with a password if you like.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/restore.svg" width="36" height="36" alt=""><br><b>Restore</b><br>Put all or part of a backup back on any server, without replacing what's there.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/icons/import.svg" width="36" height="36" alt=""><br><b>Import files</b><br>Turn CSV and JSON into documents, and see them before they're saved.</td>
+<td width="50%" valign="top"><img src="docs/images/icons/import.svg" width="36" height="36" alt=""><br><b>Import files</b><br>Turn Excel, CSV and JSON into documents, and see them before they're saved.</td>
 <td width="50%" valign="top"><img src="docs/images/icons/export.svg" width="36" height="36" alt=""><br><b>Export files</b><br>Save collections as CSV, JSON, JSON Lines or BSON.</td>
 </tr>
 </table>
@@ -50,7 +50,7 @@ Everything MongoMan keeps is inside that folder. To move it to another place, qu
 
 ### Closing the window
 
-Closing the window leaves MongoMan running next to the clock, so moves, live sync and automatic backups go on. You get a notification when a move, backup, restore, import or export finishes while the window is closed.
+Closing the window leaves MongoMan running next to the clock, so moves, live sync and automatic backups go on. You get a notification when a move, backup, restore, import or export finishes while the window is closed, when an automatic backup doesn't work, and when a server you watch is in trouble.
 
 - **Open it again:** click its icon next to the clock. If you don't see the icon, press the small arrow there first.
 - **Quit:** right-click the icon and choose **Quit**, or press the power button at the top of the page.
@@ -88,6 +88,8 @@ Explore opens on an overview of the server: its databases, their sizes and the l
 - **Search** by picking a field, a comparison and a value, or write a MongoDB filter yourself. Save the searches you use often.
 - **View** documents as a list or a table, with a colour for each kind of value. Edit, add, duplicate or delete them.
 - **Change or delete many at once**, after seeing what will happen.
+- **Undo** a single edit or deletion, until you disconnect.
+- **Set rules** for what a collection accepts.
 - **Look deeper** with fields, indexes and aggregations.
 
 <table><tr>
@@ -105,7 +107,10 @@ Explore starts as read-only. Nothing can be changed until you turn on **Allow ch
 - **Save searches** you use often and run them again in one click, or pick one of your last 15 under **Recent**. This works for aggregations too. They're kept for each connection and collection.
 - **View** documents as a list or a table. Press a column in the table to sort the whole collection by it.
 - **Make the list of collections wider or narrower** by dragging its edge. A double-click puts it back.
-- **Edit, add, duplicate and delete** documents.
+- **Edit, add, duplicate and delete** documents, in the list and in the table.
+- **Undo** the last edits and deletions of single documents, up to 50. If someone changed a document after you, nothing is undone, so their change isn't lost.
+- **Export** everything a search or an aggregation finds, not only the page you see.
+- **Rules** decide which documents a collection accepts. MongoMan suggests some from the documents you have, and shows which ones would break them before you save.
 - **Change or delete many at once.** Set, rename or remove a field, or add to a number, in every document that matches your search. You see how many match and the first few before and after. The collection is backed up first unless you untick that, and you type its name to confirm.
 - **Fields** shows which fields your documents have, what they hold and their most common values.
 - **Indexes** lists each index with its size and how often it's used. Add or remove them there, and press **How fast is this?** on any search to see if it needs one.
@@ -125,6 +130,8 @@ Explore starts as read-only. Nothing can be changed until you turn on **Allow ch
 - **Load:** reads and writes a second, how long they take, and whether work is waiting in line.
 - **Disk space:** how much is free on the disk that holds the data.
 - **Slow operations:** everything that has been running for more than a second, which collection it's on, and whether it reads the whole collection. Only field names are shown, never the values someone searched for.
+
+**Past days** keeps an eye on your servers while MongoMan is open. Turn it on, and every saved server is looked at every 5 minutes. You're told when one can't be reached or needs attention twice in a row, and charts show the past week. It's off until you turn it on.
 
 MongoDB shows most of these only to users with the `clusterMonitor` role. Anything your user can't see is marked as not known, never as healthy.
 
@@ -150,6 +157,10 @@ It also has:
 - **Past moves**, to resume a paused move or download a report again as a web page, CSV or JSON.
 - **Swap sides**, if you connected the two servers the wrong way round.
 
+### Compare two databases
+
+To find out what's different between two databases without moving anything, open **Compare databases** in the **Move** menu. Pick any two, on one server or on two. You see which collections are only on one side, how many documents are missing or different, with examples, and which indexes and settings don't match. Both are only read.
+
 <p><img src="docs/images/people.png" alt="The Users and roles page, with two logins ticked to be copied to a new server"></p>
 
 ## Back up and restore
@@ -159,8 +170,10 @@ It also has:
 - **Back up in one click.** Save one database, or everything on a server, to a single compressed file. It holds documents, indexes, settings and views.
 - **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open or next to the clock, and a missed one is made the next time you start it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them. While one runs, you see how many documents were found and how many are saved.
 - **Easy to find.** Backups go in the `backups` folder inside the MongoMan folder, unless you choose another one. If you delete or replace the MongoMan folder, move your backups out first. **View in folder** shows any of them in File Explorer.
-- **Restore anywhere.** Each backup is checked for damage as it's read. Collections that already exist are skipped, and you can restore a database under a new name.
-- **No lock-in.** Backups use MongoDB's own archive format, so they also work with the official tools: `mongorestore --gzip --archive="your file"`. Files made by `mongodump --archive` can be restored in MongoMan too.
+- **Lock them with a password.** A locked backup is encrypted (AES-256-GCM) and only opens with its password. This works for automatic backups too. Nobody can recover a lost password, so write it down.
+- **Check them.** **Check** reads a backup to its end and tells you whether it's still whole.
+- **Restore anywhere.** Restore everything or only the collections you pick. Each backup is checked for damage as it's read. Collections that already exist are skipped, and you can restore a database under a new name.
+- **No lock-in.** Backups use MongoDB's own archive format, so they also work with the official tools: `mongorestore --gzip --archive="your file"`. Files made by `mongodump --archive` can be restored in MongoMan too. A locked one needs an unlocked copy first, which **Unlock** makes.
 
 ## Import and export files
 
@@ -168,14 +181,14 @@ It also has:
 
 ### Import
 
-Turn a spreadsheet or a JSON file into documents. CSV, JSON and JSON Lines work, also when compressed as `.gz`.
+Turn a spreadsheet or a JSON file into documents. Excel (`.xlsx`), CSV, JSON and JSON Lines work, the last three also when compressed as `.gz`.
 
 - **See it first.** The first documents are shown the way they'll be saved. Rename a column, leave one out, or change what it holds.
 - **Data types are worked out for you**, from every value in the file. Codes such as `007` stay text.
 - **All or nothing.** The whole file is checked before anything is saved. A mistake is reported with its line number.
 - **Only adds.** Documents that are already there are never changed. If an `_id` is already used, the new document is left out and counted.
 
-For an Excel file, choose **File > Save As > CSV UTF-8** in Excel first.
+In an Excel file you pick the sheet. Formulas count as the value they show. An older `.xls` file, or one with a password, has to be saved as `.xlsx` first.
 
 ### Export
 
@@ -227,7 +240,7 @@ All of these are in **Settings**, the gear at the top.
 - Passwords stay in memory until you quit MongoMan. They're only saved if you tick "Remember the password", and never as readable text. Each one is encrypted (AES-256-GCM), and the key is kept by Windows data protection. A copy of the `data` folder can't be opened on another computer or by another user. Programs running under your own account could still open it, so leave the box unticked on a shared account.
 - The app can only be reached from your own computer, and only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Settings**.
 
-Backup and export files aren't encrypted, so keep them somewhere safe. Make a backup before any migration, whichever tool you use.
+Backups are only encrypted if you lock them with a password, and exports never are, so keep them somewhere safe. Make a backup before any migration, whichever tool you use.
 
 ## Good to know
 
@@ -253,7 +266,7 @@ Backup and export files aren't encrypted, so keep them somewhere safe. Make a ba
 - **If an import into an existing collection is cancelled or cut off,** the documents added so far stay, and you're told how many. A collection the import made itself is removed again.
 - **Views and time-series collections** can be explored, but their documents can't be edited.
 - **Aggregations can't save their results.** Steps that write to the server (`$out` and `$merge`) are refused.
-- The `data` folder holds the progress of your moves. It also holds your saved connections, backup schedules, and saved and recent searches, including the values you searched for. It never contains readable passwords, but it does contain server names, usernames, collection names and some document IDs, so don't share it.
+- The `data` folder holds the progress of your moves. It also holds your saved connections, backup schedules, a week of health figures if you turned that on, and saved and recent searches, including the values you searched for. It never contains readable passwords, but it does contain server names, usernames, collection names and some document IDs, so don't share it.
 
 </details>
 
@@ -299,7 +312,7 @@ npm run ui:dev     # live preview. Run "npm start" next to it
 npm run ui:build   # writes the files in public. Commit them with your change
 ```
 
-To publish a new version, run `npm version 1.2.0 --no-git-tag-version` with the new number, write what's new at the top of `src/news.json`, and commit both. Then push a tag with the same number, such as `v1.2.0`. GitHub runs the tests, packs the update and the Windows app, tries that out and publishes both, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
+To publish a new version, run `npm version 1.3.0 --no-git-tag-version` with the new number, write what's new at the top of `src/news.json`, starting each point with New, Better or Fixed, and commit both. Then push a tag with the same number, such as `v1.3.0`. GitHub runs the tests, packs the update and the Windows app, tries that out and publishes both, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
 
 ## Made by
 

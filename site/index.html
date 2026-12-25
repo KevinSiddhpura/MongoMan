@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MongoMan: MongoDB without the command line</title>
-<meta name="description" content="Desktop app for MongoDB. Move databases between servers with live sync, schedule backups, check server health, import and export files, and edit documents in bulk.">
+<meta name="description" content="Desktop app for MongoDB. Move databases between servers with live sync, compare them, schedule backups, watch server health, import Excel files, and edit documents in bulk.">
 <meta name="theme-color" content="#12151b">
 <link rel="canonical" href="https://kevinsiddhpura.github.io/MongoMan/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="MongoMan: MongoDB without the command line">
-<meta property="og:description" content="Desktop app for MongoDB. Move databases between servers with live sync, schedule backups, check server health, import and export files, and edit documents in bulk.">
+<meta property="og:description" content="Desktop app for MongoDB. Move databases between servers with live sync, compare them, schedule backups, watch server health, import Excel files, and edit documents in bulk.">
 <meta property="og:url" content="https://kevinsiddhpura.github.io/MongoMan/">
 <meta property="og:image" content="https://kevinsiddhpura.github.io/MongoMan/images/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -35,7 +35,7 @@
   <section class="hero" data-name="MongoMan" data-shape="mark">
     <div class="words">
       <h1>MongoDB, without the <em>command line.</em></h1>
-      <p>Desktop app for MongoDB. Move databases between servers with live sync, schedule backups, check server health, import and export files, and edit documents in bulk.</p>
+      <p>Desktop app for MongoDB. Move databases between servers with live sync, compare them, schedule backups, watch server health, import Excel files, and edit documents in bulk.</p>
       <button type="button" class="button send" hidden>Send it to my computer</button>
       <a class="button" href="https://github.com/KevinSiddhpura/MongoMan/releases/latest"><span class="computer">Download for Windows</span><span class="handheld">GitHub Release</span></a>
       <p class="small">64-bit Windows 10 or 11. About 150 MB, with nothing else to install.</p>
@@ -74,7 +74,7 @@
       <div class="words">
         <h2 id="backup-title">A backup <em>every night.</em></h2>
         <div class="typed"><p>Without MongoMan, you'd type this, then set up something to run it each night</p><pre tabindex="0"><code>mongodump <span>--uri="mongodb://shop.example"</span> <span>--db=shop</span> <span>--gzip</span> <span>--archive=shop.archive.gz</span></code></pre></div>
-        <p>Press one button for a backup now, or choose a time and how many to keep. Old ones are only deleted after the new one has been checked.</p>
+        <p>Press one button for a backup now, or choose a time and how many to keep. Old ones are only deleted after the new one has been checked. Lock them with a password if you like.</p>
       </div>
       <div class="stage"><picture><source media="(max-width: 60rem)" srcset="images/phone/backup.webp" width="900" height="900"><img src="images/backup.webp" width="1600" height="1000" alt="The Back up page, with a choice of server and a button for each database"></picture></div>
     </div>
@@ -86,7 +86,7 @@
       <div class="words">
         <h2 id="health-title">See <em>why it's slow.</em></h2>
         <div class="typed"><p>Without MongoMan, you'd type this</p><pre tabindex="0"><code>db.currentOp({ active: true, secs_running: { $gt: 1 } })</code></pre></div>
-        <p>Memory, connections, load, disk space and slow operations for all your saved servers. Each figure says whether it's a problem, and what to do about it.</p>
+        <p>Memory, connections, load, disk space and slow operations for all your saved servers. Each figure says whether it's a problem, and what to do about it. MongoMan can keep watching, and tell you when a server is in trouble.</p>
       </div>
       <div class="stage"><picture><source media="(max-width: 60rem)" srcset="images/phone/health.webp" width="900" height="900"><img src="images/health.webp" width="1600" height="1000" alt="The Health page, with four servers doing fine and the figures of one of them"></picture></div>
     </div>
@@ -98,7 +98,7 @@
       <div class="words">
         <h2 id="import-title">Spreadsheet in, <em>documents out.</em></h2>
         <div class="typed"><p>Without MongoMan, you'd type this</p><pre tabindex="0"><code>mongoimport <span>--uri="mongodb://shop.example"</span> <span>--db=shop</span> <span>--collection=customers</span> <span>--type=csv</span> <span>--headerline</span> <span>--file=customers.csv</span></code></pre></div>
-        <p>See the first documents the way they'll be saved, and rename or leave out columns first. The whole file is checked, so one mistake doesn't leave you with half of it.</p>
+        <p>Excel, CSV or JSON. See the first documents the way they'll be saved, and rename or leave out columns first. The whole file is checked, so one mistake doesn't leave you with half of it.</p>
       </div>
       <div class="stage"><picture><source media="(max-width: 60rem)" srcset="images/phone/import.webp" width="900" height="900"><img src="images/import.webp" width="1600" height="1000" alt="The Import screen, with the columns of a CSV file and what each of them holds"></picture></div>
     </div>
@@ -109,7 +109,10 @@
     <h2 id="more-title">All the <em>other jobs.</em></h2>
     <ul>
       <li>Change or delete thousands of documents at once, after showing you what will happen</li>
-      <li>Restore a backup on any server, without replacing what's there</li>
+      <li>Compare two databases, down to single documents</li>
+      <li>Undo a single edit or deletion</li>
+      <li>Set rules for what a collection accepts</li>
+      <li>Restore all or part of a backup on any server, without replacing what's there</li>
       <li>Copy users and roles, with the passwords they have now</li>
       <li>Export to CSV, JSON, JSON Lines or BSON</li>
       <li>Build aggregations step by step, with an example for each step</li>

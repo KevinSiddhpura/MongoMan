@@ -63,7 +63,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   const busy = () => Boolean(job && (ACTIVE.has(job.state.status) || job.state.verify?.status === 'running'));
   const needIdle = () => { if (busy()) throw new Problem('A move is running', '', 'Pause it or let it finish first.'); };
   const uses = (side) => Boolean(task?.running && [task.side].flat().includes(side)); // A comparison uses two.
-  const needNoExport = (side) => { if (uses(side)) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.'); };
+  const needNoExport = (side) => { if (uses(side)) throw new Problem(`This server is busy with ${KINDS[task.state.kind].work}`, '', 'Cancel it or let it finish first.'); };
   const needNoRestore = () => { if (task?.running && KINDS[task.state.kind].writes) throw new Problem(`${capital(KINDS[task.state.kind].work)} is running`, '', 'Cancel it or let it finish first.'); };
   const ready = (side) => {
     if (task?.running) throw new Problem('Something is already running', '', 'Cancel it or let it finish first.');
@@ -165,7 +165,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     const link = seen(side);
     if (!unlocked[side]) throw new Problem('Changes are turned off', 'This keeps you from changing data by accident.', 'Turn on "Allow changes" first.');
     if (busy()) throw new Problem('A move is running', 'Changing data now could make the two sides differ.', 'Pause it or let it finish first.');
-    if (uses(side)) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.');
+    needNoExport(side);
     return link;
   };
   const looks = { find: explore.find, one: explore.findOne, count: explore.count, explain: explore.explain, aggregate: explore.aggregate, fields: explore.fields, indexes: explore.indexes, rules: getRules, 'rules/check': checkRules, 'rules/suggest': suggestRules };

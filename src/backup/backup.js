@@ -18,7 +18,7 @@ import { checkPassword, headOf, isLocked, locker, unlocker } from './lock.js';
 
 const MAGIC = 0x8199e26d;
 const END = Buffer.from([0xff, 0xff, 0xff, 0xff]);
-export const EXTENSION = '.archive.gz';
+const EXTENSION = '.archive.gz';
 const LOCKED = `${EXTENSION}.locked`;
 export const isBackup = (name) => name.endsWith(EXTENSION) || name.endsWith(LOCKED);
 const bare = (name) => name.replace(/\.archive\.gz(\.locked)?$/, '');

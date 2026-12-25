@@ -8,12 +8,12 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 | --- | --- |
 | `desktop/` | The Windows app. `main.js` is the window, the icon next to the clock and what starts the server. `pack.js` makes `MongoMan.exe` and the .zip |
 | `windows.cmd`, `linux.command` | Start the app in a console and the browser instead, with Node.js |
-| `src/` | The server. `start.js` runs it in a console, `server.js` opens it, `app.js` answers the interface, `login.js` lets it start when somebody signs in, `desktop.js` keeps the setting of the Windows app, `paths.js` says where files are kept |
-| `src/move/` | Copying between servers: checks, copying, live sync, comparing, reports and saved progress |
-| `src/backup/` | Backups, restoring and schedules |
-| `src/files/` | Importing, exporting and choosing folders |
-| `src/explore/` | Looking at and changing data, bulk edit and delete, saved searches |
-| `src/servers/` | Saved connections, encrypted passwords, health, users and roles |
+| `src/` | The server. `start.js` runs it in a console, `server.js` opens it, `app.js` answers the interface, `login.js` lets it start when somebody signs in, `desktop.js` keeps the setting of the Windows app, `paths.js` says where files are kept, `notices.js` holds news that somebody has to hear without a page |
+| `src/move/` | Copying between servers: checks, copying, live sync, comparing (also without a move), reports and saved progress |
+| `src/backup/` | Backups, restoring, checking, schedules, and `lock.js` for the ones with a password |
+| `src/files/` | Importing, exporting and choosing folders. `xlsx.js` reads Excel files |
+| `src/explore/` | Looking at and changing data, bulk edit and delete, undo, rules, saved searches |
+| `src/servers/` | Saved connections, encrypted passwords, health, watching it, users and roles |
 | `src/update/` | Looking for a new version, downloading, checking and installing it. `supervise.js` runs the server and puts updates in place |
 | `src/news.json` | What's new in each version, newest first. MongoMan shows it, and it becomes the notes of the release on GitHub |
 | `scripts/` | `pack.js` packs the app for a release, `notes.js` writes its notes |
@@ -40,6 +40,10 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 - **Live sync.** The change stream opens before copying starts. Only the changed `_id`s are written down, and each document is read again from the source afterwards, so repeating a step is harmless.
 - **Finishing a sync.** The source's own clock is read after writes stop, and the sync ends once the stream has passed it.
 - **Validators go last,** so old documents that break them are still copied.
+- **Locked backups.** A file that ends in `.archive.gz.locked` is an ordinary backup, cut into 64 KB pieces that are each encrypted with AES-256-GCM. The key comes from the password through scrypt. Each piece is tied to its place, so a piece that's changed, swapped or missing is noticed. The layout is at the top of `lock.js`.
+- **Undo is only in memory.** It keeps a document from before and after a change, and puts it back only if the document on the server is still byte for byte the one from after.
+- **Watching servers** is off until somebody turns it on. It reads what Health reads, and speaks up after two bad looks in a row, so a short break in the network alarms nobody.
+- **Excel files** are read as a stream, without a library. Only the parts with values are looked at, and what Excel stores as text is never taken for a number.
 
 ## The Windows app
 
@@ -53,6 +57,7 @@ MongoMan/
 
 - **The server is a separate process.** `MongoMan.exe` starts `app/src/server.js` with the Node.js inside Electron, and tells it through `MONGOMAN_HOME` where `data` and `backups` go. When the window's process is gone, the server saves its progress and closes.
 - **The page gets no special rights.** It's sandboxed and has no preload script. The window asks the server through `/api/desktop` whether something is running, and learns the colours for its buttons from the page's `theme-color`.
+- **Notifications** come from the window's process, because the page may not be loaded. The server sends them over its channel, but only to a `SHELL` of 2 or more. In an older one the page shows them.
 - **There's no title bar.** The top bar of the page moves the window (`app-region` in `index.css`), and Windows draws its three buttons over the corner.
 
 ## Updates
@@ -65,11 +70,11 @@ MongoMan/
 
 Keep this in mind when changing the app:
 
-- An old version may be put back, so a new version must not change files in `data` in a way that the one before can't read.
+- An old version may be put back, so a new version must not change files in `data` in a way that the one before can't read. New files are fine. After going back to 1.2.5, schedules with a password make backups without a lock, because that version doesn't know about them.
 - `supervise.js` and `install.js` run while files are being replaced. They only use what comes with Node.js, and import everything at the start.
 - A copy with a `.git` folder or `ui/node_modules` never updates itself, so nobody's work is replaced.
 
-- An update can't replace `MongoMan.exe`, Electron or `desktop/main.js`. If a new version of the server needs a newer one, raise `desktop` in `package.json` and `SHELL` in `desktop/main.js` together. Older Windows apps then ask for a full download. A higher `engines.node` does the same. Raise it for security updates of Electron too.
+- An update can't replace `MongoMan.exe`, Electron or `desktop/main.js`. If a new version of the server needs a newer one, raise `desktop` in `package.json` and `SHELL` in `desktop/main.js` together. Older Windows apps then ask for a full download. A higher `engines.node` does the same. Raise it for security updates of Electron too. If the server can also do without the newer part, raise only `SHELL`, so nobody has to download everything again.
 
 To publish a version, change `version` in `package.json`, write what's new in `src/news.json`, and push a tag with the same number, such as `v1.2.0`. `.github/workflows/release.yml` does the rest.
 
