@@ -194,13 +194,14 @@ In **Settings**, turn on **Start MongoMan when I sign in to this computer**. It 
 
 ## Updates
 
-When there's a new version, MongoMan says so on the home screen. Press **Update now** and it downloads the new version, checks it, closes for a few seconds and comes back by itself. If something is still running, it waits for that first.
+When there's a new version, a small window says so and shows what's new. Press **Update now** and MongoMan downloads the new version, checks it, closes for a few seconds and comes back by itself. If something is still running, such as a backup, it lets that finish first.
 
 - **Your things stay.** Saved connections, passwords, past moves and backups aren't touched.
+- **You see what changed.** What's new opens once after an update. Press the version number at the bottom of any page to read it again.
 - **It can go back.** If the new version doesn't start, the one from before is put back by itself.
 - **It's checked.** The download is compared with the fingerprint GitHub gives for it, and only used if they match.
 - **Now and then it needs a full download,** because it comes with a newer `MongoMan.exe`. MongoMan tells you. Quit it, then unzip the new download over the same folder. Your `data` and `backups` folders stay.
-- **It's your choice.** Nothing is installed until you press the button. To stop the daily check, turn it off in **Settings**. **Check for updates** at the bottom of every page checks right away.
+- **It's your choice.** Nothing is installed until you press the button. **Later** keeps MongoMan quiet about that version, and you can open the window again at the bottom of every page. To stop the daily check, turn it off in **Settings**. **Check for updates** at the bottom of every page checks right away.
 
 ## Accessibility
 
@@ -298,7 +299,7 @@ npm run ui:dev     # live preview. Run "npm start" next to it
 npm run ui:build   # writes the files in public. Commit them with your change
 ```
 
-To publish a new version, run `npm version 1.2.0 --no-git-tag-version` with the new number and commit that. Then push a tag with the same number, such as `v1.2.0`. GitHub runs the tests, packs the update and the Windows app, tries that out and publishes both, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
+To publish a new version, run `npm version 1.2.0 --no-git-tag-version` with the new number, write what's new at the top of `src/news.json`, and commit both. Then push a tag with the same number, such as `v1.2.0`. GitHub runs the tests, packs the update and the Windows app, tries that out and publishes both, and everyone's MongoMan offers it within a day. [How updates work](docs/architecture.md#updates) has the details.
 
 ## Made by
 
