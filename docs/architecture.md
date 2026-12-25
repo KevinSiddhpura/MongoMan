@@ -69,7 +69,7 @@ Keep this in mind when changing the app:
 
 - An update can't replace `MongoMan.exe`, Electron or `desktop/main.js`. If a new version of the server needs a newer one, raise `desktop` in `package.json` and `SHELL` in `desktop/main.js` together. Older Windows apps then ask for a full download. A higher `engines.node` does the same. Raise it for security updates of Electron too.
 
-To publish a version, change `version` in `package.json` and push a tag with the same number, such as `v1.1.0`. `.github/workflows/release.yml` does the rest.
+To publish a version, change `version` in `package.json` and push a tag with the same number, such as `v1.2.0`. `.github/workflows/release.yml` does the rest.
 
 ## Working on it
 

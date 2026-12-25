@@ -15,7 +15,7 @@ MongoMan is a desktop app for MongoDB. Move databases between servers with live 
 
 It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or in MongoDB Atlas.
 
-<p><img src="docs/images/explore.png" alt="The Explore screen, showing open orders in a table, with saved searches above it"></p>
+<p><img src="docs/images/explore.png" alt="The Explore screen, showing open orders in a table, newest first"></p>
 
 <table>
 <tr>
@@ -86,7 +86,7 @@ Tick "Remember the password" and you won't be asked for it again. Without that, 
 Explore opens on an overview of the server: its databases, their sizes and the largest collections. **Switch connection** at the top moves between your connected and saved servers without leaving the page, and a saved one opens where you left it.
 
 - **Search** by picking a field, a comparison and a value, or write a MongoDB filter yourself. Save the searches you use often.
-- **View** documents as a list or a table, and edit, add, duplicate or delete them.
+- **View** documents as a list or a table, with a colour for each kind of value. Edit, add, duplicate or delete them.
 - **Change or delete many at once**, after seeing what will happen.
 - **Look deeper** with fields, indexes and aggregations.
 
@@ -103,7 +103,8 @@ Explore starts as read-only. Nothing can be changed until you turn on **Allow ch
 
 - **Search** by picking a field, a comparison and a value. You can also write a MongoDB filter yourself.
 - **Save searches** you use often and run them again in one click, or pick one of your last 15 under **Recent**. This works for aggregations too. They're kept for each connection and collection.
-- **View** documents as a list or a table, and sort them.
+- **View** documents as a list or a table. Press a column in the table to sort the whole collection by it.
+- **Make the list of collections wider or narrower** by dragging its edge. A double-click puts it back.
 - **Edit, add, duplicate and delete** documents.
 - **Change or delete many at once.** Set, rename or remove a field, or add to a number, in every document that matches your search. You see how many match and the first few before and after. The collection is backed up first unless you untick that, and you type its name to confirm.
 - **Fields** shows which fields your documents have, what they hold and their most common values.
@@ -153,11 +154,11 @@ It also has:
 
 ## Back up and restore
 
-<p><img src="docs/images/backup.png" alt="The Back up page, with a choice of server and a button for each database"></p>
+<p><img src="docs/images/backup.png" alt="The Back up page, with the server to save, and a button for each database"></p>
 
 - **Back up in one click.** Save one database, or everything on a server, to a single compressed file. It holds documents, indexes, settings and views.
-- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open or next to the clock, and a missed one is made the next time you start it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them.
-- **Easy to find.** Backups go in the `backups` folder inside the MongoMan folder, unless you choose another one. If you delete or replace the MongoMan folder, move your backups out first.
+- **Automatic backups.** Every 6 hours, every day or every week, for any saved connection. They run while MongoMan is open or next to the clock, and a missed one is made the next time you start it. You can keep them all, or only the newest few. Old ones are deleted only after the new one has been checked, and only if that schedule made them. While one runs, you see how many documents were found and how many are saved.
+- **Easy to find.** Backups go in the `backups` folder inside the MongoMan folder, unless you choose another one. If you delete or replace the MongoMan folder, move your backups out first. **View in folder** shows any of them in File Explorer.
 - **Restore anywhere.** Each backup is checked for damage as it's read. Collections that already exist are skipped, and you can restore a database under a new name.
 - **No lock-in.** Backups use MongoDB's own archive format, so they also work with the official tools: `mongorestore --gzip --archive="your file"`. Files made by `mongodump --archive` can be restored in MongoMan too.
 
@@ -204,9 +205,11 @@ When there's a new version, MongoMan says so on the home screen. Press **Update 
 ## Accessibility
 
 <table><tr>
-<td width="50%" valign="top"><img src="docs/images/accessibility.png" alt="The accessibility options, with colours, text size and contrast"></td>
+<td width="50%" valign="top"><img src="docs/images/settings.png" alt="The Settings page, with colours, text size and contrast"></td>
 <td width="50%" valign="top"><img src="docs/images/light.png" alt="The Explore screen in light colours"></td>
 </tr></table>
+
+All of these are in **Settings**, the gear at the top.
 
 - Light, dark or your device's colours, and a high contrast mode
 - Text from 100% to 175%, wider spacing, and the easy-to-read Atkinson Hyperlegible font
