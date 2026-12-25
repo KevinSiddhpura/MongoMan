@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Code, Doc, ResultTable } from './documents';
+import { Code } from './code';
+import { Doc, ResultTable } from './documents';
 import { SearchBar, useSearches } from './searches';
 
 function useLoad(path, where) {
@@ -143,7 +144,7 @@ export function Aggregation({ where, steps, setSteps }) {
       <Row className="px-5"><Act busy="Running…" onAct={() => run()}>Run</Act><Button variant="outline" onClick={() => setSteps([...steps, step('$match')])}><Plus aria-hidden="true" />Add a step</Button></Row>
       {error && <div className="px-5"><ErrorNote error={error} /></div>}
       {result && <div className="border-t"><div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4"><p role="status">{result.more ? 'The first 50 results' : plural(result.docs.length, 'result')}<span className="text-muted-foreground">, in {num(result.ms)} ms</span></p><Segments label="Show results as" value={view} onChange={setView} options={[['table', 'Table'], ['list', 'List']]} /></div>
-        {!result.docs.length ? <div className="p-5"><Note title="No documents came out of the last step" /></div> : view === 'table' ? <ResultTable docs={result.docs} /> : <ul className="mt-4 border-t">{result.docs.map((d, i) => <Doc key={i} n={i + 1} doc={d} where={where} />)}</ul>}</div>}
+        {!result.docs.length ? <div className="p-5"><Note title="No documents came out of the last step" /></div> : view === 'table' ? <ResultTable docs={result.docs} /> : <ul className="grid gap-4 p-5">{result.docs.map((d, i) => <Doc key={i} n={i + 1} doc={d} where={where} />)}</ul>}</div>}
     </div>
     </>
   );
