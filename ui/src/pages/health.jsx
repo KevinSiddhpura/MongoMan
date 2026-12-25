@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { api, get, go, loadSaved, say, set, showError } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { openAt } from '@/lib/places';
-import { Act, ErrorNote, Intro, NameButton, Note, Row, Section, useWide } from '@/components/common/bits';
+import { Act, ErrorNote, Intro, NameButton, Note, Panes, Row, Screen, Section, Segments, useWide } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
 import { PastDays } from '@/components/common/past';
 import { Dots, Stream, Waiting } from '@/components/common/pixels';
@@ -73,13 +73,13 @@ function State({ level }) { const { name, Icon, text } = LEVEL[level ?? 'none'];
 
 function Card({ id, part, figure, unit, children, facts }) {
   return (
-    <section aria-label={NAMES[id]} className="flex flex-col gap-4 bg-background py-7 px-10">
+    <section aria-label={NAMES[id]} className="flex flex-col gap-3 bg-background px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{NAMES[id]}</h3><State level={part.level} /></div>
       {part.missing ? <div className="grid gap-2"><p className="font-medium">{part.missing}</p><p className="text-sm text-muted-foreground">{part.fix}</p></div> : <>
-        <p className="display text-4xl tabular-nums">{figure}{unit && <>{' '}<span className="ml-1 font-sans text-base font-normal tracking-normal text-muted-foreground">{unit}</span></>}</p>
+        <p className="display text-3xl tabular-nums">{figure}{unit && <>{' '}<span className="ml-1 font-sans text-base font-normal tracking-normal text-muted-foreground">{unit}</span></>}</p>
         {children}
-        <div className="grid gap-2"><p>{part.text}</p>{part.fix && <p><strong>What to do: </strong>{part.fix}</p>}</div>
-        <dl className="mt-auto grid gap-1 border-t pt-4 text-sm">{facts.filter(([, v]) => v != null).map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="text-right tabular-nums">{v}</dd></div>)}</dl>
+        <div className="grid gap-2 text-sm"><p>{part.text}</p>{part.fix && <p><strong>What to do: </strong>{part.fix}</p>}</div>
+        <dl className="mt-auto grid gap-1 border-t pt-3 text-sm">{facts.filter(([, v]) => v != null).map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="text-right tabular-nums">{v}</dd></div>)}</dl>
       </>}
     </section>
   );
@@ -144,35 +144,32 @@ function Server({ server: c, chosen, onChoose }) {
   const other = STATE[c.state];
   const part = (k, text) => (v[k].missing ? 'Not known' : text);
   return (
-    <button type="button" aria-pressed={chosen} onClick={onChoose} className={cn('relative grid content-start gap-4 bg-background px-10 py-7 text-left transition-colors hover:bg-raised focus-visible:z-10', chosen && 'bg-raised [--mark:inset_0_3px_0_var(--foreground)]')}>
+    <button type="button" aria-pressed={chosen} onClick={onChoose} className={cn('relative grid w-full content-start gap-1.5 border-b px-6 py-3 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2', chosen && 'bg-raised shadow-[inset_3px_0_0_var(--foreground)]')}>
       <span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"><span className="min-w-0 font-semibold break-words">{c.name}</span>
         {c.state === 'connecting' ? <span className="flex items-center gap-2 text-sm text-muted-foreground"><Dots />Connecting</span> : other ? <span className={cn('flex items-center gap-2 text-sm font-medium', other.text)}><other.Icon className="size-4 shrink-0" aria-hidden="true" />{other.name}</span> : <State level={v.level} />}</span>
-      {c.address !== c.name && <span className="-mt-3 text-sm break-all text-muted-foreground">{c.address}</span>}
-      {v ? <span className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm tabular-nums">
-        {[['Memory', part('memory', `${Math.round(v.memory.percent)}% full`)], ['Connections', part('connections', `${num(v.connections.open)} open`)], ['Load', part('load', `${num(whole(v.load.rate))} a second`)], ['Disk', part('disk', `${size(v.disk.free)} free`)]].map(([k, text]) => <span key={k}><span className="block text-muted-foreground">{k}</span>{text}</span>)}
+      {c.address !== c.name && <span className="text-sm break-all text-muted-foreground">{c.address}</span>}
+      {v ? <span className="grid grid-cols-2 gap-x-4 text-sm tabular-nums">
+        {[['Memory', part('memory', `${Math.round(v.memory.percent)}% memory`)], ['Connections', part('connections', `${num(v.connections.open)} connections`)], ['Load', part('load', `${num(whole(v.load.rate))} a second`)], ['Disk', part('disk', `${size(v.disk.free)} free`)]].map(([k, text]) => <span key={k}><span className="sr-only">{k}: </span>{text}</span>)}
       </span> : <span className="text-sm text-muted-foreground">{c.state === 'failed' ? c.error.title : c.state === 'password' ? 'It isn\'t remembered, so it can\'t connect by itself.' : 'Taking the first reading.'}</span>}
       {c.state === 'connecting' && <Stream />}
     </button>
   );
 }
 
-function Details({ server, view: v, past }) {
+function Details({ view: v, past }) {
   const four = useWide(74);
   const [kind, title, detail] = verdict(v);
   const tone = (p) => LEVEL[p.level ?? 'none'].bar;
   const meter = (id, what) => v[id].percent != null && <Meter value={Math.round(v[id].percent)} label={what} tone={tone(v[id])} />;
   return (
     <>
-      <Section title={server.name} meta={[`MongoDB ${v.server.version}`, v.server.uptime != null && `Up for ${lasting(v.server.uptime)}`, v.server.cores && plural(v.server.cores, 'processor core')].filter(Boolean).join(', ')} bare>
-        <div className="border-b px-10 py-6"><Note kind={kind} title={title} detail={detail} /></div>
+      <div className="border-b px-6 py-4"><Note kind={kind} title={title} detail={`${detail} ${[`MongoDB ${v.server.version}`, v.server.uptime != null && `up for ${lasting(v.server.uptime)}`, v.server.cores && plural(v.server.cores, 'processor core')].filter(Boolean).join(', ')}.`} /></div>
         <div className="cells border-b" style={{ gridTemplateColumns: `repeat(${four ? 4 : 2}, minmax(0, 1fr))` }}>
             <Card id="memory" part={v.memory} figure={`${Math.round(v.memory.percent)}%`} unit="full" facts={[['Used', size(v.memory.used)], ['MongoDB may use', size(v.memory.max)], ['Waiting to be saved', `${v.memory.unsaved}%`], ['MongoDB in total', v.memory.process && size(v.memory.process)], ['Computer\'s memory', v.memory.computer && size(v.memory.computer)]]}>{meter('memory', 'Working memory in use')}</Card>
             <Card id="connections" part={v.connections} figure={num(v.connections.open)} unit="open" facts={[['Working right now', num(v.connections.active)], ['Most it allows', num(v.connections.max)]]}>{meter('connections', 'Connections in use')}</Card>
-            <Card id="load" part={v.load} figure={num(whole(v.load.rate))} unit={whole(v.load.rate) === 1 ? 'operation a second' : 'operations a second'} facts={[['Reads a second', num(whole(v.load.reads))], ['Writes a second', num(whole(v.load.writes))], ['Other, such as check-ins', num(whole(v.load.other))], ['Average read', ms(v.load.readMs)], ['Average write', ms(v.load.writeMs)], ['Waiting in line', num(v.load.queue)]]}><Past list={past} tone={tone(v.load)} /></Card>
-            <Card id="disk" part={v.disk} figure={size(v.disk.free)} unit="free" facts={[['Used, by everything on it', size(v.disk.used)], ['Size of the disk', size(v.disk.max)], ['Fullest shard', v.disk.shard]]}>{meter('disk', 'Disk space in use')}</Card>
+            <Card id="load" part={v.load} figure={num(whole(v.load.rate))} unit="a second" facts={[['Reads a second', num(whole(v.load.reads))], ['Writes a second', num(whole(v.load.writes))], ['Other work', num(whole(v.load.other))], ['Average read', ms(v.load.readMs)], ['Average write', ms(v.load.writeMs)], ['Waiting in line', num(v.load.queue)]]}><Past list={past} tone={tone(v.load)} /></Card>
+            <Card id="disk" part={v.disk} figure={size(v.disk.free)} unit="free" facts={[['In use', size(v.disk.used)], ['Size of the disk', size(v.disk.max)], ['Fullest shard', v.disk.shard]]}>{meter('disk', 'Disk space in use')}</Card>
           </div>
-      </Section>
-      <Section title="Slow operations"><Slow part={v.slow} server={server} /></Section>
     </>
   );
 }
@@ -190,10 +187,10 @@ function Trouble({ server: c, onDone }) {
     {now?.direct && <Act size="sm" variant="outline" busy="Connecting…" onError={setError} onAct={() => via({ direct: now.direct })}>Connect directly to {now.direct}</Act>}
   </Row>;
   return (
-    <Section title={c.name}>
+    <div className="px-6 py-5">
       {c.state === 'password' ? <Note kind="warn" title="This server needs its password" detail={'Type it once, and tick "Remember the password" to have it connect by itself from then on.'}>{buttons}</Note> : <ErrorNote error={now}>{buttons}</ErrorNote>}
       {dialog && <OpenDialog entry={c} via={via} onClose={() => setDialog(null)} />}
-    </Section>
+    </div>
   );
 }
 
@@ -205,16 +202,8 @@ function summary(list) {
   return joined([count(level('bad'), 'needs attention', 'need attention'), count(level('warn'), 'to keep an eye on', 'to keep an eye on'), count((c) => c.state === 'failed', 'can\'t be reached', 'can\'t be reached'), count((c) => c.state === 'password', 'needs its password', 'need their password'), count(level(null), 'doesn\'t show its figures', 'don\'t show their figures'), count(level('good'), 'doing fine', 'doing fine')].filter(Boolean));
 }
 
-/** Fills whole rows where that's possible, so no server is left on a line of its own. */
-function columns(count, most) {
-  if (count <= most) return count;
-  for (let c = most; c > 1; c--) if (count % c === 0) return c;
-  return most;
-}
-
 export function Health() {
-  const six = useWide(112);
-  const four = useWide(74);
+  const [tab, setTab] = useState('now');
   const [paused, setPaused] = useState(false);
   const { list, past, error, refresh } = useServers(paused);
   const [picked, setPicked] = useState(null);
@@ -228,22 +217,22 @@ export function Health() {
   useEffect(() => { if (settled && told.current !== words) { told.current = words; say(words); } }, [settled, words]);
   const newest = Math.max(0, ...(list ?? []).map((c) => c.view?.at ?? 0));
   return (
-    <>
-      <Intro title={<>Server <span className="text-from">health</span></>} art="health">See how all your saved servers are doing right now, in plain words. This page connects to them by itself. It only reads, and changes nothing.</Intro>
+    <Screen>
+      <Intro title={<>Server <span className="text-from">health</span></>} art="health">How all your saved servers are doing right now, in plain words. It connects by itself and only reads.</Intro>
       {!list && !error && <Waiting>Looking up your saved servers…</Waiting>}
-      {error && <div className="px-10 py-8"><ErrorNote error={error} /></div>}
+      {error && <div className="px-6 py-5"><ErrorNote error={error} /></div>}
       {list?.length === 0 && <Section title="Your servers"><Note title="No saved connections yet" detail="Save a connection once, and its health shows up here by itself."><Row className="mt-2"><Button size="sm" onClick={() => go('connections')}>Add a connection</Button></Row></Note></Section>}
-      {current && <>
-        <Section title="Your servers" bare>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b px-10 py-5">
-            <p className="text-lg font-medium">{words}</p>
-            <div className="flex items-center gap-4"><p className="text-sm text-muted-foreground tabular-nums">{paused ? 'Paused.' : 'Every 5 seconds.'}{newest > 0 && ` Read at ${new Date(newest).toLocaleTimeString()}`}</p><Button variant="outline" size="sm" onClick={() => setPaused(!paused)}>{paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}{paused ? 'Continue' : 'Pause'}</Button></div>
-          </div>
-          <div role="group" aria-label="Choose a server" className="cells border-b" style={{ gridTemplateColumns: `repeat(${columns(list.length, six ? 6 : four ? 4 : 2)}, minmax(0, 1fr))` }}>{list.map((c) => <Server key={c.id} server={c} chosen={c.id === current.id} onChoose={() => setPicked(c.id)} />)}</div>
+      {current && <Panes cols="21rem 1fr">
+        <Section title="Your servers" bare meta={<Button variant="ghost" size="sm" className="-mr-4" onClick={() => setPaused(!paused)}>{paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}{paused ? 'Continue' : 'Pause'}</Button>}>
+          <div className="border-b px-6 py-3"><p className="font-medium">{words}</p><p className="text-sm text-muted-foreground tabular-nums">{paused ? 'Paused.' : 'Every 5 seconds.'}{newest > 0 && ` Read at ${new Date(newest).toLocaleTimeString()}`}</p></div>
+          <div role="group" aria-label="Choose a server">{list.map((c) => <Server key={c.id} server={c} chosen={c.id === current.id} onChoose={() => setPicked(c.id)} />)}</div>
         </Section>
-        {['failed', 'password'].includes(current.state) ? <Trouble server={current} onDone={() => (paused ? setPaused(false) : refresh())} /> : current.view ? <Details server={current} view={current.view} past={past[current.id]?.rates ?? []} /> : <Waiting kind="connect">Connecting to {current.name}…</Waiting>}
-        <PastDays server={current} wide={six} />
-      </>}
-    </>
+        <Section title={current.name} bare meta={<Segments label="What to show" value={tab} onChange={setTab} options={[['now', 'Right now'], ['slow', current.view?.slow.total ? `Slow operations (${num(current.view.slow.total)})` : 'Slow operations'], ['past', 'Past days']]} />}>
+          {tab === 'past' ? <PastDays server={current} /> : ['failed', 'password'].includes(current.state) ? <Trouble server={current} onDone={() => (paused ? setPaused(false) : refresh())} />
+            : !current.view ? <Waiting kind="connect">Connecting to {current.name}…</Waiting>
+              : tab === 'slow' ? <div className="grid gap-5 px-6 py-5"><Slow part={current.view.slow} server={current} /></div> : <Details view={current.view} past={past[current.id]?.rates ?? []} />}
+        </Section>
+      </Panes>}
+    </Screen>
   );
 }

@@ -26,16 +26,16 @@ export function Split({ wide, list, narrow, label, children }) {
     save(fit(next));
   };
   return (
-    <div ref={box} className={cn('bg-background', wide && 'grid')} style={wide ? { gridTemplateColumns: `clamp(${LEAST}rem, ${width}rem, max(${LEAST}rem, 100vw - ${REST}rem)) minmax(0, 1fr)` } : undefined}>
+    <div ref={box} className={cn('split bg-background', wide && 'grid')} style={wide ? { gridTemplateColumns: `clamp(${LEAST}rem, ${width}rem, max(${LEAST}rem, 100vw - ${REST}rem)) minmax(0, 1fr)` } : undefined}>
       {wide ? <div className="relative border-r">
-        <div className="sticky top-12 max-h-[calc(100vh-3rem)] overflow-y-auto p-4">{list}</div>
+        <div className="split-list sticky top-12 max-h-[calc(100vh-3rem)] overflow-y-auto p-4">{list}</div>
         <div role="separator" tabIndex={0} aria-orientation="vertical" aria-label={label} aria-valuemin={LEAST} aria-valuemax={Math.round(most())} aria-valuenow={Math.round(fit(width))} title="Drag to resize. Double-click to reset."
           className={cn('absolute inset-y-0 -right-1.5 z-10 w-3 cursor-col-resize touch-none after:absolute after:inset-y-0 after:left-1 after:w-0.5 after:transition-colors hover:after:bg-to', dragged != null && 'after:bg-to')}
           onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) setDragged(fit((e.clientX - box.current.getBoundingClientRect().left) / rem())); }}
           onLostPointerCapture={drop} onDoubleClick={() => save(DEFAULTS.sidebar)} onKeyDown={onKeyDown} />
       </div> : narrow}
-      <div className={cn('min-w-0', wide && 'min-h-[calc(100vh-7rem)]')}>{children}</div>
+      <div className={cn('split-page min-w-0', wide && 'min-h-[calc(100vh-7rem)]')}>{children}</div>
     </div>
   );
 }

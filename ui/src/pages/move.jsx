@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeftRight, Check } from 'lucide-react';
 import { ACTIVE, api, ask, get, go, goStep, jobProgress, poll, resume, set, showError, startOver, TITLES, useApp } from '@/lib/store';
 import { duration, ns, num, plural, sum } from '@/lib/format';
-import { Act, Bar, Choices, ErrorNote, Field, Figures, Fold, Intro, Note, ReportLinks, Row, Section, Tag, Todo, useWide } from '@/components/common/bits';
+import { Act, Bar, Choices, ErrorNote, Field, Figures, Fold, Intro, Note, Panes, ReportLinks, Row, Screen, Section, Tag, Todo, useWide } from '@/components/common/bits';
 import { Collections } from '@/components/common/collections';
 import { StepIndex } from '@/components/common/frame';
 import { ServerCard } from '@/components/connections/server';
@@ -19,13 +19,13 @@ const STEPS = [['connect', 'Connect'], ['check', 'Check'], ['choose', 'Choose'],
 export function Move() {
   const app = useApp();
   const { step, job, source, target, items } = app;
-  const wide = useWide(82);
+  const wide = useWide(82, 38);
   const both = !job && source && target;
   const allowed = { connect: !job, check: both, choose: both && items, copy: job, verify: job?.status === 'copied' };
   const shown = allowed[step] ? step : job ? 'copy' : 'connect';
-  const Screen = { connect: Connect, check: CheckStep, choose: Choose, copy: Copy, verify: Verify }[shown];
+  const Step = { connect: Connect, check: CheckStep, choose: Choose, copy: Copy, verify: Verify }[shown];
   const index = <StepIndex steps={STEPS} step={shown} allowed={allowed} side={wide} />;
-  return <div className={wide ? 'grid grid-cols-[minmax(0,1fr)_16rem]' : ''}>{!wide && index}<div key={shown} className={wide ? 'min-h-[calc(100vh-3rem)] border-r' : ''}><Screen /></div>{wide && index}</div>;
+  return <div className={wide ? 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_15rem] grid-rows-[minmax(0,1fr)]' : 'flex min-h-0 flex-1 flex-col'}>{!wide && index}<div key={shown} className="flex min-h-0 flex-1 flex-col"><Step /></div>{wide && index}</div>;
 }
 
 // ---------- 1. connect ----------
@@ -34,16 +34,16 @@ function Connect() {
   const ready = source && target;
   const [error, setError] = useState(null);
   return (
-    <>
-      <Intro title={resumeId ? 'Reconnect to carry on' : <>Move <span className="text-to">databases</span></>} art="move">{resumeId ? 'Connect to the same two servers as before. Saved connections are one click away.' : 'Connect the server you\'re moving from and the one you\'re moving to. Nothing is copied until you say so.'}</Intro>
-      <Section n="01" title="Connect" bare><div className="cells border-b"><ServerCard side="source" /><ServerCard side="target" /></div></Section>
-      {error && <div className="pb-6 px-10"><ErrorNote error={error} /></div>}
+    <Screen>
+      <Intro title={resumeId ? 'Reconnect to carry on' : <>Move <span className="text-to">databases</span></>} art="move">{resumeId ? 'Connect to the same two servers as before. Saved connections are one click away.' : 'Connect the server you\'re moving from and the one you\'re moving to. Nothing is copied yet.'}</Intro>
+      <Panes cols="1fr 1fr"><ServerCard side="source" /><ServerCard side="target" /></Panes>
+      {error && <div className="px-6 py-3"><ErrorNote error={error} /></div>}
       <Bar>
         {resumeId ? <><Act disabled={!ready} busy="Resuming…" onError={setError} onAct={() => resume(resumeId)}>Resume the move</Act><Button variant="outline" onClick={() => set({ resumeId: null })}>Start a new move instead</Button></>
           : <Button disabled={!ready} onClick={() => goStep('check')}>{ready ? 'Next: check both servers' : 'Connect both to continue'}</Button>}
         {ready && !resumeId && <Act variant="outline" busy="Swapping…" onError={setError} onAct={async () => { const r = await api('swap', {}); set({ ...r, items: null, selected: new Set(), rename: {}, live: false, message: 'Sides swapped' }); }}><ArrowLeftRight aria-hidden="true" />Swap sides</Act>}
       </Bar>
-    </>
+    </Screen>
   );
 }
 
@@ -72,17 +72,17 @@ function CheckStep() {
   // A permission or name problem may only affect some databases, so those can still be left out next.
   const fatal = checks && (!get().target?.writable || checks.some((c) => /same server/.test(c.title)));
   return (
-    <>
+    <Screen>
       <Intro title="Is everything ready?" art="connect">Problems show up here, before anything is copied.</Intro>
-      <Section n="02" title="Check">
+      <Panes><Section n="02" title="Check">
         {!checks && !error && <Waiting kind="check">Checking versions, permissions and names…</Waiting>}
         <ErrorNote error={error} />
         {checks && <CheckList checks={checks} />}
         {items?.length === 0 && <Note kind="warn" title="The source has no databases to copy" fix="Check that you connected to the right server, with a user that can see the data." />}
         {checks?.some((c) => c.level === 'block') && !fatal && <p>You can carry on if you leave out the databases that have a problem.</p>}
-      </Section>
+      </Section></Panes>
       <Bar><Button disabled={!checks || fatal || !items.length} onClick={() => goStep('choose')}>Next: choose what to copy</Button><Button variant="outline" onClick={run} disabled={!checks && !error}>Check again</Button><Button variant="outline" onClick={() => goStep('connect')}>Back</Button></Bar>
-    </>
+    </Screen>
   );
 }
 
@@ -102,10 +102,10 @@ function Choose() {
   const canLive = source.type !== 'standalone';
   const [review, setReview] = useState(null);
   return (
-    <>
+    <Screen>
       <Intro title="What do you want to copy?" art="move">Everything is selected to start with. Untick what you don't need.</Intro>
-      <Section n="03" title="Choose"><Collections items={items} selected={selected} onSelected={(s) => set({ selected: s })} rename={rename} onRename={(r) => set({ rename: r })} /></Section>
-      <Section title="How should it work?" className="gap-8">
+      <Panes cols="1.2fr 1fr"><Section n="03" title="Choose"><Collections items={items} selected={selected} onSelected={(s) => set({ selected: s })} rename={rename} onRename={(r) => set({ rename: r })} /></Section>
+      <Section title="How should it work?">
         <Choices label="Is your app still using the source?" value={live ? 'live' : 'once'} onChange={(v) => set({ live: v === 'live' })} options={[
           { value: 'once', title: 'Copy once', text: 'Stop your app from saving data while the copy runs.' },
           { value: 'live', title: 'Copy and stay in sync', disabled: !canLive, text: canLive ? 'Your app keeps running. New changes are copied too, until you\'re ready to switch.' : 'Not available: the source is a standalone server. The Check step explains how to change that.' }]} />
@@ -117,10 +117,10 @@ function Choose() {
             { value: 'full', title: 'Compare every document', text: 'The safest choice. Slower on large databases.' }, { value: 'quick', title: 'Quick check', text: 'Counts, indexes and a sample of documents.' }, { value: 'none', title: 'Don\'t check yet', text: 'You can start it yourself afterwards.' }]} />
           <Speed />
         </Fold>
-      </Section>
+      </Section></Panes>
       <Bar><Act disabled={!selected.size} busy="Checking…" onError={showError} onAct={async () => setReview(await api('plan', choices()))}>Review the move</Act><Button variant="outline" onClick={() => goStep('check')}>Back</Button></Bar>
       <Dialog open={Boolean(review)} onOpenChange={(o) => !o && setReview(null)}>{review && <Review {...review} close={() => setReview(null)} />}</Dialog>
-    </>
+    </Screen>
   );
 }
 function Review({ checks, plan, close }) {
@@ -141,7 +141,7 @@ function Review({ checks, plan, close }) {
       {problems.length > 0 && <CheckList checks={problems} />}
       {replacing.length > 0 && <Note kind="bad" title={`${plural(replacing.length, 'collection')} on the target will be deleted first`}>
         <ul>{replacing.map((p) => <li key={p.to} className="break-all">{p.to}</li>)}</ul><p>This can't be undone.</p>
-        <Button size="sm" variant="outline" onClick={() => { set({ side: { ...side, backup: 'target' } }); go('backup'); }}>Back up the target first</Button>
+        <Button size="sm" variant="outline" onClick={() => { set({ side: { ...side, backup: 'target' }, backupTab: 'now' }); go('backup'); }}>Back up the target first</Button>
         <Field label={'Type "replace" to confirm'} className="w-full text-foreground" value={typed} onChange={(e) => setTyped(e.target.value)} /></Note>}
       <ErrorNote error={error} />
       <Row className="justify-end"><Button variant="outline" onClick={close}>Go back</Button>
@@ -165,29 +165,29 @@ function Copy() {
     copied: job.verifyAfter ? 'Next, see whether both sides match.' : 'Next, make sure both sides match.', finishing: 'This usually takes up to 15 seconds.', syncing: 'There\'s no rush. It stays in sync for as long as MongoMan is open.',
   }[job.status];
   return (
-    <>
+    <Screen>
       <Intro title={TITLES[job.status]} art={<Working kind="move" percent={p.percent} running={active} streaming={job.status === 'syncing' || job.status === 'finishing'} />}>{text}</Intro>
-      <Section n="04" title="Copy" meta={`${p.percent}%`}>
+      <Panes cols="1fr 1.25fr"><Section n="04" title="Copy" meta={`${p.percent}%`}>
         <Row className="justify-between gap-x-8"><Row className="min-w-0"><Tag side="source">From</Tag><span className="break-all">{job.source.label}</span></Row><Row className="min-w-0"><Tag side="target">To</Tag><span className="break-all">{job.target.label}</span></Row></Row>
         <Meter value={p.percent} label="Copy progress" className="h-8" />
         <ErrorNote error={job.error} />
-        {job.status === 'syncing' && <div className="grid gap-5 border border-to p-6"><h3 className="display text-2xl">Ready to switch over?</h3>
-          <Todo items={['Stop your app, so nothing new is saved to the source.', 'Press "Finish the move". The last changes are copied and confirmed.', 'Point your app at the new server and start it again.']} />
-          <div><Button onClick={() => ask('Is your app stopped?', 'Anything saved to the source after this won\'t reach the target.', 'Yes, finish the move', act('finish'))}>Finish the move</Button></div></div>}
+        {job.status === 'syncing' && <div className="grid gap-3 border border-to p-4"><h3 className="display text-xl">Ready to switch over?</h3>
+          <Todo items={['Stop your app, so nothing new is saved to the source.', 'Press "Finish the move". The last changes are copied and confirmed.', 'Point your app at the new server and start it again.']} /></div>}
         <Figures items={[['Documents copied', num(p.copied)], copying && ['Documents per second', rate ? num(Math.round(rate)) : '–'], copying && left != null && ['Time left', duration(left)], job.live && ['Live changes copied', num(job.changesApplied)]]} />
         {active && !['syncing', 'finishing'].includes(job.status) && <Now rows={rows} />}
-        <ProgressTree rows={rows} label="What is being copied" />
         {active && <Speed />}
         <Fold title="What happened so far"><ul className="grid gap-1 text-sm">{[...job.log].reverse().map((l, i) => <li key={job.log.length - i}><span className="tabular-nums text-muted-foreground">{new Date(l.at).toLocaleTimeString()}</span> {l.message}</li>)}</ul></Fold>
       </Section>
+      <Section title="Collections"><ProgressTree rows={rows} label="What is being copied" /></Section></Panes>
       <Bar>
         {job.status === 'copied' && <Button onClick={() => goStep('verify')}>Next: verify</Button>}
         {['paused', 'failed'].includes(job.status) && !job.error?.fatal && <Act busy="Resuming…" onError={showError} onAct={() => resume(job.id)}>Resume</Act>}
+        {job.status === 'syncing' && <Button onClick={() => ask('Is your app stopped?', 'Anything saved to the source after this won\'t reach the target.', 'Yes, finish the move', act('finish'))}>Finish the move</Button>}
         {active && job.status !== 'pausing' && <Act variant="outline" onError={showError} onAct={act('pause')}>Pause</Act>}
         {active && notify === 'default' && <Button variant="outline" onClick={() => Notification.requestPermission().then(setNotify)}>Tell me when it's done</Button>}
         {!active && <Button variant="outline" onClick={startOver}>Start another move</Button>}
       </Bar>
-    </>
+    </Screen>
   );
 }
 
@@ -202,13 +202,12 @@ function Verify() {
   const seen = Math.floor(sum(rows, (x) => x.done));
   const r = v?.status === 'done' ? v.report : null;
   const bad = r?.results.filter((x) => x.problems.length) ?? [];
-  const buttons = <Row><Act variant={r ? 'outline' : 'default'} onError={showError} onAct={run('full')}>Compare every document</Act><Act variant="outline" onError={showError} onAct={run('quick')}>Quick check</Act></Row>;
   return (
-    <>
+    <Screen>
       <Intro title={running ? 'Comparing both sides' : r ? (r.ok ? 'Both sides match' : 'Some things don\'t match') : 'Make sure it all arrived'} art={<Comparing running={running} percent={r ? 100 : percent} wrong={r ? bad.length / r.results.length : 0} />}>
         {running ? `${num(seen)} of ${plural(Math.max(seen, sum(rows, (x) => x.total)), 'document')} compared, and ${rows.filter((x) => x.finished).length} of ${plural(rows.length, 'collection')} finished.` : !r && 'Comparing every document is the safest. The quick check compares counts, indexes and up to 1,000 documents per collection.'}
       </Intro>
-      <Section n="05" title="Verify" meta={running ? `${percent}%` : r && plural(r.results.length, 'collection')}>
+      <Panes cols={r?.ok ? '2fr 1fr' : '1fr'}><Section n="05" title="Verify" meta={running ? `${percent}%` : r && plural(r.results.length, 'collection')}>
         {running && <><Meter value={percent} label="Comparing" className="h-8" /><Now rows={rows} /><ProgressTree rows={rows} label="What is being compared" /></>}
         {v?.status === 'failed' && <Note kind="bad" title="The comparison stopped" detail={v.error} fix="Check that both servers are running, then try again." />}
         {(!source || !target) && <Note title="Not connected" detail="Verifying needs both servers." />}
@@ -216,13 +215,15 @@ function Verify() {
           {r.ok ? <Note kind="good" title={r.mode === 'full' ? 'Every document, index and setting is the same' : 'Counts, indexes, settings and sampled documents are the same'} />
             : <Note kind="bad" title={`${plural(bad.length, 'collection')} with differences`} detail="If your app wrote to either side after the copy, some differences are expected." fix="Look at the list. To copy a collection again, start another move, select only that collection and choose Replace." />}
           {r.notCopied.length > 0 && <Note title="Also on the source, but not part of this move" detail={r.notCopied.join(', ')} />}
-          <Differences results={r.results} heads={[<Tag side="source">From</Tag>, <Tag side="target">To</Tag>]} />
           <ReportLinks id={job.id} />
+          <Differences results={r.results} heads={[<Tag side="source">From</Tag>, <Tag side="target">To</Tag>]} />
         </>}
-        {!running && buttons}
       </Section>
-      {r?.ok && <Section title="What to do next"><Todo items={['Put the new server\'s address in your app\'s settings and restart it.', <>Copy the logins your app uses, under <a href="#/people" className="underline underline-offset-4">Users and roles</a>.</>, 'Try the important parts of your app.', 'Keep the old server for a week or two before you remove it.']} /></Section>}
-      {!running && <Bar><Button variant="outline" onClick={startOver}>Start another move</Button></Bar>}
-    </>
+      {r?.ok && <Section title="What to do next"><Todo items={['Put the new server\'s address in your app\'s settings and restart it.', <>Copy the logins your app uses, under <a href="#/people" className="underline underline-offset-4">Users and roles</a>.</>, 'Try the important parts of your app.', 'Keep the old server for a week or two before you remove it.']} /></Section>}</Panes>
+      {!running && <Bar>
+        <Act variant={r ? 'outline' : 'default'} onError={showError} onAct={run('full')}>Compare every document</Act><Act variant="outline" onError={showError} onAct={run('quick')}>Quick check</Act>
+        <Button variant={r?.ok ? 'default' : 'outline'} onClick={startOver}>Start another move</Button>
+      </Bar>}
+    </Screen>
   );
 }

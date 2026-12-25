@@ -3,9 +3,8 @@ import { ChevronDown, Database, Plus, Settings2 } from 'lucide-react';
 import { ask, get, go, loadSaved, useApp } from '@/lib/store';
 import { Dots } from '@/components/common/pixels';
 import { connectSide, OpenDialog, useIdle } from '@/components/connections/saved';
-import { ConnectForm } from '@/components/connections/server';
+import { NewConnection } from '@/components/connections/server';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const Name = ({ title, text }) => <span className="min-w-0"><span className="block font-medium break-words">{title}</span>{text !== title && <span className="block text-sm break-all text-muted-foreground">{text}</span>}</span>;
@@ -57,17 +56,7 @@ export function Switcher({ side, onSide }) {
         </DropdownMenuContent>
       </DropdownMenu>
       {dialog && <OpenDialog {...dialog} onOpen={onSide} onClose={close(() => setDialog(null))} />}
-      {adding && <NewConnection to={adding} onSide={onSide} onClose={close(() => setAdding(null))} />}
+      {adding && <NewConnection to={() => adding} about="You'll see its databases as soon as it's connected." onClose={close(() => setAdding(null))} onDone={() => onSide(adding)} />}
     </>
-  );
-}
-function NewConnection({ to, onSide, onClose }) {
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>New connection</DialogTitle><DialogDescription>You'll see its databases as soon as it's connected.</DialogDescription></DialogHeader>
-        <ConnectForm side="new" to={() => to} onDone={() => { onClose(); onSide(to); }} />
-      </DialogContent>
-    </Dialog>
   );
 }

@@ -26,8 +26,8 @@ const Outlines = ({ cells }) => cells.map(([x, y], i) => <rect key={i} x={x + 0.
 const Drawing = ({ className, ...props }) => <svg viewBox="-4 -4 328 140" aria-hidden="true" className={cn('h-auto w-full max-w-md', className)} {...props} />;
 
 /** Each little square is a document on its way. It plays once, and again when you point at it. */
-export function usePixels() { const [run, setRun] = useState(0); return [run, () => setRun((n) => n + 1)]; }
-export function Pixels({ kind, run }) {
+function usePixels() { const [run, setRun] = useState(0); return [run, () => setRun((n) => n + 1)]; }
+function Pixels({ kind, run }) {
   const s = SCENES[kind];
   return (
     <svg viewBox="-4 -4 328 140" aria-hidden="true" className="h-auto w-full max-w-md">

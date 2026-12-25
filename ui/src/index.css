@@ -10,26 +10,26 @@
 
 :root {
   color-scheme: light;
-  --background: #f6f7f9; --foreground: #12151b; --raised: #ffffff; --muted: #e8ebf0; --muted-foreground: #5a5b60;
-  --border: #cfd4dc; --input: #85868b; --primary: #1c5fd4; --primary-foreground: #ffffff; --ring: #1c5fd4;
-  --destructive: #b3261e; --good: #176b3a; --warn: #855300; --from: #855019; --to: #1c5fd4; --on-badge: #ffffff;
-  --violet: #6b3fd1; --rose: #b02a63; --teal: #0c6670;
+  --background: #f2f1ee; --foreground: #101014; --raised: #faf9f7; --sunken: #e6e4df; --muted: #e3e1db; --muted-foreground: #5a5955;
+  --border: #d0cec7; --input: #7f7d78; --primary: #101014; --primary-foreground: #f2f1ee; --ring: #1659c4;
+  --destructive: #b3261e; --good: #0f6b39; --warn: #7d4e00; --from: #8f4700; --to: #1659c4; --on-badge: #ffffff;
+  --violet: #6636cf; --rose: #b01c5c; --teal: #0a6172;
   --body-font: 'Inter Variable', system-ui, sans-serif; --label-font: 'Geist Mono Variable', ui-monospace, monospace; --display-font: 'Archivo Variable', system-ui, sans-serif;
-  --caps: uppercase; --caps-spacing: .09em; --control: 3rem; --focus: 2px;
+  --caps: uppercase; --caps-spacing: .09em; --control: 2.75rem; --focus: 2px;
 }
 .dark {
   color-scheme: dark;
-  --background: #12151b; --foreground: #f1f2f4; --raised: #191d25; --muted: #232833; --muted-foreground: #a4a9b3;
-  --border: #323844; --input: #757c8a; --primary: #6fa3ff; --primary-foreground: #0b0d12; --ring: #6fa3ff;
-  --destructive: #ff8a7d; --good: #67d391; --warn: #f3bb55; --from: #dda56c; --to: #6fa3ff; --on-badge: #0b0b0c;
-  --violet: #b698ff; --rose: #ff8fb6; --teal: #5ccbd3;
+  --background: #121316; --foreground: #f2f1ee; --raised: #1a1b1f; --sunken: #08080a; --muted: #26272c; --muted-foreground: #a6a5a2;
+  --border: #323338; --input: #7c7b79; --primary: #ffffff; --primary-foreground: #0b0b0c; --ring: #74aaff;
+  --destructive: #ff8478; --good: #3fdb95; --warn: #f7c948; --from: #ff9a52; --to: #74aaff; --on-badge: #0b0b0c;
+  --violet: #b094ff; --rose: #ff7ab3; --teal: #45cbe2;
 }
 [data-contrast='high'] {
-  --background: #ffffff; --raised: #ffffff; --foreground: #000000; --muted: #ffffff; --muted-foreground: #000000; --border: #000000; --input: #000000; --primary: #000000;
+  --background: #ffffff; --raised: #ffffff; --sunken: #ffffff; --primary-foreground: #ffffff; --foreground: #000000; --muted: #ffffff; --muted-foreground: #000000; --border: #000000; --input: #000000; --primary: #000000;
   --ring: #0039a6; --destructive: #8c0000; --good: #00441b; --warn: #5c3300; --from: #5a3000; --to: #0039a6; --violet: #3f1a9c; --rose: #7a0c3c; --teal: #00424a; --focus: 4px;
 }
 .dark[data-contrast='high'] {
-  --background: #000000; --raised: #000000; --foreground: #ffffff; --muted: #000000; --muted-foreground: #ffffff; --border: #ffffff; --input: #ffffff; --primary: #ffffff;
+  --background: #000000; --raised: #000000; --sunken: #000000; --primary-foreground: #000000; --foreground: #ffffff; --muted: #000000; --muted-foreground: #ffffff; --border: #ffffff; --input: #ffffff; --primary: #ffffff;
   --ring: #ffe14d; --destructive: #ffb3aa; --good: #9dffc0; --warn: #ffe08a; --from: #ffcf9a; --to: #a9c9ff; --violet: #d9c8ff; --rose: #ffc2d8; --teal: #a6f1f5;
 }
 [data-font='readable'] { --body-font: 'Atkinson Hyperlegible', system-ui, sans-serif; --label-font: var(--body-font); --display-font: var(--body-font); }
@@ -37,21 +37,21 @@
 [data-targets='large'] { --control: 3.75rem; }
 
 @theme inline {
-  --color-background: var(--background); --color-foreground: var(--foreground); --color-raised: var(--raised);
+  --color-background: var(--background); --color-foreground: var(--foreground); --color-raised: var(--raised); --color-sunken: var(--sunken);
   --color-card: var(--raised); --color-card-foreground: var(--foreground); --color-popover: var(--raised); --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--muted); --color-secondary-foreground: var(--foreground);
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground); --color-accent: var(--muted); --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
   --color-good: var(--good); --color-warn: var(--warn); --color-from: var(--from); --color-to: var(--to); --color-on-badge: var(--on-badge); --color-violet: var(--violet); --color-rose: var(--rose); --color-teal: var(--teal);
-  --radius-xs: .125rem; --radius-sm: .1875rem; --radius-md: .3125rem; --radius-lg: .3125rem; --radius-xl: .5rem;
+  --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; /* Only the tiles of the tools are round. */
   --font-sans: var(--body-font); --font-mono: var(--label-font); --font-display: var(--display-font);
   --ease-settle: cubic-bezier(.2, .9, .2, 1);
 }
 
 @layer base {
   * { border-color: var(--border); }
-  html { font-size: calc(100% * var(--scale, 1)); scrollbar-gutter: stable; scrollbar-color: var(--input) var(--background); }
+  html { font-size: calc(100% * var(--scale, 1)); scroll-padding-top: 6.25rem; scrollbar-gutter: stable; scrollbar-color: var(--input) var(--background); }
   /* An open menu or dialog hides the scrollbar. Its room is already kept above, so the page needs no margin for it too. */
   html body[data-scroll-locked] { margin-right: 0 !important; }
   body { background: var(--background); color: var(--foreground); font-family: var(--body-font); line-height: 1.6; -webkit-font-smoothing: antialiased; }
@@ -64,8 +64,43 @@
 }
 
 @utility caps { font-family: var(--label-font); text-transform: var(--caps); letter-spacing: var(--caps-spacing); font-size: .75rem; line-height: 1.4; font-weight: 600; }
-@utility display { font-family: var(--display-font); font-stretch: 106%; font-weight: 640; letter-spacing: -.025em; line-height: 1.05; text-wrap: balance; }
+@utility display { font-family: var(--display-font); font-stretch: 116%; font-weight: 630; letter-spacing: -.032em; line-height: 1.04; text-wrap: balance; }
+@utility tile { display: grid; flex-shrink: 0; place-items: center; border-radius: 22%; color: var(--on-badge); }
 @utility cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1px; & > * { box-shadow: 0 0 0 1px var(--border), var(--mark, 0 0 #0000); } }
+
+/* A ruled frame around the page, with room beside it once the window has some. */
+.frame { --gutter: clamp(0rem, (100vw - 80rem) / 2, 4.5rem); margin-inline: var(--gutter); border-inline: 1px solid var(--border); }
+.frame[data-full] { --gutter: 0rem; border: 0; }
+/* A page that's one screen. Everything around its panes keeps its height, and only a pane scrolls. */
+.app { display: flex; flex-direction: column; min-height: 100dvh; }
+html:has(.screen) { scrollbar-gutter: auto; }
+.app:has(.screen) { height: 100dvh; }
+.app:has(.screen) :is(.frame, main) { min-height: 0; }
+.app:has(.screen) main, .screen { display: flex; flex-direction: column; }
+.screen { flex: 1 1 0; min-height: 0; }
+.screen > .panes { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+.screen > .panes > * { position: relative; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
+.screen > .panes > * + * { border-left: 1px solid var(--border); }
+/* The same for Explore: the list and the page beside it each scroll by themselves. */
+.screen > .split { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.screen :is(.split-list, .split-page) { position: relative; top: 0; min-height: 0; height: 100%; max-height: none; overflow-y: auto; scrollbar-width: thin; }
+.panes:not(.screen > .panes) > * + * { border-top: 1px solid var(--border); }
+.screen .part-bar { top: 0; margin-inline: 0; }
+.part-bar { position: sticky; top: 3.0625rem; z-index: 20; margin-inline: 1px; background: var(--background); }
+.index { container-type: size; font-family: var(--display-font); font-stretch: 122%; font-weight: 600; letter-spacing: -.01em; text-transform: var(--caps); }
+.index li { position: absolute; top: 0; right: 0; max-width: 100%; transform: translateY(var(--at)); transition: transform .6s var(--ease-settle); }
+.index button { display: block; max-width: 100%; height: 1.75rem; overflow: hidden; font-size: .875rem; font-stretch: inherit; letter-spacing: inherit; text-transform: inherit; line-height: 1.75rem; text-align: right; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); transition: color .2s, font-size .6s var(--ease-settle); }
+.index button:not(:disabled):hover { color: var(--foreground); }
+.index button:disabled { opacity: .6; }
+.index [aria-current] { height: 2.5rem; font-size: 1.375rem; line-height: 2.5rem; color: var(--foreground); }
+/* A ruler that runs along with the page. The blue line is how far down you are. */
+.ruler { --line: color-mix(in srgb, var(--foreground) 45%, transparent); position: fixed; top: 3.0625rem; right: 0; bottom: 0; width: 1.25rem; overflow: hidden; pointer-events: none; }
+.ruler::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 10rem) right 0 top var(--y, 0px) / 1.25rem 10rem repeat-y, repeating-linear-gradient(var(--line) 0 1px, transparent 1px 2rem) right 0 top var(--y, 0px) / .5rem 2rem repeat-y; }
+.ruler i { position: absolute; right: 0; top: 0; width: 100%; height: 2px; background: var(--to); transform: translateY(calc(var(--p, 0) * (100vh - 3.25rem))); }
+/* Rings of little squares around the tools on Home. */
+[data-contrast='high'] .rings { display: none; }
+.ring { transform-box: view-box; transform-origin: 0 0; animation: turn linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
 
 /* The text box grows by itself, so the page can follow the cursor. Both layers need the very same letters, lines and edges, or what you type drifts away from its colours. */
 .code-box > div { display: grid; min-height: inherit; }
@@ -75,14 +110,12 @@
 .code-box:has(:focus-visible) { outline: var(--focus) solid var(--ring); outline-offset: 2px; }
 @media (forced-colors: active) { .code-box pre { visibility: hidden; } }
 
-/* Section lines draw in once, and letters in the step index settle into place. */
+/* Section lines draw in once. */
 @keyframes draw { from { transform: scaleX(0); } }
-@keyframes settle { from { transform: translateY(-.55em) rotate(var(--tilt)); opacity: 0; } }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
 @keyframes fall { from { transform: translateY(-4vh); } to { transform: translateY(104vh); } }
 @keyframes fly { 0% { transform: translate(var(--dx), var(--dy)); fill: var(--a); } 100% { fill: var(--b); } }
 .draw { transform-origin: left; animation: draw .7s var(--ease-settle); }
-.settle { display: inline-block; animation: settle .42s var(--ease-settle) both; animation-delay: calc(var(--i) * 26ms); }
 .enter { animation: enter .22s var(--ease-settle); }
 .flake { position: absolute; top: 0; animation: fall linear infinite; }
 .fly { fill: var(--b); animation: fly .8s var(--ease-settle) both; animation-delay: calc(var(--i) * 32ms); }

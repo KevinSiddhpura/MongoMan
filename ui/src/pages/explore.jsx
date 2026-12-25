@@ -3,7 +3,7 @@ import { ChevronRight, Database, FileUp, LayoutGrid, Plus, RefreshCw, Table2, Vi
 import { cn } from 'cn';
 import { api, go, poll, tell, set, showError, useApp } from '@/lib/store';
 import { ns, num, plural, sum } from '@/lib/format';
-import { Act, ErrorNote, Field, Intro, Row, Section, Segments, useWide } from '@/components/common/bits';
+import { Act, ErrorNote, Field, Intro, Panes, Row, Screen, Section, Segments, useWide } from '@/components/common/bits';
 import { blank, Documents } from '@/components/explore/documents';
 import { Aggregation, Fields, freshSteps, Indexes } from '@/components/explore/tabs';
 import { Overview } from '@/components/explore/overview';
@@ -97,10 +97,9 @@ function Collection({ connection, side, item, unlocked, onGone, onMany }) {
   const shared = { where, canChange, unlocked };
   return (
     <Tabs value={tab} onValueChange={(t) => { kept.tab = t; setTab(t); }} className="gap-0">
-      <div className="grid gap-4 border-b px-5 pt-6 pb-4">
-        <Row className="justify-between"><h2 className="display text-3xl break-all">{item.name}</h2>{unlocked && item.type !== 'timeseries' && <Delete kind="collection" name={item.name} path="explore/collection/remove" body={where} onDone={onGone}>All its documents and indexes are deleted from {item.db}.</Delete>}</Row>
+      <div className="grid gap-2 border-b px-5 py-3">
+        <Row className="justify-between gap-x-8"><h2 className="display text-2xl break-all">{item.name}</h2><TabsList><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="fields">Fields</TabsTrigger>{canChange && <><TabsTrigger value="indexes">Indexes</TabsTrigger><TabsTrigger value="rules">Rules</TabsTrigger></>}<TabsTrigger value="aggregation">Aggregation</TabsTrigger></TabsList>{unlocked && item.type !== 'timeseries' && <Delete kind="collection" name={item.name} path="explore/collection/remove" body={where} onDone={onGone}>All its documents and indexes are deleted from {item.db}.</Delete>}</Row>
         {!canChange && <p className="text-muted-foreground">{item.type === 'view' ? 'This is a view: a saved search on another collection. It can be read but not changed.' : 'This is a time-series collection. It can be read here but not changed.'}</p>}
-        <TabsList><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="fields">Fields</TabsTrigger>{canChange && <><TabsTrigger value="indexes">Indexes</TabsTrigger><TabsTrigger value="rules">Rules</TabsTrigger></>}<TabsTrigger value="aggregation">Aggregation</TabsTrigger></TabsList>
       </div>
       <TabsContent value="documents"><Documents {...shared} type={item.type} onMany={onMany} q={q} setQ={(next) => { kept.q[memory] = next; setQ(next); }} /></TabsContent>
       <TabsContent value="fields"><Fields {...shared} /></TabsContent>
@@ -129,10 +128,10 @@ export function Explore() {
   const pick = (id) => { const db = id?.slice(0, id.indexOf('.')) ?? null; move({ ns: id, db, ...(db ? { open: new Set(at.open).add(db) } : {}) }); };
   const picked = at.ns;
   if (!side) return (
-    <>
+    <Screen>
       <Intro title={<>Explore <span className="text-from">your data</span></>} art="explore">Search your documents, see what's in each field, and manage indexes. Nothing is changed unless you allow it.</Intro>
-      <Section title="Server"><ServerPicker side={side} onSide={onSide} label="Which server do you want to look at?" /></Section>
-    </>
+      <Panes><Section title="Server"><ServerPicker side={side} onSide={onSide} label="Which server do you want to look at?" /></Section></Panes>
+    </Screen>
   );
   const info = app[side];
   const unlocked = Boolean(app.unlocked?.[side]);
@@ -144,9 +143,9 @@ export function Explore() {
   const page = items && (item ? <Collection key={`${connection} ${picked}`} connection={connection} side={side} item={item} unlocked={unlocked} onGone={gone} onMany={reload} />
     : <Overview items={items} info={info} db={db} action={unlocked && db && <Delete key={db} kind="database" name={db} path="explore/database/remove" body={{ side, db }} onDone={gone}>{`Everything in it is deleted from ${info.label}: ${plural(inDb.length, 'collection')} and ${plural(sum(inDb, (i) => i.count), 'document')}.`}</Delete>} onDb={(db) => move({ db, ...(db ? { open: new Set(at.open).add(db) } : {}) })} onPick={pick} />);
   return (
-    <>
+    <Screen>
       <h1 className="sr-only">Explore your data</h1>
-      <div className={cn('flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b px-5 py-3', unlocked && 'bg-raised shadow-[inset_0_2px_0_var(--warn)]')}>
+      <div className={cn('flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-5 py-2', unlocked && 'bg-raised shadow-[inset_0_2px_0_var(--warn)]')}>
         <Row>
           {both ? <Segments label="Server" value={side} onChange={onSide} options={['source', 'target'].map((s) => [s, app[s].label])} /> : <span className="font-semibold break-all">{info.label}</span>}
           <Switcher side={side} onSide={onSide} />
@@ -162,6 +161,6 @@ export function Explore() {
       {!items && !error && <Waiting className="min-h-[calc(100vh-8rem)] content-center px-5">Looking at your databases…</Waiting>}
       {items && <Split wide={wide} label="Width of the list" list={<Tree key={connection} items={items} at={at} move={move} />}
         narrow={items.length > 0 && <div className="grid gap-2 border-b px-5 py-4"><label htmlFor={`${lock}-c`} className="font-medium">Collection</label><NativeSelect id={`${lock}-c`} value={item ? picked : ''} onChange={(e) => pick(e.target.value || null)}><NativeSelectOption value="">Overview</NativeSelectOption>{items.map((i) => <NativeSelectOption key={ns(i)} value={ns(i)}>{ns(i)}</NativeSelectOption>)}</NativeSelect></div>}>{page}</Split>}
-    </>
+    </Screen>
   );
 }

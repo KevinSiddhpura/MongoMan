@@ -7,6 +7,7 @@ import { AUTHOR } from '@/lib/author';
 import { openAt } from '@/lib/places';
 import { BADGE, MENU, PAGE } from '@/lib/pages';
 import { Act, useWide } from '@/components/common/bits';
+import { Index } from '@/components/common/rail';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
@@ -17,13 +18,13 @@ function MenuGroup({ group, route }) {
   return (
     <DropdownMenu modal={false} onOpenChange={(o) => { if (o) went.current = false; }}>
       <DropdownMenuTrigger className="group flex items-center px-2 text-muted-foreground transition-colors hover:text-foreground data-[state=open]:text-foreground">
-        <span className={cn('caps flex items-center gap-1 px-1.5 py-0.5', here && 'rounded-sm bg-muted text-foreground')}>{group.name}{here && <span className="sr-only">, you are here</span>}<ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></span>
+        <span className={cn('caps flex items-center gap-1 px-1.5 py-0.5', here && 'bg-primary text-primary-foreground')}>{group.name}{here && <span className="sr-only">, you are here</span>}<ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" /></span>
       </DropdownMenuTrigger>
       {/* After choosing a page the focus belongs to that page, not to the menu. */}
       <DropdownMenuContent sideOffset={0} onCloseAutoFocus={(e) => { if (went.current) e.preventDefault(); }}>
         {group.pages.map((id) => { const { name, menu, short, Icon, color } = PAGE[id]; return (
           <DropdownMenuItem key={id} asChild onSelect={() => { went.current = true; }}><a href={`#/${id}`} aria-current={route === id ? 'page' : undefined} className="no-underline">
-            <span aria-hidden="true" className={cn('grid size-8 shrink-0 place-items-center rounded-md text-on-badge', BADGE[color])}><Icon /></span><span className="min-w-0"><span className="block font-medium">{menu ?? name}</span><span className="block text-sm text-muted-foreground">{short}</span></span>{route === id && <Check className="ml-auto" aria-hidden="true" />}
+            <span aria-hidden="true" className={cn('tile size-9', BADGE[color])}><Icon /></span><span className="min-w-0"><span className="block font-medium">{menu ?? name}</span><span className="block text-sm text-muted-foreground">{short}</span></span>{route === id && <Check className="ml-auto" aria-hidden="true" />}
           </a></DropdownMenuItem>); })}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -53,13 +54,13 @@ export function TopNav() {
   const cell = 'grid min-w-12 place-items-center border-l text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
   const link = (id) => (
     <a key={id} href={`#/${id}`} aria-current={route === id ? 'page' : undefined} className={cn('group flex items-center text-muted-foreground transition-colors hover:text-foreground', wide ? 'px-2' : 'min-h-12 border-b px-5')}>
-      <span className={cn('caps px-1.5 py-0.5', route === id && 'rounded-sm bg-muted text-foreground')}>{PAGE[id].menu ?? PAGE[id].name}</span>
+      <span className={cn('caps px-1.5 py-0.5', route === id && 'bg-primary text-primary-foreground')}>{PAGE[id].menu ?? PAGE[id].name}</span>
     </a>
   );
   const links = MENU.map((m) => (typeof m === 'string' ? link(m) : wide ? <MenuGroup key={m.name} group={m} route={route} />
     : <div key={m.name} role="group" aria-label={m.name} className="border-b"><p aria-hidden="true" className="px-6.5 pt-4 pb-1 text-sm text-muted-foreground">{m.name}</p>{m.pages.map(link)}</div>));
   const main = (
-    <button type="button" onClick={running?.open ?? (() => go('move'))} className={cn('caps flex items-center gap-2 bg-primary text-primary-foreground transition-opacity hover:opacity-85 px-5')}>
+    <button type="button" onClick={running?.open ?? (() => go('move'))} className="caps flex items-center gap-2 bg-primary px-5 whitespace-nowrap text-primary-foreground transition-opacity hover:opacity-85">
       {running ? <>{running.name}{running.percent != null && <span className="tabular-nums">{running.percent}%</span>}</> : job ? 'Open move' : 'New move'}
     </button>
   );
@@ -89,9 +90,9 @@ const LINK = 'text-foreground underline decoration-border underline-offset-4 hov
 export function Footer() {
   const { update } = useApp();
   return (
-    <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t px-10 py-5 text-sm text-muted-foreground">
+    <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-t px-6 py-1 min-h-(--control) text-sm text-muted-foreground">
       <p>Made by <a href={AUTHOR.github} target="_blank" rel="noreferrer" aria-label={`${AUTHOR.name} on GitHub, ${opens()}`} className={cn(LINK, 'font-medium')}>{AUTHOR.name}</a></p>
-      {update && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button type="button" onClick={() => set({ newsOpen: true })} aria-label={`Version ${update.version}, see what's new`} className={LINK}>Version {update.version}</button>{update.latest && !update.work ? <button type="button" onClick={openUpdate} className={LINK}>Version {update.latest.version} is ready</button> : !update.work && <Act size="sm" variant="outline" busy="Checking…" onAct={checkUpdate} onError={showError}>Check for updates</Act>}</div>}
+      {update && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button type="button" onClick={() => set({ newsOpen: true })} aria-label={`Version ${update.version}, see what's new`} className={LINK}>Version {update.version}</button>{update.latest && !update.work ? <button type="button" onClick={openUpdate} className={LINK}>Version {update.latest.version} is ready</button> : !update.work && <Act size="sm" variant="link" busy="Checking…" onAct={checkUpdate} onError={showError}>Check for updates</Act>}</div>}
       <a href={AUTHOR.project} target="_blank" rel="noreferrer" aria-label={`MongoMan on GitHub, ${opens()}`} className={cn(LINK, 'flex items-center gap-1.5')}>GitHub<ArrowUpRight className="size-4" aria-hidden="true" /></a>
     </footer>
   );
@@ -108,20 +109,19 @@ export function Flakes() {
   );
 }
 
-const Letters = ({ text }) => <span aria-hidden="true">{[...text].map((c, i) => <span key={i} className="settle" style={{ '--i': i, '--tilt': `${((i * 53) % 34) - 17}deg` }}>{c}</span>)}</span>;
-/** The five steps. The current one grows and its letters settle into place. */
+/** The five steps of a move: beside the page, or above it in a narrow window. */
 export function StepIndex({ steps, step, allowed, side }) {
+  if (side) return <div className="min-h-0 overflow-y-auto border-l px-6 py-6"><Index label="Steps of the move" now={steps.findIndex(([id]) => id === step)} onPick={goStep} items={steps.map(([id, name], i) => ({ id, name, about: `Step ${i + 1}, ${name}`, off: !allowed[id] }))} /></div>;
   return (
-    <nav aria-label="Steps of the move" className={side ? 'sticky top-12 self-start px-8 pt-14' : 'overflow-x-auto border-b'}>
-      <ol className={side ? 'grid justify-items-end gap-1' : 'flex'}>
+    <nav aria-label="Steps of the move" className="overflow-x-auto border-b">
+      <ol className="flex">
         {steps.map(([id, name], i) => {
           const on = step === id;
           return (
-            <li key={id} className={side ? '' : cn('border-r last:border-r-0', on ? 'flex-[3]' : 'flex-1')}>
+            <li key={id} className={cn('border-r last:border-r-0', on ? 'flex-[3]' : 'flex-1')}>
               <button type="button" disabled={!allowed[id]} aria-label={`Step ${i + 1}, ${name}`} aria-current={on ? 'step' : undefined} onClick={() => goStep(id)}
-                className={side ? cn('display py-1 text-right text-xl transition-colors', on ? 'py-2 text-4xl' : allowed[id] ? 'text-muted-foreground hover:text-foreground' : 'text-muted-foreground opacity-55')
-                  : cn('caps min-h-12 w-full px-3 whitespace-nowrap', on ? 'bg-muted shadow-[inset_0_-2px_0_var(--foreground)]' : 'text-muted-foreground', !allowed[id] && 'opacity-60')}>
-                {side && on ? <Letters key={id} text={name} /> : side ? name : <>{i + 1} {name}</>}
+                className={cn('caps min-h-12 w-full px-3 whitespace-nowrap', on ? 'bg-primary text-primary-foreground' : 'text-muted-foreground', !allowed[id] && 'opacity-60')}>
+                {i + 1} {name}
               </button>
             </li>
           );

@@ -37,7 +37,7 @@ export function UpdateBar() {
   const note = work ? <Progress update={update} />
     : error ? <Note kind="bad" title={error.title} detail={error.detail} fix={error.fix}>{close}</Note>
       : result && !result.ok && <Note kind="warn" title={`The update didn't work, so you still have version ${version}`} detail={`${result.reason} Nothing was lost.`}>{close}</Note>;
-  return note && <div className="border-b px-10 py-6">{note}</div>;
+  return note && <div className="border-b px-6 py-4">{note}</div>;
 }
 
 /** Whether a window may open by itself now, without covering another one or catching what somebody types. */

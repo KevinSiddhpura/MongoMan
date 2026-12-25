@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { api, go, poll, set, showError, useApp } from '@/lib/store';
 import { num, plural, sum } from '@/lib/format';
-import { Act, Bar, Choices, ErrorNote, Intro, Note, Section, useWide } from '@/components/common/bits';
+import { Act, Bar, Choices, ErrorNote, Intro, Note, Panes, Screen, Section } from '@/components/common/bits';
 import { Comparing, Waiting } from '@/components/common/pixels';
 import { ServerPicker } from '@/components/connections/picker';
 import { Differences } from '@/components/tasks/differences';
@@ -39,11 +39,11 @@ function Result({ task }) {
   const names = task.sides.map((s) => `${s.db} on ${s.label}`);
   const seen = Math.floor(sum(rows, (x) => x.done));
   return (
-    <>
+    <Screen>
       <Intro title={running ? 'Comparing' : !r ? WORDS[task.status] : r.ok ? 'They\'re the same' : 'They\'re different'} art={<Comparing running={running} percent={r || running ? percent : 0} wrong={r && !r.ok ? Math.max(0.1, (bad.length + apart) / (r.results.length + apart)) : 0} />}>
         {names[0]}, and {names[1]}.{running && ` ${num(seen)} of ${plural(Math.max(seen, sum(rows, (x) => x.total)), 'document')} compared.`}
       </Intro>
-      <Section title="Result" meta={running ? `${percent}%` : r && plural(r.results.length, 'collection')}>
+      <Panes><Section title="Result" meta={running ? `${percent}%` : r && plural(r.results.length, 'collection')}>
         {running && <><Meter value={percent} label="Comparing" className="h-8" /><Now rows={rows} />{rows.length > 0 && <ProgressTree rows={rows} label="What is being compared" />}</>}
         <ErrorNote error={task.error} />
         {r && <>
@@ -53,16 +53,15 @@ function Result({ task }) {
           {task.onlySecond.length > 0 && <Note title={`Only in the second, ${names[1]}`} detail={task.onlySecond.join(', ')} />}
           {r.results.length > 0 && <Differences results={r.results} heads={['First', 'Second']} name={(x) => x.to.slice(task.sides[1].db.length + 1)} />}
         </>}
-      </Section>
+      </Section></Panes>
       <Bar>{running ? <Act variant="outline" onError={showError} onAct={async () => { await api('task/cancel', {}); await poll(); }}>Cancel</Act>
         : <Act variant="outline" onError={showError} onAct={async () => { await api('task/clear', {}); set({ task: null }); }}>Compare something else</Act>}</Bar>
-    </>
+    </Screen>
   );
 }
 
 export function Compare() {
   const { task, source, target, job } = useApp();
-  const wide = useWide(74);
   const [left, setLeft] = useState({ side: source ? 'source' : 'target', db: '' });
   const [right, setRight] = useState({ side: target ? 'target' : 'source', db: '' });
   const [mode, setMode] = useState('full');
@@ -71,14 +70,14 @@ export function Compare() {
   const same = left.side === right.side && left.db && left.db === right.db;
   const ready = left.db && right.db && !same && task?.status !== 'running';
   return (
-    <>
+    <Screen>
       <Intro title={<>Compare <span className="text-to">two databases</span></>} art="compare">See what's different between two databases, on one server or on two. Both are only read.</Intro>
-      <Section n="01" title="The two databases"><Busy />
-        <div className={wide && connected ? 'grid grid-cols-2 gap-10' : 'grid gap-10'}><Pick title="First" prefer="source" value={left} onChange={setLeft} />{connected && <Pick title="Second" prefer="target" value={right} onChange={setRight} like={left.side === right.side ? null : left.db} />}</div>
-        {same && <Note kind="warn" title="That's the same database twice" detail="Choose another one on either side." />}</Section>
-      {connected && <Section n="02" title="How closely"><Choices label="What should be compared?" value={mode} onChange={setMode} options={[{ value: 'full', title: 'Every document', text: 'The only way to be certain. Large databases take a while.' }, { value: 'quick', title: 'A quick look', text: 'Counts, indexes, settings and up to 1,000 documents of each collection.' }]} /></Section>}
+      <Panes cols={connected ? '1fr 1fr 1fr' : '1fr'}><Section n="01" title="First"><Busy /><Pick title="Which database?" prefer="source" value={left} onChange={setLeft} /></Section>
+      {connected && <Section n="02" title="Second"><Pick title="Compared with which one?" prefer="target" value={right} onChange={setRight} like={left.side === right.side ? null : left.db} />
+        {same && <Note kind="warn" title="That's the same database twice" detail="Choose another one on either side." />}</Section>}
+      {connected && <Section n="03" title="How closely"><Choices label="What should be compared?" value={mode} onChange={setMode} options={[{ value: 'full', title: 'Every document', text: 'The only way to be certain. Large databases take a while.' }, { value: 'quick', title: 'A quick look', text: 'Counts, indexes, settings and up to 1,000 documents of each collection.' }]} /></Section>}</Panes>
       {connected && <Bar><Act disabled={!ready} busy="Starting…" onError={showError} onAct={async () => { set({ task: await api('compare', { left, right, mode }) }); await poll(); }}>Compare them</Act>{!ready && !same && <span className="text-sm text-muted-foreground">{task?.status === 'running' ? 'Something else is running' : 'Choose a database on both sides first'}</span>}
         {job && <button type="button" className="text-sm underline underline-offset-4" onClick={() => go('move')}>Verify your last move instead</button>}</Bar>}
-    </>
+    </Screen>
   );
 }

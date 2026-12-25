@@ -34,6 +34,8 @@ const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'compare', '
 /** What a page was called before, for old links. */
 const OLD_ROUTES = { accessibility: 'settings' };
 export const go = (route) => { window.location.hash = `/${route}`; };
+/** Shows what's on one of the two connected servers. */
+export const explore = (side) => { set({ side: { ...state.side, explore: side } }); go('explore'); };
 const focusMain = () => { document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0); };
 export function goStep(step) { set({ step }); requestAnimationFrame(focusMain); if (state.route !== 'move') go('move'); }
 function readRoute(first) {

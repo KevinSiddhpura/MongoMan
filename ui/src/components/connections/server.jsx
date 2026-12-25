@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useApp } from '@/lib/store';
 import { SERVER } from '@/lib/format';
-import { ErrorNote, Field, Note, Row, Segments, Tag, Todo, useWide } from '@/components/common/bits';
+import { ErrorNote, Field, Fold, Note, Row, Segments, Tag, Todo, useWide } from '@/components/common/bits';
 import { connectSide, Disconnect, Remember, SaveConnection, SavedList, useIdle } from '@/components/connections/saved';
-import { Art, Dots, Waiting } from '@/components/common/pixels';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Dots, Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const REMEMBER = ['kind', 'host', 'port', 'user', 'authSource', 'replicaSet', 'tls'];
 const forms = { source: { mode: 'form', kind: 'local', host: 'localhost', port: '27017' }, target: { mode: 'form', kind: 'atlas', host: '', port: '27017' }, new: { mode: 'form', kind: 'local', host: 'localhost', port: '27017' } };
@@ -37,33 +38,43 @@ const TROUBLE = {
   atlas: [['Nothing answers', 'Your IP address probably isn\'t on the list yet. Add it in Atlas, under Network Access, and wait a minute.'], ['Wrong username or password', 'Use the database user from Database Access, not the email address you sign in to Atlas with.'], ['The cluster is paused', 'Atlas pauses free clusters that aren\'t used for a while. Press Resume there first.']],
   paste: [['The address isn\'t accepted', 'Check that you copied all of it, without quotes or spaces around it.'], ['Wrong username or password', 'If the user was made in the admin database, add authSource=admin to the end of the address.']],
 };
-/** Where the form points right now. Never shows a username or password. */
-function goesTo(f) {
-  if (f.mode === 'paste') return /^mongodb(\+srv)?:\/\//.test(f.uri ?? '') ? 'The address you pasted' : null;
-  const host = (f.host ?? '').trim().replace(/^mongodb(\+srv)?:\/\//, '').replace(/^.*@/, '').replace(/\/.*$/, '');
-  if (!host) return null;
-  return f.kind === 'atlas' || host.includes(':') ? host : `${host}:${f.port || 27017}`;
-}
-
-/** Saved connections first, then the form with some help next to it. */
+/** Saved connections, and a way to add one. */
 export function ConnectPanel({ side }) {
   const saved = useIdle();
   return (
-    <div className="grid gap-8">
-      {saved.length > 0 && <section aria-label="Saved connections" className="grid gap-4"><h3 className="font-semibold">Saved connections</h3><SavedList list={saved} side={side} /></section>}
-      <section aria-label="New connection" className="grid gap-5">{saved.length > 0 && <h3 className="border-t pt-8 font-semibold">Or connect to another server</h3>}<ConnectForm side={side} guide /></section>
+    <div className="grid gap-6">
+      {saved.length > 0 ? <section aria-label="Saved connections" className="grid gap-4"><h3 className="font-semibold">Saved connections</h3><SavedList list={saved} side={side} /></section> : <p className="text-muted-foreground">Connect to a server to begin.</p>}
+      <div><AddConnection side={side} variant={saved.length ? 'outline' : 'default'} /></div>
     </div>
   );
 }
 
-/** `side` is where to connect, unless `to` picks a side at the last moment. */
-export function ConnectForm({ side, to, guide, onDone }) {
+/** A button that opens the form for a new connection. `side` is where to connect, unless `to` picks a side at the last moment. */
+export function AddConnection({ side = 'new', to, onDone, children = 'New connection', ...props }) {
+  const [open, setOpen] = useState(false);
+  return <><Button {...props} onClick={() => setOpen(true)}><Plus aria-hidden="true" />{children}</Button>{open && <NewConnection side={side} to={to} onClose={() => setOpen(false)} onDone={onDone} />}</>;
+}
+
+/** The form for a new connection, with some help next to it. */
+export function NewConnection({ side = 'new', to, about = 'Connecting only looks. Nothing on the server is changed.', onClose, onDone }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="max-w-5xl">
+        <DialogHeader><DialogTitle>New connection</DialogTitle><DialogDescription>{about}</DialogDescription></DialogHeader>
+        <ConnectForm side={side} to={to} busy={busy} setBusy={setBusy} onClose={onClose} onDone={(info) => { onClose(); onDone?.(info); }} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ConnectForm({ side, to, busy, setBusy, onClose, onDone }) {
   const wide = useWide(62);
-  const roomy = useWide(112);
   const [f, setF] = useState(() => ({ ...forms[side] }));
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  // Kept outside the page too, so nothing typed is lost when moving between screens.
+  const trouble = useRef(null);
+  useEffect(() => { if (error) trouble.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
+  // Kept outside the form too, so nothing typed is lost when it's closed.
   const edit = (patch) => setF((old) => { const next = { ...old, ...patch }; forms[side] = next; return next; });
   const field = (key, label, hint, props) => <Field label={label} hint={hint} value={f[key] ?? ''} onChange={(e) => edit({ [key]: e.target.value })} {...props} />;
   async function connect(direct) {
@@ -77,49 +88,36 @@ export function ConnectForm({ side, to, guide, onDone }) {
   }
   const kind = f.mode === 'paste' ? 'paste' : f.kind;
   const [question, tips] = GUIDE[kind];
-  const form = (
-    <form className="grid content-start gap-5" onSubmit={(e) => { e.preventDefault(); if (!busy) connect(); }}>
-      <Segments label="How to enter the server" value={f.mode} onChange={(mode) => edit({ mode })} options={[['form', 'Fill in a form'], ['paste', 'Paste an address']]} />
+  const fields = (
+    <div className="grid content-start gap-4">
+      <Segments label="Where is the server?" value={kind} onChange={(to) => edit(to === 'paste' ? { mode: 'paste' } : { mode: 'form', kind: to, host: to === 'local' ? 'localhost' : f.host === 'localhost' ? '' : f.host })} options={[['local', 'This computer'], ['server', 'Another server'], ['atlas', 'Atlas'], ['paste', 'Paste an address']]} />
       {f.mode === 'paste' ? field('uri', 'Connection address', 'It may contain your password, so it\'s hidden as you type.', { type: 'password', placeholder: 'mongodb://… or mongodb+srv://…' }) : (
         <>
-          <div className="grid gap-2"><p className="font-medium">Where is it?</p>
-            <Segments label="Where is it?" value={f.kind} onChange={(kind) => edit({ kind, host: kind === 'local' ? 'localhost' : f.host === 'localhost' ? '' : f.host })} options={[['local', 'This computer'], ['server', 'Another server'], ['atlas', 'Atlas']]} /></div>
-          {f.kind === 'atlas' ? field('host', 'Cluster address', 'In Atlas, press Connect on your cluster, then Drivers. Copy the part after the @ sign.', { placeholder: 'cluster0.ab1cd.mongodb.net' })
+          {f.kind === 'atlas' ? field('host', 'Cluster address', null, { placeholder: 'cluster0.ab1cd.mongodb.net' })
             : <div className="grid grid-cols-[2fr_1fr] gap-4">{field('host', 'Server name or IP')}{field('port', 'Port', null, { inputMode: 'numeric' })}</div>}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">{field('user', 'Username')}{field('password', 'Password', null, { type: 'password' })}</div>
-          {f.kind !== 'atlas' && <>
-            <p className="text-sm text-muted-foreground">No username or password on your server? Leave them empty.</p>
-            <Accordion type="single" collapsible defaultValue={f.replicaSet || f.tls ? 'more' : undefined} className="border-y"><AccordionItem value="more"><AccordionTrigger>More settings</AccordionTrigger>
-              <AccordionContent className="grid gap-5 px-1 pt-1">
-                {field('replicaSet', 'Replica set name', 'Only if your server is part of a replica set.', { placeholder: 'rs0' })}
-                {field('authSource', 'Login database', 'Where the user was created. Almost always admin.', { placeholder: 'admin' })}
-                <label className="flex items-center gap-3"><Checkbox checked={Boolean(f.tls)} onCheckedChange={(tls) => edit({ tls: tls === true })} />Use a secure (TLS) connection</label>
-              </AccordionContent></AccordionItem></Accordion>
-          </>}
+          {f.kind !== 'atlas' && <Fold title="More settings" open={Boolean(f.replicaSet || f.tls)}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">{field('replicaSet', 'Replica set name', 'Only if it\'s part of one.', { placeholder: 'rs0' })}{field('authSource', 'Login database', 'Almost always admin.', { placeholder: 'admin' })}</div>
+            <label className="flex items-center gap-3"><Checkbox checked={Boolean(f.tls)} onCheckedChange={(tls) => edit({ tls: tls === true })} />Use a secure (TLS) connection</label>
+          </Fold>}
         </>
       )}
-      {field('name', 'Save it as', 'Optional. Next time you can connect with one click.', { placeholder: 'For example, Shop live server', maxLength: 60 })}
+      {field('name', 'Save it as (optional)', null, { placeholder: 'For example, Shop live server', maxLength: 60 })}
       {f.name?.trim() && (f.mode === 'paste' || f.user) && <Remember value={f.keep !== false} onChange={(keep) => edit({ keep })} />}
-      <div><Button type="submit" disabled={busy} aria-busy={busy}>{busy ? <><Dots />Connecting…</> : 'Connect'}</Button></div>
-      <ErrorNote error={error}>{error?.direct && <Button variant="outline" onClick={() => connect(error.direct)} type="button">Connect directly to {error.direct}</Button>}</ErrorNote>
+      <div ref={trouble} className="scroll-mb-24 empty:hidden"><ErrorNote error={error}>{error?.direct && <Button variant="outline" onClick={() => connect(error.direct)} type="button">Connect directly to {error.direct}</Button>}</ErrorNote></div>
+    </div>
+  );
+  return (
+    <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (!busy) connect(); }}>
+      <div className={wide ? 'grid grid-cols-[minmax(0,1fr)_21rem] gap-8' : 'grid gap-8'}>{fields}
+        <aside aria-label="Help with connecting" className="grid content-start gap-4 self-start border bg-raised p-5">
+        {busy ? <Waiting kind="connect">Talking to the server…</Waiting>
+          : error ? <><h3 className="display text-xl">If it doesn't connect</h3><dl className="grid gap-4">{TROUBLE[kind].map(([t, d]) => <div key={t}><dt className="font-medium">{t}</dt><dd className="text-muted-foreground">{d}</dd></div>)}</dl></>
+            : <><h3 className="display text-xl">{question}</h3><Todo items={tips} /></>}
+      </aside></div>
+      <Row className="sticky -bottom-6 -mx-6 -mb-6 justify-end border-t bg-background px-6 py-3 shadow-[0_1.5rem_0_var(--background)]"><Button type="button" variant="outline" disabled={busy} onClick={onClose}>Go back</Button><Button type="submit" disabled={busy} aria-busy={busy}>{busy ? <><Dots />Connecting…</> : error ? 'Try again' : 'Connect'}</Button></Row>
     </form>
   );
-  const waiting = <Waiting kind="connect">Talking to the server…</Waiting>;
-  if (!guide) return <>{form}{busy && waiting}</>;
-  if (roomy) return (
-    <div className="grid grid-cols-[minmax(36rem,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-10">{form}
-      <aside aria-label="Help with connecting" className="col-span-2 grid content-start gap-6 self-start">
-        <div className="grid grid-cols-2 items-center gap-10 rounded-lg border bg-raised p-6">
-          {busy ? <Waiting kind="connect" className="py-0" /> : <Art key={kind} kind="connect" />}
-          <div className="grid gap-2"><p className="text-muted-foreground">{busy ? 'Talking to' : goesTo(f) ? 'You\'re about to connect to' : 'Not filled in yet'}</p><p className="display text-2xl break-words">{goesTo(f) ?? (kind === 'paste' ? 'Paste an address to begin' : 'Fill in the server to begin')}</p><p className="text-muted-foreground">Connecting only looks. Nothing on the server is changed.</p></div>
-        </div>
-        <div className="grid grid-cols-2 gap-6">
-          <section aria-label={question} className="grid content-start gap-5 rounded-lg border bg-raised p-6"><h3 className="display text-xl">{question}</h3><Todo items={tips} /></section>
-          <section aria-label="If it doesn't connect" className="grid content-start gap-5 rounded-lg border bg-raised p-6"><h3 className="display text-xl">If it doesn't connect</h3><dl className="grid gap-4">{TROUBLE[kind].map(([t, d]) => <div key={t}><dt className="font-medium">{t}</dt><dd className="text-muted-foreground">{d}</dd></div>)}</dl></section>
-        </div>
-      </aside></div>
-  );
-  return <div className={wide ? 'grid grid-cols-[minmax(0,36rem)_minmax(0,1fr)] gap-14' : 'grid gap-8'}>{form}<aside aria-label="Help with connecting" className="grid max-w-xl content-start gap-5 self-start rounded-lg border bg-raised p-6">{busy ? waiting : <><h3 className="display text-xl">{question}</h3><Todo items={tips} /></>}</aside></div>;
 }
 
 /** What kind of server it is, in a few words. */
@@ -129,13 +127,13 @@ export function ServerCard({ side }) {
   const saved = useIdle();
   const source = side === 'source';
   return (
-    <section aria-label={source ? 'Copy from' : 'Copy to'} className="grid content-start gap-5 bg-background py-8 px-10">
+    <section aria-label={source ? 'Copy from' : 'Copy to'} className="grid content-start gap-5 bg-background px-6 py-5">
       <div className="flex items-center justify-between gap-3"><Tag side={side}>{source ? 'Copy from' : 'Copy to'}</Tag><span className="caps text-muted-foreground">{source ? 'Only read' : 'Receives the copy'}</span></div>
       {info ? <>
         <div><h3 className="display text-2xl break-words">{info.label}</h3>{info.label !== info.address && <p className="break-all text-muted-foreground">{info.address}</p>}</div>
         <Note kind="good" title="Connected" detail={`${describe(info)}.`}>{info.direct && <p>Connected directly to this one member. If another member takes over, you'll need to reconnect.</p>}</Note>
         <Row className="gap-x-6"><Disconnect side={side} variant="outline">Use a different server</Disconnect><SaveConnection side={side} /></Row>
-      </> : <><p className="text-muted-foreground">{source ? 'The server that has your data now. It\'s only ever read, never changed.' : 'The server that will receive the copy.'}</p>{saved.length > 0 && <><SavedList list={saved} side={side} /><h3 className="border-t pt-5 font-semibold">Or connect to another server</h3></>}<ConnectForm side={side} /></>}
+      </> : <><p className="text-muted-foreground">{source ? 'The server that has your data now. It\'s only ever read, never changed.' : 'The server that will receive the copy.'}</p>{saved.length > 0 && <SavedList list={saved} side={side} />}<div><AddConnection side={side} variant={saved.length ? 'outline' : 'default'} /></div></>}
     </section>
   );
 }
