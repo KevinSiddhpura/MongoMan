@@ -4,6 +4,7 @@ import { api, poll, set, showError, taskProgress, useApp } from '@/lib/store';
 import { num, plural } from '@/lib/format';
 import { Act, ErrorNote, Field, Note, Row } from '@/components/common/bits';
 import { Meter } from '@/components/tasks/progress-tree';
+import { ShowFolder } from '@/components/common/folder';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
