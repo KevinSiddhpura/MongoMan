@@ -44,7 +44,8 @@ jobs:
         with:
           name: windows
           path: release
+      - run: node scripts/notes.js > notes.md
       - name: Publish
-        run: gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/*-windows.zip --verify-tag --title "MongoMan ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/*-windows.zip --verify-tag --title "MongoMan ${GITHUB_REF_NAME#v}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

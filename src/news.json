@@ -1,0 +1,34 @@
+[
+  {
+    "version": "1.2.5",
+    "date": "2026-12-25",
+    "items": [
+      "A new version is offered in a small window, where you choose to update now or later. Nothing is ever installed without your OK.",
+      "If something is still running, such as a backup, MongoMan lets it finish first and then updates by itself. The window shows what it's waiting for.",
+      "After an update you see what's new, right here in MongoMan. Press the version number at the bottom of any page to read it again.",
+      "There's a button to all releases on GitHub."
+    ]
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-12-25",
+    "items": [
+      "Press a column to sort any table. In Explore's documents this sorts the whole collection.",
+      "Documents have more room, and every kind of value has its own colour.",
+      "The list in Explore can be made wider or narrower.",
+      "Switching servers works the same on Back up, Restore, Import and Export as in Explore.",
+      "Automatic backups show how many documents were found and saved, with a progress bar.",
+      "\"View in folder\" shows a backup or export in its folder.",
+      "Accessibility became Settings, and now also holds updates and starting up.",
+      "Going through the pages of a sorted list no longer repeats or skips documents."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-24",
+    "items": [
+      "MongoMan is now also a Windows app with its own window and an icon next to the clock.",
+      "It keeps running when you close the window, so moves, live sync and automatic backups go on."
+    ]
+  }
+]
