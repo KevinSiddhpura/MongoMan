@@ -87,7 +87,7 @@ export function taskProgress(task) {
   const known = task.items.length > 0 && task.items.every((i) => i.total != null || i.type === 'view');
   const total = task.items.reduce((n, i) => n + Math.max(i.total ?? 0, i.done), 0);
   const done = task.items.reduce((n, i) => n + i.done, 0);
-  return { done, total, percent: task.status === 'done' ? 100 : known && total ? Math.min(99, Math.floor((done / total) * 100)) : null };
+  return { done, total, known, percent: task.status === 'done' ? 100 : known && total ? Math.min(99, Math.floor((done / total) * 100)) : null };
 }
 
 // ---------- keeping up to date ----------

@@ -5,7 +5,7 @@ import { plural, SERVER, size } from '@/lib/format';
 import { BADGE, PAGE, TINT } from '@/lib/pages';
 import { Chip, Note, Section, Todo, useWide } from '@/components/common/bits';
 import { Pixels, usePixels } from '@/components/common/pixels';
-import { useSchedules, when } from '@/components/tasks/schedules';
+import { savedPercent, useSchedules, when } from '@/components/tasks/schedules';
 import { freeSide, SavedList } from '@/components/connections/saved';
 import { Button } from '@/components/ui/button';
 import { openPast } from './history';
@@ -94,7 +94,7 @@ function Glance({ jobs, backups }) {
           {backups?.length ? <ul>{backups.slice(0, 3).map((b) => <Line key={b.file} title={b.name.replace(/ \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d.*$/, '')} text={`${day(b.at)}, ${size(b.size)}`}><Button size="sm" variant="outline" aria-label={`Restore ${b.name}`} onClick={() => { set({ restoreFile: b.file }); go('restore'); }}>Restore</Button></Line>)}</ul>
             : backups && <><p className="text-muted-foreground">None yet. It takes one click, and gives you something to go back to.</p><div><Button size="sm" variant="outline" onClick={() => go('backup')}>Make a backup</Button></div></>}
           {failed ? <Note kind="warn" title={`The automatic backup of ${failed.name} didn't work`} detail={failed.last.problem.title}><Button size="sm" variant="outline" onClick={() => go('backup')}>Take a look</Button></Note>
-            : next && <p className="border-t pt-3 text-sm text-muted-foreground">{next.running ? `Saving ${next.name} now` : `Next automatic backup: ${next.name}, ${when(Math.max(next.next, Date.now()))}`}</p>}
+            : next && <p className="border-t pt-3 text-sm text-muted-foreground">{next.running ? `Saving ${next.name} now${savedPercent(next.running) == null ? '' : `, ${savedPercent(next.running)}%`}` : `Next automatic backup: ${next.name}, ${when(Math.max(next.next, Date.now()))}`}</p>}
         </Panel>
         <Panel title="Recent moves" link={jobs?.length ? 'All moves' : null} to="history">
           {jobs?.length ? <ul>{jobs.slice(0, 3).map((j) => <Line key={j.id} title={`${j.source} to ${j.target}`} text={`${day(j.createdAt)}. ${ENDED[j.status] ?? 'Running'}${j.verified === true ? ', verified' : j.verified === false ? ', differences found' : ''}`} />)}</ul>

@@ -3,6 +3,7 @@ import { CalendarClock, Pencil, Trash2 } from 'lucide-react';
 import { api, ask, go, loadSaved, showError, tell, useApp } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { useInventory } from '@/lib/inventory';
+import { Meter, share } from '@/components/tasks/progress-tree';
 import { Act, ErrorNote, Field, Note, Row, useWide } from '@/components/common/bits';
 import { SaveTo } from '@/components/common/folder';
 import { Stream } from '@/components/common/pixels';
@@ -18,16 +19,20 @@ export const when = (at) => new Date(at).toLocaleString(undefined, { weekday: 's
 const clock = (at) => new Date(`2000-01-01T${at}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const often = (s) => (s.every === 'hours' ? 'every 6 hours' : s.every === 'day' ? `every day at ${clock(s.at)}` : `every ${DAYS[s.weekday]} at ${clock(s.at)}`);
 
+/** How far a running one is, or null while that isn't known. */
+export const savedPercent = ({ step, documents, found }) => (step === 'connecting' || found == null ? null : share(documents, found, step === 'checking'));
+
 /** The schedules, kept up to date while the page is open. */
 export function useSchedules() {
   const [list, setList] = useState(null);
-  const running = list?.some((s) => s.running);
+  // Looks more often when one is running or about to start, so its progress can be seen.
+  const lively = list?.some((s) => s.running || (s.on && s.next < Date.now() + 15_000));
   useEffect(() => {
     const look = () => api('schedules').then(setList, () => {});
     look();
-    const timer = setInterval(look, running ? 1000 : 10_000);
+    const timer = setInterval(look, lively ? 1000 : 10_000);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [lively]);
   return [list, setList];
 }
 
@@ -83,6 +88,18 @@ function ScheduleDialog({ entry, prefer, onClose, onSaved }) {
   );
 }
 
+/** What a running backup has done so far. */
+function Progress({ run, what }) {
+  const percent = savedPercent(run);
+  const facts = [['Found', run.found == null ? 'Not known' : plural(run.found, 'document')], ['Backed up', plural(run.documents, 'document')], ['Collections', `${num(run.finished)} of ${num(run.collections)}`], ['File size', size(run.bytes)]];
+  return (
+    <div className="grid gap-3">
+      {percent != null && <Meter value={percent} label={`Backing up ${what}`} />}
+      {run.step !== 'connecting' && <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">{facts.map(([k, v]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}</dl>}
+    </div>
+  );
+}
+
 function Schedule({ s, onList, onEdit }) {
   const id = useId();
   const act = (name, body) => async () => onList(await api(`schedules/${name}`, { id: s.id, ...body }));
@@ -92,16 +109,18 @@ function Schedule({ s, onList, onEdit }) {
       <div className="flex items-start gap-3"><CalendarClock className={`mt-1 size-4 shrink-0 ${s.on ? 'text-good' : 'text-muted-foreground'}`} aria-hidden="true" />
         <div className="grid min-w-0 flex-1 gap-1"><p className="font-semibold break-words">{what}</p>
           <p className="text-sm text-muted-foreground">Saved {often(s)}. {s.keep ? `Keeps the newest ${s.keep}` : 'Keeps all of them'}, {num(s.kept)} so far.</p>
-          <p className="text-sm">{s.running ? `Saving now, ${plural(s.running.documents, 'document')} so far` : s.on ? `${s.retrying ? 'Trying again' : 'Next'}: ${when(Math.max(s.next, Date.now()))}` : 'Paused'}</p>
-          {s.last?.ok && <p className="text-sm text-good">Last one worked: {when(s.last.at)}, {size(s.last.size)}</p>}</div>
+          <p className="text-sm">{s.running ? { connecting: 'Connecting…', saving: 'Saving now', checking: 'Checking the new backup, before older ones are deleted' }[s.running.step] : s.on ? `${s.retrying ? 'Trying again' : 'Next'}: ${when(Math.max(s.next, Date.now()))}` : 'Paused'}</p>
+          {s.last?.ok && !s.running && <p className="text-sm text-good">Last one worked: {when(s.last.at)}, {size(s.last.size)}</p>}
+          {s.last?.ok && !s.running && s.last.documents != null && <p className="text-sm text-muted-foreground">{s.last.found != null && `Found ${plural(s.last.found, 'document')}. `}Backed up {plural(s.last.documents, 'document')}.</p>}</div>
         <span className="flex shrink-0 items-center gap-2"><label htmlFor={id} className="sr-only">Run {what} automatically</label><Switch id={id} checked={s.on} onCheckedChange={(on) => act('turn', { on })().catch(showError)} /></span></div>
+      {s.running && <Progress run={s.running} what={what} />}
       {s.last && !s.last.ok && <Note kind="warn" title={`The last one didn't work: ${s.last.problem.title}`} detail={[when(s.last.at), s.last.problem.detail].filter(Boolean).join('. ')} fix={s.last.problem.fix} />}
       {s.last?.left?.length > 0 && <Note kind="warn" title="Time-series collections aren't in this backup" detail={s.last.left.join(', ')} />}
       {s.last?.warning && <Note kind="warn" title={s.last.warning} />}
       <Row className="gap-1"><Act size="sm" variant="outline" className="mr-auto" disabled={Boolean(s.running)} aria-label={`Back up ${what} now`} onAct={act('run')} onError={showError}>Back up now</Act>
         <Button size="icon" variant="ghost" aria-label={`Edit the schedule for ${what}`} title="Edit" onClick={onEdit}><Pencil aria-hidden="true" /></Button>
         <Button size="icon" variant="ghost" aria-label={`Remove the schedule for ${what}`} title="Remove" onClick={() => ask('Remove this schedule?', `${what} won't be saved automatically any more. The backups it made stay where they are.`, 'Remove', async () => { await act('remove')(); tell('Schedule removed'); }, true)}><Trash2 aria-hidden="true" /></Button></Row>
-      {s.running && <Stream />}
+      {s.running && savedPercent(s.running) == null && <Stream />}
     </li>
   );
 }

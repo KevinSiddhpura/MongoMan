@@ -40,7 +40,7 @@ export function TaskPanel() {
         {p.percent != null && <Meter value={p.percent} label={words.running} className="h-8" />}
         <ErrorNote error={task.error} />
         {task.left?.length > 0 && <Note kind="warn" title="Time-series collections aren't in this backup" detail={task.left.join(', ')} fix="Export them as JSON instead." />}
-        {task.kind === 'import' ? <Imported task={task} /> : <><Figures items={[['Documents', num(p.done)], ['Collections', num(task.items.length)], task.kind !== 'restore' && ['File size', size(task.bytes ?? task.items.reduce((n, i) => n + i.bytes, 0))]]} />
+        {task.kind === 'import' ? <Imported task={task} /> : <><Figures items={[task.kind === 'backup' && p.known && ['Found', num(p.total)], [task.kind === 'backup' ? 'Backed up' : 'Documents', num(p.done)], ['Collections', num(task.items.length)], task.kind !== 'restore' && ['File size', size(task.bytes ?? task.items.reduce((n, i) => n + i.bytes, 0))]]} />
         <Table>
           <TableHeader><TableRow><SortHead sort={sort} by="ns">Collection</SortHead><SortHead sort={sort} by="done" right>Documents</SortHead><SortHead sort={sort} by="phase">Status</SortHead></TableRow></TableHeader>
           <TableBody>{rows.map((i) => (
