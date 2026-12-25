@@ -1,7 +1,6 @@
 import { Children, useEffect, useId, useState } from 'react';
 import { ArrowUpRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { cn } from 'cn';
-import { get } from '@/lib/store';
 import { useSettings } from '@/lib/settings';
 import { Art, Dots } from '@/components/common/pixels';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -101,10 +100,14 @@ export function Field({ label, hint, className, ...props }) {
   );
 }
 
+/** Things below each other in one frame, each with something to do on the right. */
+export const RowList = ({ children }) => <ul className="border">{children}</ul>;
+export const RowItem = ({ title, text, children }) => <li className="flex flex-wrap items-center justify-between gap-4 border-b bg-background p-4 last:border-b-0"><span className="max-w-3xl min-w-0"><span className="block font-semibold break-all">{title}</span><span className="block text-sm break-words text-muted-foreground">{text}</span></span>{children}</li>;
+
 /** A few short answers next to each other, of which one is on. */
 export function Segments({ label, value, onChange, options }) {
   return (
-    <ToggleGroup type="single" variant="outline" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label}>
+    <ToggleGroup type="single" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label}>
       {options.map(([v, text]) => <ToggleGroupItem key={v} value={v}>{text}</ToggleGroupItem>)}
     </ToggleGroup>
   );
@@ -156,4 +159,3 @@ export function ReportLinks({ id }) {
     </div>
   );
 }
-export const connected = () => ['source', 'target'].filter((s) => get()[s]);
