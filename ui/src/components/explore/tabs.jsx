@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Code } from './code';
+import { ExportResults } from './export';
 import { Doc, ResultTable } from './documents';
 import { SearchBar, useSearches } from './searches';
 
@@ -111,6 +112,7 @@ export function Aggregation({ where, steps, setSteps }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [view, setView] = useState('table');
+  const [ran, setRan] = useState(null); // The steps behind the result, which may have been changed since.
   const searches = useSearches(where, 'steps');
   const turn = useRef(0);
   const run = async (stages = steps) => {
@@ -119,7 +121,7 @@ export function Aggregation({ where, steps, setSteps }) {
     try {
       const r = await api('explore/aggregate', { ...where, stages, limit: 50 });
       if (mine !== turn.current) return;
-      setResult(r); say(plural(r.docs.length, 'result'));
+      setResult(r); setRan(stages); say(plural(r.docs.length, 'result'));
       if (stages.length) searches.used({ steps: stages });
     } catch (e) { if (mine === turn.current) { setError(e); setResult(null); } }
   };
@@ -143,7 +145,7 @@ export function Aggregation({ where, steps, setSteps }) {
       })}</ol>
       <Row className="px-5"><Act busy="Running…" onAct={() => run()}>Run</Act><Button variant="outline" onClick={() => setSteps([...steps, step('$match')])}><Plus aria-hidden="true" />Add a step</Button></Row>
       {error && <div className="px-5"><ErrorNote error={error} /></div>}
-      {result && <div className="border-t"><div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4"><p role="status">{result.more ? 'The first 50 results' : plural(result.docs.length, 'result')}<span className="text-muted-foreground">, in {num(result.ms)} ms</span></p><Segments label="Show results as" value={view} onChange={setView} options={[['table', 'Table'], ['list', 'List']]} /></div>
+      {result && <div className="border-t"><div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4"><p role="status">{result.more ? 'The first 50 results' : plural(result.docs.length, 'result')}<span className="text-muted-foreground">, in {num(result.ms)} ms</span></p><Row>{result.docs.length > 0 && <ExportResults where={where} query={{ kind: 'steps', stages: ran }} about="Everything that comes out of the last step." />}<Segments label="Show results as" value={view} onChange={setView} options={[['table', 'Table'], ['list', 'List']]} /></Row></div>
         {!result.docs.length ? <div className="p-5"><Note title="No documents came out of the last step" /></div> : view === 'table' ? <ResultTable docs={result.docs} /> : <ul className="grid gap-4 p-5">{result.docs.map((d, i) => <Doc key={i} n={i + 1} doc={d} where={where} />)}</ul>}</div>}
     </div>
     </>

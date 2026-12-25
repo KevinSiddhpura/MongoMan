@@ -20,6 +20,7 @@ import { reportCsv, reportHtml, reportJson } from './move/report.js';
 import { amount, count, follow } from './shared/log.js';
 import { Schedules } from './backup/schedule.js';
 import { Searches } from './explore/searches.js';
+import { checkRules, getRules, saveRules, suggestRules } from './explore/rules.js';
 import { Undo } from './explore/undo.js';
 import { Store } from './move/store.js';
 import { Watch } from './servers/watch.js';
@@ -151,14 +152,14 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     if (task?.running && task.side === side) throw new Problem('This server is busy with a backup, restore, import or export', '', 'Cancel it or let it finish first.');
     return link;
   };
-  const looks = { find: explore.find, one: explore.findOne, count: explore.count, explain: explore.explain, aggregate: explore.aggregate, fields: explore.fields, indexes: explore.indexes };
+  const looks = { find: explore.find, one: explore.findOne, count: explore.count, explain: explore.explain, aggregate: explore.aggregate, fields: explore.fields, indexes: explore.indexes, rules: getRules, 'rules/check': checkRules, 'rules/suggest': suggestRules };
   /** Searches belong to a saved connection, or to the address of one that isn't saved. */
   const searched = ({ side, db, name }) => { const link = seen(side); return { owner: link.saved && connections.name(link.saved) ? link.saved : link.info.label, db: String(db), name: String(name) }; };
-  const changes = { insert: explore.insert, replace: explore.replace, remove: explore.remove, 'index/add': explore.addIndex, 'index/remove': explore.dropIndex, 'collection/add': explore.createCollection, 'collection/remove': explore.dropCollection, 'database/remove': explore.dropDatabase, undo: (link, body) => undo.back(link, body) };
+  const changes = { insert: explore.insert, replace: explore.replace, remove: explore.remove, 'index/add': explore.addIndex, 'index/remove': explore.dropIndex, 'collection/add': explore.createCollection, 'collection/remove': explore.dropCollection, 'database/remove': explore.dropDatabase, undo: (link, body) => undo.back(link, body), 'rules/save': saveRules };
 
   const told = {
     insert: (b, r) => `Added ${count(r.added, 'document')} to`, replace: () => 'Changed a document in', remove: () => 'Deleted a document from',
-    'index/add': () => 'Added an index to', 'index/remove': () => 'Deleted an index from', 'collection/add': () => 'Created', 'collection/remove': () => 'Deleted', 'database/remove': () => 'Deleted the database', undo: (b, r) => (r.was === 'edit' ? 'Undid a change in' : 'Put back a deleted document in'),
+    'index/add': () => 'Added an index to', 'index/remove': () => 'Deleted an index from', 'collection/add': () => 'Created', 'collection/remove': () => 'Deleted', 'database/remove': () => 'Deleted the database', undo: (b, r) => (r.was === 'edit' ? 'Undid a change in' : 'Put back a deleted document in'), 'rules/save': (b, r) => (r.text ? 'Changed the rules of' : 'Removed the rules of'),
   };
 
   /** A file or folder that can be shown, because it hasn't been moved or deleted. */
@@ -316,6 +317,16 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       const chosenItems = (await inventory(link.client)).filter((c) => want.has(nsOf(c)));
       if (task?.running || links[side] !== link) throw new Problem('Something changed while this was starting', '', 'Try again.');
       return startTask(new ExportJob({ link, items: chosenItems, format: options.format, folder: options.folder, gzip: Boolean(options.gzip), exact: Boolean(options.exact), filter: String(options.filter ?? ''), limit: options.limit }), side, `${count(chosenItems.length, 'collection')} from ${shown(link)}`);
+    },
+    /** What was just searched for in Explore, all of it and not only the page that's shown. */
+    'POST /api/explore/export': async ({ side, db, name, format, folder, gzip, ...search }) => {
+      const link = ready(side);
+      explore.place(db, name);
+      const find = explore.everything(search);
+      const items = (await inventory(link.client)).filter((c) => c.db === db && c.name === name);
+      if (!items.length) throw new Problem('That collection doesn\'t exist any more');
+      if (task?.running || links[side] !== link) throw new Problem('Something changed while this was starting', '', 'Try again.');
+      return startTask(new ExportJob({ link, items, find, format, folder, gzip: Boolean(gzip) }), side, `${search.kind === 'steps' ? 'the result of an aggregation' : 'a search'} in ${db}.${name} on ${shown(link)}`);
     },
     'POST /api/import/inspect': (body) => inspectImport(body),
     'POST /api/import': async ({ side, file, db, name, header, delimiter, columns }) => {
