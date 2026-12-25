@@ -23,6 +23,16 @@ function Imported({ task }) {
   </>;
 }
 
+/** What's said under the title once the work has stopped. */
+function outcome(task, saved) {
+  if (task.kind === 'import') return `${task.items[0].file}, into ${task.items[0].ns}`;
+  if (task.kind === 'restore') return null;
+  if (task.kind === 'check') return { done: 'All of it was read, and every checksum matches.', failed: 'Make a new backup while your data is still there.', cancelled: 'It wasn\'t read to the end, so this says nothing about the rest.' }[task.status];
+  if (task.status === 'cancelled') return 'Nothing unfinished was left behind.';
+  return saved ? `Saved to ${task.file ?? task.folder}` : 'Nothing was saved.';
+}
+const AGAIN = { backup: 'Make another backup', check: 'Back to your backups', unlock: 'Back to your backups', restore: 'Restore another backup', export: 'Export something else', import: 'Import another file' };
+
 /** Progress and result of a backup, restore, import or export. */
 export function TaskPanel() {
   const app = useApp();
@@ -32,16 +42,18 @@ export function TaskPanel() {
   const [rows, sort] = useSort(task.items, { ns: (i) => i.ns, done: (i) => (i.type === 'view' && !i.done ? null : i.done), phase: (i) => PHASE[i.phase] });
   const running = task.status === 'running';
   // A backup is one file, so it's there or it isn't. An export can have worked for some collections.
-  const saved = task.kind === 'backup' ? task.status === 'done' : task.kind === 'export' && task.items.some((i) => i.phase === 'done');
+  const saved = ['backup', 'unlock'].includes(task.kind) ? task.status === 'done' : task.kind === 'export' && task.items.some((i) => i.phase === 'done');
   const act = (name) => async () => { await api(`task/${name}`, {}); await poll(); };
   return (
     <>
-      <Intro title={words[task.status]} art={<Working kind={task.kind} percent={p.percent} running={running} />}>{running ? `You can use the rest of the app${!desktop ? ', or close this browser tab. Keep the MongoMan window open.' : desktop.tray ? ', or close this window. The icon next to the clock brings it back.' : '. If you close the window, MongoMan asks first.'}` : ['restore', 'import'].includes(task.kind) ? (task.kind === 'import' ? `${task.items[0].file}, into ${task.items[0].ns}` : null) : task.status === 'cancelled' ? 'Nothing unfinished was left behind.' : !saved ? 'Nothing was saved.' : `Saved to ${task.file ?? task.folder}`}</Intro>
+      <Intro title={words[task.status]} art={<Working kind={task.kind} percent={p.percent} running={running} />}>{running ? `You can use the rest of the app${!desktop ? ', or close this browser tab. Keep the MongoMan window open.' : desktop.tray ? ', or close this window. The icon next to the clock brings it back.' : '. If you close the window, MongoMan asks first.'}` : outcome(task, saved)}</Intro>
       <Section title="Progress" meta={p.percent == null ? `${num(p.done)} documents` : `${p.percent}%`}>
         {p.percent != null && <Meter value={p.percent} label={words.running} className="h-8" />}
+        {task.kind === 'check' && <p className="break-all text-muted-foreground">{task.file}</p>}
+        {task.locked && task.status === 'done' && <Note title="This backup is locked" detail="It only opens with the password you chose. Write that password down if you haven't yet." />}
         <ErrorNote error={task.error} />
         {task.left?.length > 0 && <Note kind="warn" title="Time-series collections aren't in this backup" detail={task.left.join(', ')} fix="Export them as JSON instead." />}
-        {task.kind === 'import' ? <Imported task={task} /> : <><Figures items={[task.kind === 'backup' && p.known && ['Found', num(p.total)], [task.kind === 'backup' ? 'Backed up' : 'Documents', num(p.done)], ['Collections', num(task.items.length)], task.kind !== 'restore' && ['File size', size(task.bytes ?? task.items.reduce((n, i) => n + i.bytes, 0))]]} />
+        {task.kind === 'import' ? <Imported task={task} /> : task.kind === 'unlock' ? <Figures items={[['File size', size(task.bytes)]]} /> : <><Figures items={[task.kind === 'backup' && p.known && ['Found', num(p.total)], [task.kind === 'backup' ? 'Backed up' : 'Documents', num(p.done)], ['Collections', num(task.items.length)], !['restore', 'check'].includes(task.kind) && ['File size', size(task.bytes ?? task.items.reduce((n, i) => n + i.bytes, 0))]]} />
         <Table>
           <TableHeader><TableRow><SortHead sort={sort} by="ns">Collection</SortHead><SortHead sort={sort} by="done" right>Documents</SortHead><SortHead sort={sort} by="phase">Status</SortHead></TableRow></TableHeader>
           <TableBody>{rows.map((i) => (
@@ -54,7 +66,7 @@ export function TaskPanel() {
         {running ? <Act variant="outline" onAct={act('cancel')} onError={showError}>Cancel</Act> : <>
           {task.kind === 'import' && task.status === 'done' && app[task.side] && <Button onClick={() => { openAt(app[task.side], task); set({ side: { ...app.side, explore: task.side } }); go('explore'); }}>See them in Explore</Button>}
           {saved && task.status !== 'cancelled' && <ShowFolder variant="default" />}
-          <Act variant="outline" onAct={async () => { await api('task/clear', {}); set({ task: null }); }} onError={showError}>{task.kind === 'backup' ? 'Make another backup' : task.kind === 'export' ? 'Export something else' : task.kind === 'import' ? 'Import another file' : 'Restore another backup'}</Act>
+          <Act variant="outline" onAct={async () => { await api('task/clear', {}); set({ task: null }); }} onError={showError}>{AGAIN[task.kind]}</Act>
         </>}
       </Bar>
     </>

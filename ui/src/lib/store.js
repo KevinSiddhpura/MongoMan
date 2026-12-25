@@ -64,6 +64,8 @@ export function jobProgress(job) {
 }
 export const TASK = {
   backup: { running: 'Backing up', done: 'Your backup is ready', failed: 'The backup didn\'t finish', cancelled: 'Backup cancelled' },
+  check: { running: 'Checking a backup', done: 'This backup is whole', failed: 'This backup can\'t be trusted', cancelled: 'Check cancelled' },
+  unlock: { running: 'Unlocking a backup', done: 'The unlocked copy is ready', failed: 'The backup wasn\'t unlocked', cancelled: 'Unlocking cancelled' },
   restore: { running: 'Restoring', done: 'Your data is back', failed: 'The restore didn\'t finish', cancelled: 'Restore cancelled' },
   export: { running: 'Exporting', done: 'Your files are ready', failed: 'Some collections weren\'t exported', cancelled: 'Export cancelled' },
   edit: { running: 'Changing many documents', done: 'Your documents are changed', failed: 'The change stopped', cancelled: 'Change stopped' },
@@ -84,6 +86,9 @@ export function taskProgress(task) {
     const share = (done, total) => (total ? Math.min(1, done / total) : 0);
     return { done: i.done, total: i.total, percent: task.status === 'done' ? 100 : Math.min(99, Math.floor(task.saved ? 40 * share(task.saved.done, task.saved.total) : first + (100 - first) * share(i.done, i.total))) };
   }
+  const read = task.items.reduce((n, i) => n + i.done, 0);
+  // Nobody knows how many documents there are, but how much of the file has been read says enough.
+  if (['check', 'unlock'].includes(task.kind)) return { done: read, total: 0, percent: task.status === 'done' ? 100 : task.read };
   const known = task.items.length > 0 && task.items.every((i) => i.total != null || i.type === 'view');
   const total = task.items.reduce((n, i) => n + Math.max(i.total ?? 0, i.done), 0);
   const done = task.items.reduce((n, i) => n + i.done, 0);

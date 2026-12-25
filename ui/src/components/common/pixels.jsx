@@ -48,7 +48,7 @@ export function Art({ kind }) {
  * documents copied. With an unknown total (percent is null) they keep streaming across instead.
  */
 export function Working({ kind, percent, running, streaming }) {
-  const s = SCENES[kind];
+  const s = SCENES[kind] ?? SCENES.backup; // Checking and unlocking are about the same file.
   // Starts empty, so work that's already finished still plays once.
   const [shown, setShown] = useState(0);
   useEffect(() => { const t = setTimeout(() => setShown(percent ?? 0), 60); return () => clearTimeout(t); }, [percent]);
