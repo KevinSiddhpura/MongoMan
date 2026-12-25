@@ -8,6 +8,7 @@ import { nsOf } from '../shared/inventory.js';
 import { withRetry } from './copy.js';
 
 const ROTATE_AT = 64 * 1024 * 1024;
+const MOST_ASIDE = 1000; // More documents than this with one value aren't a swap that's halfway.
 const stamp = (ts) => (BigInt(ts.t) << 32n) | BigInt(ts.i);
 
 /** The cluster time inside a resume token, or null if the token has an unknown format. */
@@ -215,6 +216,25 @@ export class Sync {
       }
     }
     return blocked;
+  }
+
+  /**
+   * Takes the documents that share a unique value off the target, to be copied from the source again with the next changes.
+   * Nothing else changes the target meanwhile, so the index can be built after that. Returns false if they can't be told.
+   */
+  async setAside(item, { keyValue, hexEncoded }) {
+    if (!item.live || !keyValue || hexEncoded) return false; // With a collation, MongoDB doesn't give the value itself.
+    const to = this.job.target.client.db(item.toDb).collection(item.name);
+    const same = Object.fromEntries(Object.entries(keyValue).map(([key, value]) => [key, { $eq: value }]));
+    const ids = [];
+    for await (const raw of to.find(same, { projection: { _id: 1 }, limit: MOST_ASIDE + 1, raw: true })) ids.push(packId(get(decode(raw).doc, '_id')));
+    if (!ids.length || ids.length > MOST_ASIDE) return false;
+    // Saved first: if the app dies in between, they're copied once more rather than lost.
+    const i = this.items.indexOf(item);
+    this.job.state.deferred.push(...ids.map((id) => [i, id]));
+    this.job.save();
+    await to.deleteMany({ _id: { $in: ids.map(unpackId) } });
+    return true;
   }
 
   /**

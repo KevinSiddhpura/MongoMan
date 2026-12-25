@@ -6,7 +6,8 @@
       "A new version is offered in a small window, where you choose to update now or later. Nothing is ever installed without your OK.",
       "If something is still running, such as a backup, MongoMan lets it finish first and then updates by itself. The window shows what it's waiting for.",
       "After an update you see what's new, right here in MongoMan. Press the version number at the bottom of any page to read it again.",
-      "There's a button to all releases on GitHub."
+      "There's a button to all releases on GitHub.",
+      "Fixed: a move with live sync could stop while building an index if your app kept swapping unique values between documents."
     ]
   },
   {

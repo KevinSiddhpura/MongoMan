@@ -142,8 +142,10 @@ export class Job {
       for (let attempt = 1; ; attempt++) {
         this.checkStop();
         try { await guard(withRetry(this, () => buildIndexes(this, item))); break; } catch (err) {
-          if (!(sync && err.code === 11000 && attempt < 6)) throw this.named(err, item);
           // While changes are in flight, the copy can briefly break a unique rule that the source never broke.
+          if (!sync || err.code !== 11000) throw this.named(err, item);
+          if (await guard(withRetry(this, () => sync.setAside(item, err)))) continue;
+          if (attempt >= 6) throw this.named(err, item);
           await guard(sync.catchUp());
         }
       }
