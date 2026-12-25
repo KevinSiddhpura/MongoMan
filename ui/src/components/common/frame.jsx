@@ -90,9 +90,9 @@ export function Footer() {
   const { update } = useApp();
   return (
     <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t px-10 py-5 text-sm text-muted-foreground">
-      <p>Made by <a href={AUTHOR.github} target="_blank" rel="noreferrer" aria-label={`${AUTHOR.name} on GitHub, ${opens()}`} className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{AUTHOR.name}</a></p>
+      <p>Made by <a href={AUTHOR.github} target="_blank" rel="noreferrer" aria-label={`${AUTHOR.name} on GitHub, ${opens()}`} className={cn(LINK, 'font-medium')}>{AUTHOR.name}</a></p>
       {update && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button type="button" onClick={() => set({ newsOpen: true })} aria-label={`Version ${update.version}, see what's new`} className={LINK}>Version {update.version}</button>{update.latest && !update.work ? <button type="button" onClick={openUpdate} className={LINK}>Version {update.latest.version} is ready</button> : !update.work && <Act size="sm" variant="outline" busy="Checking…" onAct={checkUpdate} onError={showError}>Check for updates</Act>}</div>}
-      <a href={AUTHOR.project} target="_blank" rel="noreferrer" aria-label={`MongoMan on GitHub, ${opens()}`} className="flex items-center gap-1.5 text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">GitHub<ArrowUpRight className="size-4" aria-hidden="true" /></a>
+      <a href={AUTHOR.project} target="_blank" rel="noreferrer" aria-label={`MongoMan on GitHub, ${opens()}`} className={cn(LINK, 'flex items-center gap-1.5')}>GitHub<ArrowUpRight className="size-4" aria-hidden="true" /></a>
     </footer>
   );
 }

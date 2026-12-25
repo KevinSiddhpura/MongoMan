@@ -149,12 +149,12 @@ export async function loadUpdate() {
     gone = 0;
     if (before && next && next.id !== before.id) { window.location.reload(); return; }
     if (next && !before?.work !== !next.work) say(next.work ? 'The update has started' : next.error?.title ?? 'The update was cancelled');
-    set({ update: next });
+    set({ update: next, updateOpen: state.updateOpen && Boolean(next?.latest) }); // Nothing left to show, for example after a slow restart.
   } catch {
     if (before?.work) {
       gone ||= Date.now();
       if (Date.now() - gone < 120_000) set({ update: { ...before, work: { ...before.work, phase: 'restarting' } } });
-      else { set({ update: null }); showError({ title: 'MongoMan didn\'t come back', detail: 'It should have started again by now.', fix: state.desktop ? 'Close MongoMan and open it again. If that doesn\'t help, right-click its icon next to the clock and choose Show log.' : 'Look at its window for a message. If it\'s closed, start MongoMan again, then reload this page.' }); }
+      else { set({ update: null, updateOpen: false }); showError({ title: 'MongoMan didn\'t come back', detail: 'It should have started again by now.', fix: state.desktop ? 'Close MongoMan and open it again. If that doesn\'t help, right-click its icon next to the clock and choose Show log.' : 'Look at its window for a message. If it\'s closed, start MongoMan again, then reload this page.' }); }
     }
   }
   clearTimeout(updateTimer); // Another call may have been answered meanwhile.
