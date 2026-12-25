@@ -81,12 +81,37 @@ test('nothing is replaced when another program holds on to the files', async (t)
   assert.deepEqual(all(root), before);
 });
 
+const QUICK = { full: 0, check: 0, countdown: 0 };
+test('every part of an update can be followed, and work that starts during the countdown is waited for', async () => {
+  const root = home();
+  const { feed, files } = await release('1.1.0', tiny('1.1.0'));
+  let work = null;
+  let restarted = 0;
+  const u = new Updater({ pace: { full: 200, check: 150, countdown: 600 }, root, dataDir: tempDir(), feed, files, working: () => work, restart: async () => { restarted++; } });
+  await u.check(); u.start();
+  await waitFor(() => u.view().work.percent === 100, 'a full bar', 5000);
+  assert.equal(u.view().work.phase, 'downloading');
+  for (const n of [0, 1, 2, 3]) await waitFor(() => u.view().work.phase === 'verifying' && u.view().work.checked === n, `${n} checks`, 5000);
+  await waitFor(() => u.view().work.phase === 'ready', 'the countdown', 5000);
+  assert.equal(u.view().work.seconds, 1);
+  work = 'something small';
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(u.view().work.phase, 'ready', 'a click doesn\'t start the countdown again');
+  work = 'a backup';
+  await waitFor(() => u.view().work.phase === 'waiting', 'the backup', 5000);
+  assert.equal(restarted, 0);
+  work = null;
+  await waitFor(() => u.view().work.phase === 'ready', 'the countdown again', 5000);
+  u.cancel(); await u.done;
+  assert.deepEqual([restarted, u.view().work, fs.existsSync(places(root).next)], [0, null, false]);
+});
+
 test('it looks for a new version, waits until nothing is running, and then restarts', async () => {
   const root = home();
   const { feed, files, asked } = await release('1.1.0', tiny('1.1.0'));
   let work = 'a backup';
   let restarted = 0;
-  const u = new Updater({ root, dataDir: tempDir(), feed, files, working: () => work, restart: async () => { restarted++; } });
+  const u = new Updater({ pace: QUICK, root, dataDir: tempDir(), feed, files, working: () => work, restart: async () => { restarted++; } });
   assert.throws(() => u.start(), /no new version/);
   await u.check();
   assert.deepEqual([u.view().latest.version, u.view().latest.news], ['1.1.0', ['Something new']]);
@@ -108,7 +133,7 @@ test('it can be cancelled while downloading and while waiting', async () => {
   const root = home();
   let go;
   const { feed, files } = await release('1.1.0', tiny('1.1.0'), { hold: new Promise((r) => { go = r; }) });
-  const u = new Updater({ root, dataDir: tempDir(), feed, files, working: () => 'a move', restart: async () => assert.fail('restarted') });
+  const u = new Updater({ pace: QUICK, root, dataDir: tempDir(), feed, files, working: () => 'a move', restart: async () => assert.fail('restarted') });
   await u.check();
   u.start();
   await waitFor(() => u.view().work.percent > 0, 'the first part', 5000);
@@ -134,7 +159,7 @@ test('a wrong download is refused and changes nothing', async () => {
     const root = home();
     const before = all(root);
     const { feed, files } = await release('1.1.0', packed, options);
-    const u = new Updater({ root, dataDir: tempDir(), feed, files, restart: async () => assert.fail('restarted') });
+    const u = new Updater({ pace: QUICK, root, dataDir: tempDir(), feed, files, restart: async () => assert.fail('restarted') });
     await u.check(); u.start(); await u.done;
     assert.match(u.view().error.title, title);
     assert.deepEqual(all(root), before);
@@ -142,10 +167,33 @@ test('a wrong download is refused and changes nothing', async () => {
   }
 });
 
+test('a file that antivirus holds on to is read again, and one that was changed is refused', async (t) => {
+  const real = fs.promises.readFile;
+  const read = t.mock.method(fs.promises, 'readFile');
+  const run = async () => {
+    const { feed, files } = await release('1.1.0', tiny('1.1.0'));
+    let restarted = 0;
+    const u = new Updater({ pace: QUICK, root: home(), dataDir: tempDir(), feed, files, restart: async () => { restarted++; } });
+    await u.check(); u.start(); await u.done;
+    return [restarted, u.view().error?.title];
+  };
+  let locked = 2;
+  read.mock.mockImplementation(async (file) => { if (locked-- > 0) throw Object.assign(new Error('held'), { code: 'EBUSY' }); return real(file); });
+  assert.deepEqual(await run(), [1, undefined]);
+  read.mock.mockImplementation(async () => Buffer.from('something else'));
+  assert.deepEqual(await run(), [0, 'The new version wasn\'t saved correctly']);
+  // The files may still be locked when they have to go. The reason is shown all the same.
+  const remove = fs.promises.rm;
+  let calls = 0;
+  t.mock.method(fs.promises, 'rm', async (...a) => { if (++calls > 1) throw Object.assign(new Error('held'), { code: 'EPERM' }); return remove(...a); });
+  assert.deepEqual(await run(), [0, 'The new version wasn\'t saved correctly']);
+  assert.equal(calls, 2);
+});
+
 test('a version without a fingerprint, or from somewhere else, isn\'t offered', async () => {
   for (const [options, files] of [[{ digest: '' }, null], [{}, 'https://github.com/somebody/else/']]) {
     const r = await release('1.1.0', tiny('1.1.0'), options);
-    const u = new Updater({ root: home(), dataDir: tempDir(), feed: r.feed, files: files ?? r.files, restart: async () => {} });
+    const u = new Updater({ pace: QUICK, root: home(), dataDir: tempDir(), feed: r.feed, files: files ?? r.files, restart: async () => {} });
     await u.check();
     assert.equal(u.view().latest, null);
   }
@@ -155,7 +203,7 @@ test('looking can be turned off, and a copy that somebody develops in is left al
   const root = home();
   const dataDir = tempDir();
   const { feed, files, asked } = await release('1.1.0', tiny('1.1.0'));
-  const make = () => new Updater({ root, dataDir, feed, files, restart: async () => {} });
+  const make = () => new Updater({ pace: QUICK, root, dataDir, feed, files, restart: async () => {} });
   make().turn(false);
   const u = make();
   assert.equal(u.view().on, false);
@@ -170,7 +218,7 @@ test('looking can be turned off, and a copy that somebody develops in is left al
 test('a version that was put off stays quiet, also after a restart, until there is a newer one', async () => {
   const [root, dataDir] = [home(), tempDir()];
   const first = await release('1.1.0', tiny('1.1.0'));
-  const make = (r) => new Updater({ root, dataDir, feed: r.feed, files: r.files, working: () => 'something small', restart: async () => {} });
+  const make = (r) => new Updater({ pace: QUICK, root, dataDir, feed: r.feed, files: r.files, working: () => 'something small', restart: async () => {} });
   const u = make(first);
   u.later(); // Nothing to put off yet.
   await u.check();

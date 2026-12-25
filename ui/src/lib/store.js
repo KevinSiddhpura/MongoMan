@@ -15,7 +15,7 @@ export async function api(path, body) {
 
 const FRESH = { items: null, selected: new Set(), rename: {}, live: false, clash: 'skip', speed: 0, verifyAfter: 'full' };
 let state = {
-  loaded: false, closed: false, desktop: null, notifies: false, update: null, updateOpen: false, newsOpen: false, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
+  loaded: false, closed: false, desktop: null, notifies: false, update: null, updateOpen: false, newsOpen: false, route: 'home', from: null, step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
 };
 const listeners = new Set();
 export const get = () => state;
@@ -33,7 +33,11 @@ export const opens = () => (state.desktop ? 'opens in your browser' : 'opens in 
 const ROUTES = ['home', 'connections', 'explore', 'health', 'move', 'compare', 'people', 'backup', 'restore', 'import', 'export', 'history', 'help', 'settings'];
 /** What a page was called before, for old links. */
 const OLD_ROUTES = { accessibility: 'settings' };
-export const go = (route) => { window.location.hash = `/${route}`; };
+let leaving = null; // The page a button was pressed on, until the next one is open.
+/** Opens another page from a button on this one, which then has a link back. The menu's own links don't leave one. */
+export const go = (route) => { if (route === state.route) return; leaving = state.route; window.location.hash = `/${route}`; };
+/** Goes to the page you came from, without a link back again. */
+export const goBack = () => { window.location.hash = `/${state.from}`; };
 /** Shows what's on one of the two connected servers. */
 export const explore = (side) => { set({ side: { ...state.side, explore: side } }); go('explore'); };
 const focusMain = () => { document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0); };
@@ -41,7 +45,8 @@ export function goStep(step) { set({ step }); requestAnimationFrame(focusMain); 
 function readRoute(first) {
   const name = window.location.hash.replace(/^#\/?/, '');
   const route = OLD_ROUTES[name] ?? name;
-  set({ route: ROUTES.includes(route) ? route : 'home' });
+  set({ route: ROUTES.includes(route) ? route : 'home', from: leaving });
+  leaving = null;
   if (first !== true) requestAnimationFrame(focusMain);
 }
 
@@ -182,7 +187,7 @@ export async function loadUpdate() {
   clearTimeout(updateTimer); // Another call may have been answered meanwhile.
   const { update, updateOpen } = state;
   const starting = update?.on && !update.checkedAt; // The first look at GitHub is a few seconds after the app starts.
-  updateTimer = setTimeout(loadUpdate, update?.work ? 700 : updateOpen ? 2000 : starting ? 5000 : 60_000);
+  updateTimer = setTimeout(loadUpdate, update?.work ? (update.work.phase === 'waiting' ? 1000 : 300) : updateOpen ? 2000 : starting ? 5000 : 60_000);
 }
 /** Opens the window about the new version, and keeps what it says is running up to date. */
 export const openUpdate = () => { set({ updateOpen: true }); loadUpdate(); };

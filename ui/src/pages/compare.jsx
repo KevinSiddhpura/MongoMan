@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { api, go, poll, set, showError, useApp } from '@/lib/store';
 import { num, plural, sum } from '@/lib/format';
-import { Act, Bar, Choices, ErrorNote, Intro, Note, Panes, Screen, Section } from '@/components/common/bits';
+import { Act, Back, Bar, Choices, ErrorNote, Intro, Note, Panes, Screen, Section } from '@/components/common/bits';
 import { Comparing, Waiting } from '@/components/common/pixels';
 import { ServerPicker } from '@/components/connections/picker';
 import { Differences } from '@/components/tasks/differences';
@@ -15,13 +15,14 @@ import { useInventory } from '@/lib/inventory';
 function Pick({ title, prefer, value, onChange, like = null }) {
   const id = useId();
   const { items, error } = useInventory(value.side);
+  const connected = Boolean(useApp()[value.side]);
   const dbs = items && [...new Set(items.map((i) => i.db))];
   useEffect(() => { if (dbs && !dbs.includes(value.db)) onChange({ ...value, db: dbs.includes(like) ? like : '' }); }, [items, like]);
   return (
     <div className="grid min-w-0 content-start gap-5">
       <ServerPicker side={value.side} prefer={prefer} onSide={(side) => onChange({ side, db: '' })} label={title} />
       <ErrorNote error={error} />
-      {value.side && !items && !error && <Waiting>Looking at the databases…</Waiting>}
+      {connected && !items && !error && <Waiting>Looking at the databases…</Waiting>}
       {dbs?.length === 0 && <p>This server has no databases you can see.</p>}
       {dbs?.length > 0 && <div className="grid gap-2 [&_[data-slot=native-select-wrapper]]:w-full"><Label htmlFor={id} className="text-base">Database</Label><NativeSelect id={id} className="w-full" value={value.db} onChange={(e) => onChange({ ...value, db: e.target.value })}><NativeSelectOption value="">Choose one</NativeSelectOption>{dbs.map((db) => <NativeSelectOption key={db} value={db}>{db}</NativeSelectOption>)}</NativeSelect></div>}
     </div>
@@ -38,9 +39,10 @@ function Result({ task }) {
   const apart = task.onlyFirst.length + task.onlySecond.length;
   const names = task.sides.map((s) => `${s.db} on ${s.label}`);
   const seen = Math.floor(sum(rows, (x) => x.done));
+  const again = async () => { await api('task/clear', {}); set({ task: null }); };
   return (
     <Screen>
-      <Intro title={running ? 'Comparing' : !r ? WORDS[task.status] : r.ok ? 'They\'re the same' : 'They\'re different'} art={<Comparing running={running} percent={r || running ? percent : 0} wrong={r && !r.ok ? Math.max(0.1, (bad.length + apart) / (r.results.length + apart)) : 0} />}>
+      <Intro back={running ? undefined : <Back onBack={again}>Back to choosing databases</Back>} title={running ? 'Comparing' : !r ? WORDS[task.status] : r.ok ? 'They\'re the same' : 'They\'re different'} art={<Comparing running={running} percent={r || running ? percent : 0} wrong={r && !r.ok ? Math.max(0.1, (bad.length + apart) / (r.results.length + apart)) : 0} />}>
         {names[0]}, and {names[1]}.{running && ` ${num(seen)} of ${plural(Math.max(seen, sum(rows, (x) => x.total)), 'document')} compared.`}
       </Intro>
       <Panes><Section title="Result" meta={running ? `${percent}%` : r && plural(r.results.length, 'collection')}>
@@ -55,7 +57,7 @@ function Result({ task }) {
         </>}
       </Section></Panes>
       <Bar>{running ? <Act variant="outline" onError={showError} onAct={async () => { await api('task/cancel', {}); await poll(); }}>Cancel</Act>
-        : <Act variant="outline" onError={showError} onAct={async () => { await api('task/clear', {}); set({ task: null }); }}>Compare something else</Act>}</Bar>
+        : <Act variant="outline" onError={showError} onAct={again}>Compare something else</Act>}</Bar>
     </Screen>
   );
 }

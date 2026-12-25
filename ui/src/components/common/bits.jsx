@@ -1,7 +1,9 @@
 import { Children, useEffect, useId, useState } from 'react';
-import { ArrowUpRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { cn } from 'cn';
+import { backTo } from '@/lib/pages';
 import { useSettings } from '@/lib/settings';
+import { goBack, showError, useApp } from '@/lib/store';
 import { Art, Dots } from '@/components/common/pixels';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -37,12 +39,12 @@ export function Panes({ cols = '1fr', children }) {
   return <div className="panes" style={fits ? { gridTemplateColumns: cols.replace(/([\d.]+)fr/g, 'minmax(0, $1fr)') } : undefined}>{children}</div>;
 }
 
-/** One part of a page. Its bar stays in view while you read it. */
-export function Section({ n, title, meta, children, className, bare }) {
+/** One part of a page. Its bar stays in view while you read it. `side` gives it the colour of the source or the target. */
+export function Section({ n, title, side, meta, children, className, bare }) {
   return (
     <section aria-label={title}>
       <div className="part-bar flex min-h-11 items-center justify-between gap-4 py-1 px-6">
-        <h2 className="caps">{n && <span className="text-muted-foreground">{n} / </span>}{title}</h2>
+        <h2 className="caps">{n && <span className="text-muted-foreground">{n} / </span>}{side ? <Tag side={side}>{title}</Tag> : title}</h2>
         {meta && <div className="caps text-right text-muted-foreground">{meta}</div>}
         <span aria-hidden="true" className="draw absolute inset-x-0 bottom-0 h-px bg-border" />
       </div>
@@ -51,12 +53,18 @@ export function Section({ n, title, meta, children, className, bare }) {
   );
 }
 
-/** `art` is the picture next to the title: the name of a scene, or something that shows running work. `action` is a button or a choice that's about the whole page. */
-export function Intro({ title, children, art, action }) {
+/** Goes back one step. Always at the top left, with an arrow. The button is often gone afterwards, so the page gets the keyboard focus. */
+export const Back = ({ children, onBack }) => <Act size="sm" variant="ghost" className="-ml-4.5 w-fit" onError={showError} onAct={async () => { await onBack(); requestAnimationFrame(() => { if (document.activeElement === document.body) document.getElementById('main')?.focus({ preventScroll: true }); }); }}><ArrowLeft aria-hidden="true" />{children}</Act>;
+/** The way back to the page whose button brought you here, if there was one. */
+export const CameFrom = () => { const { from } = useApp(); return from && <Back onBack={goBack}>{backTo(from)}</Back>; };
+
+/** `art` is the picture next to the title: the name of a scene, or something that shows running work. `action` is a button or a choice that's about the whole page. `back` takes the place of the link to the page you came from. */
+export function Intro({ title, children, art, action, back = <CameFrom /> }) {
   const wide = useWide(action ? 80 : 62);
   return (
     <header className="enter flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-b px-6 py-5">
       <div className="grid min-w-0 flex-1 basis-96 gap-2">
+        {back}
         <h1 className="display text-[clamp(1.875rem,2.7vw,3rem)]">{title}</h1>
         {children && <p className="max-w-[105ch] text-muted-foreground">{children}</p>}
       </div>

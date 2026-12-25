@@ -5,7 +5,8 @@ import { num, plural } from '@/lib/format';
 import { Act, Bar, Chip, Choices, ErrorNote, Field, Intro, Note, Panes, Row, Screen, Section, Tag, Todo } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
 import { Waiting } from '@/components/common/pixels';
-import { ServerCard } from '@/components/connections/server';
+import { Disconnect } from '@/components/connections/saved';
+import { describe, ServerCard } from '@/components/connections/server';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -22,21 +23,20 @@ const renames = ({ job, rename }) => Object.fromEntries((job ? job.items.map((i)
 
 function People({ list, ticked, onTicked }) {
   const free = list.users.filter((u) => !u.there);
-  const [rows, sort] = useSort(list.users, { user: (u) => u.user, db: (u) => u.db, roles: (u) => u.roles.map(says).join(', '), there: (u) => (u.there ? 'Already there' : 'Not yet') });
+  const [rows, sort] = useSort(list.users, { user: (u) => u.user, roles: (u) => u.roles.map(says).join(', '), there: (u) => (u.there ? 'Already there' : 'Not yet') });
   const all = free.length > 0 && free.every((u) => ticked.has(u.id));
   const flip = (id, on) => { const next = new Set(ticked); if (on) next.add(id); else next.delete(id); onTicked(next); };
   return (
     <Table>
       <TableHeader><TableRow>
         <TableHead className="w-14"><span className="flex min-h-9 items-center"><Checkbox aria-label="Copy every user" disabled={!free.length} checked={all || (ticked.size > 0 && 'indeterminate')} onCheckedChange={() => onTicked(new Set(all ? [] : free.map((u) => u.id)))} /></span></TableHead>
-        <SortHead sort={sort} by="user">User</SortHead><SortHead sort={sort} by="db">Login database</SortHead><SortHead sort={sort} by="roles">May do</SortHead><SortHead sort={sort} by="there">On the target</SortHead>
+        <SortHead sort={sort} by="user">User</SortHead><SortHead sort={sort} by="roles">May do</SortHead><SortHead sort={sort} by="there">On the target</SortHead>
       </TableRow></TableHeader>
       <TableBody>{rows.map((u) => (
         <TableRow key={u.id}>
           <TableCell><span className="flex min-h-9 items-center"><Checkbox aria-label={`Copy ${u.user}`} disabled={u.there} checked={ticked.has(u.id)} onCheckedChange={(v) => flip(u.id, v === true)} /></span></TableCell>
-          <TableCell className="min-w-36 font-medium break-words whitespace-normal">{u.user}</TableCell>
-          <TableCell className="break-all whitespace-normal">{u.db}{u.before && <span className="block text-sm text-muted-foreground">{u.before} on the source</span>}</TableCell>
-          <TableCell className="min-w-56 whitespace-normal">{u.roles.length ? <ul>{u.roles.map((r) => <li key={`${r.db}.${r.role}`} className="break-words">{says(r)}</li>)}</ul> : 'Nothing'}{u.limited && <span className="block text-sm text-muted-foreground">Only from certain addresses. That's copied too.</span>}{strong(u) && <Chip className="mt-2">Powerful</Chip>}</TableCell>
+          <TableCell className="min-w-36 break-words whitespace-normal"><span className="font-medium">{u.user}</span><span className="block text-sm text-muted-foreground">Logs in at {u.db}{u.before && `, ${u.before} on the source`}</span></TableCell>
+          <TableCell className="min-w-48 whitespace-normal">{u.roles.length ? <ul>{u.roles.map((r) => <li key={`${r.db}.${r.role}`} className="break-words">{says(r)}</li>)}</ul> : 'Nothing'}{u.limited && <span className="block text-sm text-muted-foreground">Only from certain addresses. That's copied too.</span>}{strong(u) && <Chip className="mt-2">Powerful</Chip>}</TableCell>
           <TableCell>{u.there ? <span className="flex items-center gap-2"><Check className="size-4 text-good" aria-hidden="true" />Already there</span> : <span className="text-muted-foreground">Not yet</span>}</TableCell>
         </TableRow>
       ))}</TableBody>
@@ -55,6 +55,13 @@ function Passwords({ users, typed, onTyped }) {
     </div>
   );
 }
+
+/** One of the two servers, and a way to pick another. */
+const Server = ({ side, info }) => (
+  <div className="grid gap-3 border border-input p-4"><div><Tag side={side}>{side === 'source' ? 'Copy from' : 'Copy to'}</Tag></div>
+    <div><p className="font-semibold break-words">{info.label}</p><p className="text-sm break-words text-muted-foreground">{info.label !== info.address && `${info.address}. `}{describe(info)}</p></div>
+    <div><Disconnect side={side} size="sm" variant="outline">Change server</Disconnect></div></div>
+);
 
 export function PeoplePage() {
   const app = useApp();
@@ -83,6 +90,7 @@ export function PeoplePage() {
   }, [source?.id, target?.id, rename, round]);
   const again = () => setRound((n) => n + 1);
 
+  const open = Boolean(list?.users.some((u) => !u.there)); // Somebody can still be copied.
   const users = list?.users.filter((u) => ticked.has(u.id)) ?? [];
   const asking = way === 'new' ? users.filter((u) => !u.outside) : [];
   const missing = asking.filter((u) => !typed[u.id]);
@@ -91,18 +99,11 @@ export function PeoplePage() {
   return (
     <Screen>
       <Intro title={<>Users <span className="text-to">and roles</span></>} art="people">Copy the logins your apps and team use to the new server. Nobody who's already there is changed.</Intro>
-      <Panes cols={both ? '1fr 2.1fr' : '1fr 1fr'}>
-      {!both ? <><ServerCard side="source" /><ServerCard side="target" /></> : <div><Section title="Servers" meta={<Act size="sm" variant="ghost" className="-mr-4" busy="Swapping…" onError={showError} onAct={async () => { const r = await api('swap', {}); forgetSource(); set({ ...r, live: false, message: 'Sides swapped' }); }}><ArrowLeftRight aria-hidden="true" />Swap sides</Act>}>
-        <div className="grid gap-3"><Row className="min-w-0"><Tag side="source">From</Tag><span className="break-all">{source.label}</span></Row><Row className="min-w-0"><Tag side="target">To</Tag><span className="break-all">{target.label}</span></Row></div>
-      </Section>
-      {list && users.length > 0 && <Section title="Passwords">
-        <Choices label="Which password should they use?" value={way} onChange={setWay} options={[
-          { value: 'keep', title: 'The one they have now', disabled: !list.secret, text: list.secret ? 'Your apps log in as before. It\'s copied in scrambled form, so nobody sees it.' : 'Not available: your login on the source isn\'t allowed to read them. A user with the root or backup role is.' },
-          { value: 'new', title: 'A new one', text: 'You set one for each user, then change it in your apps.' }]} />
-        {asking.length > 0 && <Passwords users={asking} typed={typed} onTyped={setTyped} />}
+      <Panes cols={!both ? '1fr 1fr' : open ? '1fr 2fr 1.1fr' : '1fr 2.1fr'}>
+      {!both ? <><ServerCard n="01" side="source" /><ServerCard n="02" side="target" /></> : <Section n="01" title="Servers" meta={<Act size="sm" variant="ghost" className="-mr-4" aria-label="Swap sides" busy="Swapping…" onError={showError} onAct={async () => { const r = await api('swap', {}); forgetSource(); set({ ...r, live: false, message: 'Sides swapped' }); }}><ArrowLeftRight aria-hidden="true" />Swap</Act>}>
+        <Server side="source" info={source} /><Server side="target" info={target} />
       </Section>}
-      </div>}
-      {both && <Section title="Users" meta={list && `${num(users.length)} of ${num(list.users.length)} ticked`}>
+      {both && <Section n="02" title="Users" meta={list && `${num(users.length)} of ${num(list.users.length)} ticked`}>
         {done && <div ref={result} className="grid gap-5"><Note kind="good" title={`${plural(done.users.length, 'user')} copied`} detail={`${done.users.join(', ')}.${done.roles.length ? ` ${done.roles.length === 1 ? 'This role came' : 'These roles came'} along: ${done.roles.join(', ')}.` : ''}`} />
           <div className="grid gap-3"><h3 className="font-semibold">What to do next</h3><Todo items={['Try logging in to the new server with one of these users.', 'Put the new server\'s address in your app\'s settings and restart it.', 'If the new server lets people in without a login, turn on access control in its settings.']} /></div></div>}
         {!list && !error && <Waiting kind="connect">Looking up the users on both servers…</Waiting>}
@@ -114,6 +115,13 @@ export function PeoplePage() {
           {brings.length > 0 && <Note title={`${plural(brings.length, 'custom role')} will be copied too`} detail={`${brings.join(', ')}. The users you ticked need ${brings.length === 1 ? 'it' : 'them'}.`} />}
           {differs.length > 0 && <Note kind="warn" title={`${plural(differs.length, 'role')} on the target allow${differs.length === 1 ? 's' : ''} something else`} detail={`${differs.map((r) => r.id).join(', ')}. The target's version stays as it is, so users with that role may be able to do more or less than before.`} />}
         </> : <Note title="The source has no users" detail="It lets everyone in without a login, so there's nothing to copy." fix="If the new server asks for a login, add a user for your app there." />)}
+      </Section>}
+      {both && open && <Section n="03" title="Passwords">
+        <Choices label="Which password should they use?" value={way} onChange={setWay} options={[
+          { value: 'keep', title: 'The one they have now', disabled: !list.secret, text: list.secret ? 'Your apps log in as before. It\'s copied in scrambled form, so nobody sees it.' : 'Not available: your login on the source isn\'t allowed to read them. A user with the root or backup role is.' },
+          { value: 'new', title: 'A new one', text: 'You set one for each user, then change it in your apps.' }]} />
+        {!users.length && way === 'new' && <p className="text-muted-foreground">Tick a user to set a password for.</p>}
+        {asking.length > 0 && <Passwords users={asking} typed={typed} onTyped={setTyped} />}
       </Section>}
       </Panes>
       {list?.users.length > 0 && <Bar>

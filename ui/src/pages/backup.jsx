@@ -50,7 +50,7 @@ export function Backup() {
         </Section>}
       </Panes>
       {from && <Bar><Act disabled={!ready || !items?.length} onAct={start(null)} onError={showError} busy="Starting…">Back up everything</Act>{lock.on && !lockReady(lock) && <span className="text-sm text-muted-foreground">Type the password twice first</span>}</Bar>}</>}
-      {tab === 'auto' && <Panes>{schedules && <Section title="Automatic backups" meta={schedules.length ? `${schedules.filter((s) => s.on).length} on` : null}><Schedules list={schedules} onList={setSchedules} prefer={app[from]?.saved} /></Section>}</Panes>}
+      {tab === 'auto' && <Schedules list={schedules} onList={setSchedules} prefer={app[from]?.saved} />}
       {tab === 'made' && <Panes>{made && <Section title="Backups you've made" meta={made.length ? size(sum(made, (b) => b.size)) : null}>
         {made.length ? <RowList>{made.map((b) => (
           <RowItem key={b.file} title={b.name} text={<>{b.locked && <><Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />Locked. </>}{`${new Date(b.at).toLocaleString()}, ${size(b.size)}`}</>}><Row>

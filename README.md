@@ -207,7 +207,7 @@ In **Settings**, turn on **Start MongoMan when I sign in to this computer**. It 
 
 ## Updates
 
-When there's a new version, a small window says so and shows what's new. Press **Update now** and MongoMan downloads the new version, checks it, closes for a few seconds and comes back by itself. If something is still running, such as a backup, it lets that finish first.
+When there's a new version, a small window says so and shows what's new. Press **Update now** and MongoMan downloads the new version, verifies it, counts down a few seconds and comes back by itself. You can cancel until it restarts. If something is still running, such as a backup, it lets that finish first.
 
 - **Your things stay.** Saved connections, passwords, past moves and backups aren't touched.
 - **You see what changed.** What's new opens once after an update. Press the version number at the bottom of any page to read it again.

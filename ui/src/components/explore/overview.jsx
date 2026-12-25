@@ -1,8 +1,6 @@
-import { ArrowLeft } from 'lucide-react';
 import { ns, num, plural, size, sum } from '@/lib/format';
-import { Figures, NameButton, Note, ShareBar } from '@/components/common/bits';
+import { Back, Figures, NameButton, Note, ShareBar } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
-import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 
 const KIND = { collection: 'Collection', view: 'View', timeseries: 'Time series' };
@@ -40,7 +38,7 @@ export function Overview({ items, info, db, action, onDb, onPick }) {
   return (
     <div className="grid gap-5 px-6 py-5">
       <div className="grid justify-items-start gap-2">
-        {db && <Button variant="link" onClick={() => onDb(null)}><ArrowLeft aria-hidden="true" />All databases</Button>}
+        {db && <Back onBack={() => onDb(null)}>Back to all databases</Back>}
         <div className="flex w-full flex-wrap items-center justify-between gap-3"><h2 className="display text-3xl break-all">{db ?? info.label}</h2>{action}</div>
         {!db && <p className="text-muted-foreground">MongoDB {info.version}{info.label !== info.address && `, at ${info.address}`}</p>}
       </div>

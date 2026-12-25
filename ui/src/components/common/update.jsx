@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Check } from 'lucide-react';
+import { cn } from 'cn';
 import { AUTHOR } from '@/lib/author';
+import { plural } from '@/lib/format';
 import { api, checkUpdate, loadUpdate, opens, openUpdate, set, showError, tell, useApp } from '@/lib/store';
 import { Act, ErrorNote, Note, Row, Section } from '@/components/common/bits';
 import { Setting, SwitchSetting } from '@/components/common/setting';
+import { Dots } from '@/components/common/pixels';
 import { Meter } from '@/components/tasks/progress-tree';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
@@ -15,14 +18,16 @@ const Releases = ({ size }) => <Page size={size} href={`${AUTHOR.project}/releas
 const News = ({ items }) => <ul className="grid list-disc gap-2 pl-5 marker:text-muted-foreground">{items.map((t) => <li key={t} className="wrap-anywhere">{t}</li>)}</ul>;
 const day = (date) => new Date(`${date}T12:00`).toLocaleDateString(undefined, { dateStyle: 'medium' });
 
-const PHASE = { downloading: 'Downloading', waiting: 'Waiting to install', restarting: 'Installing' };
+const PHASE = { downloading: 'Downloading', verifying: 'Verifying', waiting: 'Waiting to install', ready: 'Ready to install', restarting: 'Installing' };
+const CHECKS = ['The download is exactly the file on GitHub', 'Nothing is missing or added, and it runs on this computer', 'Every file is saved correctly on your disk'];
 /** An update that's on its way, in the window and under the top bar. */
 function Progress({ update: { work, latest } }) {
   const { desktop } = useApp();
   const name = `${PHASE[work.phase]} version ${latest?.version ?? ''}`;
   return (
-    <Note title={name} detail={{ downloading: 'You can go on working.', waiting: `It's downloaded and checked. It's installed as soon as ${work.waitingFor ?? 'everything'} is finished.`, restarting: 'MongoMan comes back by itself in a few seconds.' + (desktop ? '' : ' Leave its window open.') }[work.phase]}>
+    <Note title={name} detail={{ downloading: `${work.percent == null ? '' : `${work.percent}%. `}You can go on working.`, verifying: 'Making sure it\'s complete and safe to install. You can go on working.', ready: `Everything checks out. MongoMan restarts in ${plural(work.seconds ?? 0, 'second')}.`, waiting: `It's downloaded and verified. It's installed as soon as ${work.waitingFor ?? 'everything'} is finished.`, restarting: 'MongoMan comes back by itself in a few seconds.' + (desktop ? '' : ' Leave its window open.') }[work.phase]}>
       {work.phase === 'downloading' && work.percent != null && <Meter value={work.percent} label={name} className="mt-2 w-full max-w-md" />}
+      {work.phase === 'verifying' && <ul className="mt-2 grid gap-2 text-foreground">{CHECKS.map((c, i) => <li key={c} className={cn('flex items-center gap-3', i > work.checked && 'text-muted-foreground')}><span className="grid w-6 shrink-0 place-items-center">{i < work.checked ? <Check className="size-4 text-good" aria-label="Done" /> : i === work.checked ? <Dots /> : <span aria-hidden="true" className="size-1.5 bg-input" />}</span>{c}</li>)}</ul>}
       {work.phase !== 'restarting' && <Row className="mt-2"><Act size="sm" variant="outline" onAct={send('cancel')} onError={showError}>Cancel the update</Act></Row>}
     </Note>
   );

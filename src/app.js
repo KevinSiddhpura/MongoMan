@@ -28,7 +28,7 @@ import { Guard } from './servers/guard.js';
 import { Watch } from './servers/watch.js';
 import { Notices } from './notices.js';
 import { allNews } from './update/news.js';
-import { Updater } from './update/update.js';
+import { SMALL, Updater } from './update/update.js';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 export const APP_NAME = 'mongoman';
@@ -110,7 +110,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     if (schedules.running) return 'an automatic backup';
     return null;
   };
-  const working = () => work() ?? (asked ? 'something small' : null);
+  const working = () => work() ?? (asked ? SMALL : null);
   const updater = updates && new Updater({ ...updates, dataDir, log, working, restart: updates.restart && (async () => { leaving = true; await shutdown(); await updates.restart(); }) });
   updater?.watch();
 
