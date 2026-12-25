@@ -113,7 +113,7 @@ test('it can be cancelled while downloading and while waiting', async () => {
   u.start();
   await waitFor(() => u.view().work.percent > 0, 'the first part', 5000);
   u.cancel(); await u.done;
-  assert.deepEqual([u.view().work, u.view().error], [null, null]);
+  assert.deepEqual([u.view().work, u.view().error, u.view().later], [null, null, true]);
   go(); u.start();
   await waitFor(() => u.view().work.phase === 'waiting', 'the download', 5000);
   u.cancel(); await u.done;

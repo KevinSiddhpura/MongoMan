@@ -98,6 +98,7 @@ export class Updater {
     if (!this.#latest) throw new Problem('There is no new version');
     if (!this.restart || this.developing) throw new Problem('This copy can\'t update itself', 'It looks like a copy that somebody develops in, or it wasn\'t started with windows.cmd or linux.command.', 'Download the new version from GitHub.');
     this.seen();
+    this.later(); // Whoever starts it knows about it, so cancelling doesn't bring the offer back by itself.
     const work = { phase: 'downloading', percent: 0, abort: new AbortController() };
     this.#work = work;
     this.done = this.#run(work, this.#latest).catch((err) => {

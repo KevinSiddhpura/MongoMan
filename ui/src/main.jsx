@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import '@/lib/settings';
 import { begin, useApp } from '@/lib/store';
 import { Flakes, Footer, MessageDialog, Toast, TopNav } from '@/components/common/frame';
-import { UpdateBar } from '@/components/common/update';
+import { NewsDialog, UpdateBar, UpdateDialog } from '@/components/common/update';
 import { Backup } from '@/pages/backup';
 import { ConnectionsPage } from '@/pages/connections';
 import { Explore } from '@/pages/explore';
@@ -35,6 +35,7 @@ function App() {
       <Footer />
       <div aria-live="polite" role="status" className="sr-only">{message}</div>
       <Toast />
+      {loaded && <><NewsDialog /><UpdateDialog /></>}
       <MessageDialog />
     </div>
   );
