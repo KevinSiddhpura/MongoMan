@@ -81,7 +81,7 @@ function Glance({ jobs, backups }) {
   const { source, target, side } = useApp();
   const [schedules] = useSchedules();
   const failed = schedules?.find((s) => s.on && s.last && !s.last.ok);
-  const next = schedules?.filter((s) => s.on).sort((a, b) => a.next - b.next)[0];
+  const next = schedules?.find((s) => s.running) ?? schedules?.filter((s) => s.on).sort((a, b) => a.next - b.next)[0];
   const servers = [['source', source], ['target', target]].filter(([, s]) => s);
   return (
     <Section title="At a glance" bare>
