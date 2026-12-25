@@ -15,7 +15,8 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 | `src/explore/` | Looking at and changing data, bulk edit and delete, saved searches |
 | `src/servers/` | Saved connections, encrypted passwords, health, users and roles |
 | `src/update/` | Looking for a new version, downloading, checking and installing it. `supervise.js` runs the server and puts updates in place |
-| `scripts/` | `pack.js` packs the app for a release |
+| `src/news.json` | What's new in each version, newest first. MongoMan shows it, and it becomes the notes of the release on GitHub |
+| `scripts/` | `pack.js` packs the app for a release, `notes.js` writes its notes |
 | `src/shared/` | What the rest builds on: connecting, reading documents exactly, listing collections, saving files safely, the log |
 | `test/` | Tests, in the same groups as `src/`. `recovery.test.js` is about things going wrong halfway. `helpers/` starts throwaway databases, `demo.js` opens the app with sample data |
 | `ui/` | The source of the interface: `pages/`, `components/` and `lib/` |
@@ -57,9 +58,10 @@ MongoMan/
 ## Updates
 
 1. `update.js` asks GitHub for the newest release. It only accepts a `MongoMan-x.y.z.tar.gz` from this repository that has a SHA-256 fingerprint.
-2. After **Update now**, the file is downloaded, compared with the fingerprint, and unpacked in `.update/new`. It has to hold the right version and nothing outside the list in `install.js`.
-3. Once nothing is running, the server closes with exit code 75. `supervise.js`, which has been waiting behind it, moves the old parts to `.update/old` and the new ones into place.
-4. The new version has 60 seconds to show that it answers. If it doesn't, or the power goes, the old parts are moved back.
+2. The page offers it in a window, once for each version. `updates.json` in `data` remembers the version that was put off. What's new comes from the notes of the release, which are only ever shown as plain text.
+3. After **Update now**, the file is downloaded, compared with the fingerprint, and unpacked in `.update/new`. It has to hold the right version and nothing outside the list in `install.js`.
+4. Once nothing is running, the server closes with exit code 75. `supervise.js`, which has been waiting behind it, moves the old parts to `.update/old` and the new ones into place.
+5. The new version has 60 seconds to show that it answers. If it doesn't, or the power goes, the old parts are moved back.
 
 Keep this in mind when changing the app:
 
@@ -69,7 +71,7 @@ Keep this in mind when changing the app:
 
 - An update can't replace `MongoMan.exe`, Electron or `desktop/main.js`. If a new version of the server needs a newer one, raise `desktop` in `package.json` and `SHELL` in `desktop/main.js` together. Older Windows apps then ask for a full download. A higher `engines.node` does the same. Raise it for security updates of Electron too.
 
-To publish a version, change `version` in `package.json` and push a tag with the same number, such as `v1.2.0`. `.github/workflows/release.yml` does the rest.
+To publish a version, change `version` in `package.json`, write what's new in `src/news.json`, and push a tag with the same number, such as `v1.2.0`. `.github/workflows/release.yml` does the rest.
 
 ## Working on it
 

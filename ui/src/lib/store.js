@@ -15,7 +15,7 @@ export async function api(path, body) {
 
 const FRESH = { items: null, selected: new Set(), rename: {}, live: false, clash: 'skip', speed: 0, verifyAfter: 'full' };
 let state = {
-  loaded: false, closed: false, desktop: null, update: null, updateLater: null, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
+  loaded: false, closed: false, desktop: null, update: null, updateOpen: false, newsOpen: false, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
 };
 const listeners = new Set();
 export const get = () => state;
@@ -149,21 +149,26 @@ export async function loadUpdate() {
     gone = 0;
     if (before && next && next.id !== before.id) { window.location.reload(); return; }
     if (next && !before?.work !== !next.work) say(next.work ? 'The update has started' : next.error?.title ?? 'The update was cancelled');
-    set({ update: next });
+    set({ update: next, updateOpen: state.updateOpen && Boolean(next?.latest) }); // Nothing left to show, for example after a slow restart.
   } catch {
     if (before?.work) {
       gone ||= Date.now();
       if (Date.now() - gone < 120_000) set({ update: { ...before, work: { ...before.work, phase: 'restarting' } } });
-      else { set({ update: null }); showError({ title: 'MongoMan didn\'t come back', detail: 'It should have started again by now.', fix: state.desktop ? 'Close MongoMan and open it again. If that doesn\'t help, right-click its icon next to the clock and choose Show log.' : 'Look at its window for a message. If it\'s closed, start MongoMan again, then reload this page.' }); }
+      else { set({ update: null, updateOpen: false }); showError({ title: 'MongoMan didn\'t come back', detail: 'It should have started again by now.', fix: state.desktop ? 'Close MongoMan and open it again. If that doesn\'t help, right-click its icon next to the clock and choose Show log.' : 'Look at its window for a message. If it\'s closed, start MongoMan again, then reload this page.' }); }
     }
   }
-  updateTimer = setTimeout(loadUpdate, state.update?.work ? 700 : 60_000);
+  clearTimeout(updateTimer); // Another call may have been answered meanwhile.
+  const { update, updateOpen } = state;
+  const starting = update?.on && !update.checkedAt; // The first look at GitHub is a few seconds after the app starts.
+  updateTimer = setTimeout(loadUpdate, update?.work ? 700 : updateOpen ? 2000 : starting ? 5000 : 60_000);
 }
-/** Asks GitHub right away. The result is shown on the Settings page, where the update can be started. */
+/** Opens the window about the new version, and keeps what it says is running up to date. */
+export const openUpdate = () => { set({ updateOpen: true }); loadUpdate(); };
+/** Asks GitHub right away, and shows the new version if there is one. */
 export async function checkUpdate() {
   const update = await api('update/check', {});
   set({ update });
-  if (update.latest) go('settings'); else tell(`You have the newest version, ${update.version}`);
+  if (update.latest) openUpdate(); else tell(`You have the newest version, ${update.version}`);
 }
 export async function begin() {
   readRoute(true);

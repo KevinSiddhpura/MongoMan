@@ -22,6 +22,7 @@ import { Schedules } from './backup/schedule.js';
 import { Searches } from './explore/searches.js';
 import { Store } from './move/store.js';
 import { Watch } from './servers/watch.js';
+import { allNews } from './update/news.js';
 import { Updater } from './update/update.js';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
@@ -335,12 +336,14 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       store.remove(String(id));
       return {};
     },
+    'GET /api/news': () => allNews(),
     ...(updater ? {
       'GET /api/update': () => updater.view(),
       'POST /api/update/check': async () => { await updater.check(); return updater.view(); },
       'POST /api/update/start': () => { updater.start(); return updater.view(); },
       'POST /api/update/cancel': () => { updater.cancel(); return updater.view(); },
       'POST /api/update/turn': ({ on }) => { updater.turn(on); return updater.view(); },
+      'POST /api/update/later': () => { updater.later(); return updater.view(); },
       'POST /api/update/seen': () => { updater.seen(); return updater.view(); },
     } : { 'GET /api/update': () => null }),
     'GET /api/login': () => login?.view() ?? null,

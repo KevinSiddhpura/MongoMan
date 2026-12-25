@@ -8,6 +8,7 @@ import { replaceFile } from '../shared/list-file.js';
 import { amount } from '../shared/log.js';
 import { unpack } from './archive.js';
 import { clearResult, PARTS, places, readResult } from './install.js';
+import { fromNotes } from './news.js';
 
 /** Where new versions are published. */
 const REPO = 'KevinSiddhpura/MongoMan';
@@ -39,7 +40,8 @@ export class Updater {
   constructor({ root, dataDir, feed = FEED, files = FILES, restart = null, desktop = null, working = () => null, log = () => {} }) {
     Object.assign(this, { root, feed, files, restart, desktop, working, log, file: path.join(dataDir, 'updates.json') });
     this.version = readJson(path.join(root, 'package.json')).version;
-    this.on = readJson(this.file).check !== false;
+    const { check, later } = readJson(this.file);
+    Object.assign(this, { on: check !== false, put: later ?? null });
   }
 
   get developing() { return ['.git', 'ui/node_modules'].some((name) => fs.existsSync(path.join(this.root, name))); }
@@ -54,16 +56,22 @@ export class Updater {
 
   view() {
     const result = readResult(this.root);
+    const busy = this.working();
     return {
       id: this.id, version: this.version, on: this.on, checkedAt: this.#checkedAt, error: this.#error,
-      latest: this.#latest && { version: this.#latest.version, page: this.#latest.page },
+      latest: this.#latest && { version: this.#latest.version, page: this.#latest.page, news: this.#latest.news },
+      later: Boolean(this.#latest) && this.#latest.version === this.put, // Somebody chose to do this one later.
+      busy: busy === 'something small' ? null : busy, // What would have to finish first.
       canInstall: Boolean(this.restart) && !this.developing,
-      work: this.#work && { phase: this.#work.phase, percent: this.#work.percent, waitingFor: this.#work.phase === 'waiting' ? this.working() : null },
+      work: this.#work && { phase: this.#work.phase, percent: this.#work.percent, waitingFor: this.#work.phase === 'waiting' ? busy : null },
       result: result && { ok: result.ok === true, reason: result.reason ?? '' },
     };
   }
 
-  turn(on) { this.on = Boolean(on); replaceFile(this.file, JSON.stringify({ check: this.on })); }
+  turn(on) { this.on = Boolean(on); this.#write(); }
+  /** Keeps quiet about this version from now on. It can still be installed. */
+  later() { if (this.#latest) { this.put = this.#latest.version; this.#write(); } }
+  #write() { replaceFile(this.file, JSON.stringify({ check: this.on, later: this.put })); }
   seen() { clearResult(this.root); this.#error = null; }
 
   check() { this.#checking ??= this.#check().finally(() => { this.#checking = null; }); return this.#checking; }
@@ -78,7 +86,7 @@ export class Updater {
       const fingerprint = /^sha256:([0-9a-f]{64})$/i.exec(file?.digest ?? '')?.[1].toLowerCase();
       const fine = newer(version, this.version) && fingerprint && String(file.browser_download_url).startsWith(this.files);
       const before = this.#latest?.version;
-      this.#latest = fine ? { version, page: `${this.files}tag/${encodeURIComponent(found.tag_name)}`, url: file.browser_download_url, size: file.size, fingerprint } : null;
+      this.#latest = fine ? { version, page: `${this.files}tag/${encodeURIComponent(found.tag_name)}`, url: file.browser_download_url, size: file.size, fingerprint, news: fromNotes(found.body) } : null;
       this.#checkedAt = Date.now();
       if (fine && before !== version) this.log(`Version ${version} of MongoMan is ready to install`);
     } catch (err) { throw new Problem('MongoMan couldn\'t look for a new version', err.cause?.message ?? err.message, 'Check your internet connection, then try again.'); }
@@ -90,6 +98,7 @@ export class Updater {
     if (!this.#latest) throw new Problem('There is no new version');
     if (!this.restart || this.developing) throw new Problem('This copy can\'t update itself', 'It looks like a copy that somebody develops in, or it wasn\'t started with windows.cmd or linux.command.', 'Download the new version from GitHub.');
     this.seen();
+    this.later(); // Whoever starts it knows about it, so cancelling doesn't bring the offer back by itself.
     const work = { phase: 'downloading', percent: 0, abort: new AbortController() };
     this.#work = work;
     this.done = this.#run(work, this.#latest).catch((err) => {

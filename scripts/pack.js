@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pack } from '../src/update/archive.js';
 import { PARTS } from '../src/update/install.js';
+import { allNews } from '../src/update/news.js';
 
 const root = path.join(import.meta.dirname, '..');
 function* walk(name) {
@@ -16,6 +17,7 @@ function* walk(name) {
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const tag = process.env.GITHUB_REF_NAME;
 if (tag?.startsWith('v') && tag !== `v${version}`) { console.error(`The tag is ${tag}, but package.json says ${version}. They have to be the same.`); process.exit(1); }
+if (!allNews().some((n) => n.version === version)) { console.error(`Write what's new in version ${version} in src/news.json first.`); process.exit(1); }
 const missing = PARTS.filter((name) => !fs.existsSync(path.join(root, name)));
 if (missing.length) { console.error(`These are missing: ${missing.join(', ')}`); process.exit(1); }
 

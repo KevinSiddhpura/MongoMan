@@ -1,43 +1,113 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { api, checkUpdate, loadUpdate, opens, set, showError, tell, useApp } from '@/lib/store';
+import { AUTHOR } from '@/lib/author';
+import { api, checkUpdate, loadUpdate, opens, openUpdate, set, showError, tell, useApp } from '@/lib/store';
 import { Act, ErrorNote, Note, Row, Section } from '@/components/common/bits';
 import { Setting, SwitchSetting } from '@/components/common/setting';
 import { Meter } from '@/components/tasks/progress-tree';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const send = (name, body = {}) => async () => { set({ update: await api(`update/${name}`, body) }); loadUpdate(); };
-const Page = ({ href, children }) => <Button asChild size="sm" variant="outline"><a href={href} target="_blank" rel="noreferrer" aria-label={`${children}, ${opens()}`}>{children}<ArrowUpRight aria-hidden="true" /></a></Button>;
+const Page = ({ href, children, size }) => <Button asChild size={size} variant="outline"><a href={href} target="_blank" rel="noreferrer" aria-label={`${children}, ${opens()}`}>{children}<ArrowUpRight aria-hidden="true" /></a></Button>;
+const Releases = ({ size }) => <Page size={size} href={`${AUTHOR.project}/releases`}>All releases on GitHub</Page>;
+const News = ({ items }) => <ul className="grid list-disc gap-2 pl-5 marker:text-muted-foreground">{items.map((t) => <li key={t} className="wrap-anywhere">{t}</li>)}</ul>;
+const day = (date) => new Date(`${date}T12:00`).toLocaleDateString(undefined, { dateStyle: 'medium' });
 
-/** Offers the new version. A copy that can't update itself gets a link instead. */
-function Ready({ update: { latest, version, canInstall }, onLater }) {
+const PHASE = { downloading: 'Downloading', waiting: 'Waiting to install', restarting: 'Installing' };
+/** An update that's on its way, in the window and under the top bar. */
+function Progress({ update: { work, latest } }) {
+  const { desktop } = useApp();
+  const name = `${PHASE[work.phase]} version ${latest?.version ?? ''}`;
   return (
-    <Note title={`Version ${latest.version} is ready`} detail={canInstall ? `You have ${version}. MongoMan closes for a few seconds and comes back by itself. Your data and backups stay as they are, but you'll have to connect to your servers again.` : `You have ${version}. This copy can't update itself, because somebody develops in it or it wasn't started with windows.cmd or linux.command.`}>
-      <Row className="mt-2">{canInstall && <Act size="sm" busy="Starting…" onAct={send('start')} onError={showError}>Update now</Act>}<Page href={latest.page}>{canInstall ? 'What\'s new' : 'Get it on GitHub'}</Page>{onLater && <Button size="sm" variant="link" onClick={onLater}>Later</Button>}</Row>
+    <Note title={name} detail={{ downloading: 'You can go on working.', waiting: `It's downloaded and checked. It's installed as soon as ${work.waitingFor ?? 'everything'} is finished.`, restarting: 'MongoMan comes back by itself in a few seconds.' + (desktop ? '' : ' Leave its window open.') }[work.phase]}>
+      {work.phase === 'downloading' && work.percent != null && <Meter value={work.percent} label={name} className="mt-2 w-full max-w-md" />}
+      {work.phase !== 'restarting' && <Row className="mt-2"><Act size="sm" variant="outline" onAct={send('cancel')} onError={showError}>Cancel the update</Act></Row>}
     </Note>
   );
 }
 
-const PHASE = { downloading: 'Downloading', waiting: 'Waiting to install', restarting: 'Installing' };
-/** Under the top bar: an update that's on its way on every page, and one that's ready on the home screen. */
+/** Under the top bar on every page: an update that's on its way, and one that didn't work. */
 export function UpdateBar() {
-  const { update, updateLater, route, desktop } = useApp();
+  const { update } = useApp();
   if (!update) return null;
-  const { work, error, result, latest, version } = update;
-  let note = null;
-  if (work) {
-    const name = `${PHASE[work.phase]} version ${latest?.version ?? ''}`;
-    note = <Note title={name} detail={{ downloading: 'You can go on working.', waiting: `It's downloaded and checked. It's installed as soon as ${work.waitingFor ?? 'everything'} is finished.`, restarting: 'MongoMan comes back by itself in a few seconds.' + (desktop ? '' : ' Leave its window open.') }[work.phase]}>
-      {work.phase === 'downloading' && work.percent != null && <Meter value={work.percent} label={name} className="mt-2 w-full max-w-md" />}
-      {work.phase !== 'restarting' && <Row className="mt-2"><Act size="sm" variant="outline" onAct={send('cancel')} onError={showError}>Cancel the update</Act></Row>}
-    </Note>;
-  } else if (error || result) {
-    const close = <Row className="mt-2"><Act size="sm" variant="outline" onAct={send('seen')} onError={showError}>Close</Act></Row>;
-    note = error ? <Note kind="bad" title={error.title} detail={error.detail} fix={error.fix}>{close}</Note>
-      : result.ok ? <Note kind="good" title={`MongoMan is now version ${version}`} detail="Your saved connections, backups and settings are as they were.">{close}</Note>
-        : <Note kind="warn" title={`The update didn't work, so you still have version ${version}`} detail={`${result.reason} Nothing was lost.`}>{close}</Note>;
-  } else if (latest && route === 'home' && updateLater !== latest.version) note = <Ready update={update} onLater={() => set({ updateLater: latest.version })} />;
+  const { work, error, result, version } = update;
+  const close = <Row className="mt-2"><Act size="sm" variant="outline" onAct={send('seen')} onError={showError}>Close</Act></Row>;
+  const note = work ? <Progress update={update} />
+    : error ? <Note kind="bad" title={error.title} detail={error.detail} fix={error.fix}>{close}</Note>
+      : result && !result.ok && <Note kind="warn" title={`The update didn't work, so you still have version ${version}`} detail={`${result.reason} Nothing was lost.`}>{close}</Note>;
   return note && <div className="border-b px-10 py-6">{note}</div>;
+}
+
+/** Whether a window may open by itself now, without covering another one or catching what somebody types. */
+const undisturbed = () => !document.querySelector('[data-state=open]:is([role=dialog], [role=alertdialog], [role=menu], [role=listbox])') && !document.activeElement?.matches('input, textarea, select, [contenteditable]');
+
+/** What has to finish first, and when that is. */
+function Busy({ busy }) {
+  const { job } = useApp();
+  const live = busy === 'a move' && job?.status === 'syncing';
+  return <Note kind="warn" title={live ? 'A move is being kept in sync' : `Still running: ${busy}`} detail={live ? 'That goes on until you finish or pause the move. MongoMan waits for that, and only then updates.' : 'MongoMan lets it finish first, and then updates by itself.'} />;
+}
+
+/** Offers a new version, now or later. Opens by itself once for each version. */
+export function UpdateDialog() {
+  const { update, updateOpen, newsOpen } = useApp();
+  const [error, setError] = useState(null);
+  const { latest, later, work, version, canInstall, busy } = update ?? {};
+  const closed = useRef(null); // An answer from just before closing it must not open it again.
+  const offer = latest && !later && !work && !update.error && !update.result && closed.current !== latest.version;
+  // Asked again with every look at the update, so a window that was in the way only delays it.
+  useEffect(() => { if (offer && !updateOpen && !newsOpen && undisturbed()) openUpdate(); }, [update]);
+  useEffect(() => { if (updateOpen) setError(null); }, [updateOpen]);
+  const close = () => {
+    closed.current = latest?.version;
+    set({ updateOpen: false });
+    if (offer) send('later')().catch(showError);
+  };
+  return (
+    <Dialog open={Boolean(updateOpen && latest)} onOpenChange={(o) => { if (!o) close(); }}>
+      <DialogContent calm className="max-w-xl">
+        {latest && <>
+          <DialogHeader><DialogTitle>Version {latest.version} is ready</DialogTitle><DialogDescription>You have {version}. {canInstall ? 'MongoMan closes for a few seconds and comes back by itself. Your data and backups stay as they are, but you\'ll have to connect to your servers again.' : 'This copy can\'t update itself, because somebody develops in it or it wasn\'t started with windows.cmd or linux.command.'}</DialogDescription></DialogHeader>
+          {latest.news.length > 0 && <div className="grid gap-3"><h3 className="font-semibold">What's new</h3><News items={latest.news} /></div>}
+          {work ? <Progress update={update} /> : <><ErrorNote error={error ?? update.error} />{busy && canInstall && <Busy busy={busy} />}</>}
+          <Row className="justify-between">
+            <Row>{!work && (canInstall ? <Act busy="Starting…" onAct={send('start')} onError={setError}>{busy ? 'Update when it\'s finished' : 'Update now'}</Act> : <Page href={latest.page}>Get it on GitHub</Page>)}<Button variant="outline" onClick={close}>{work ? 'Hide this' : 'Later'}</Button></Row>
+            <Releases />
+          </Row>
+        </>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** What's new in this version and the ones before. Opens by itself once after an update. */
+export function NewsDialog() {
+  const { update, newsOpen, updateOpen } = useApp();
+  const [news, setNews] = useState(null);
+  const [error, setError] = useState(null);
+  const closed = useRef(false);
+  const updated = update?.result?.ok === true && !closed.current;
+  useEffect(() => { if (updated && !newsOpen && !updateOpen && undisturbed()) set({ newsOpen: true }); }, [update]);
+  useEffect(() => { if (newsOpen && !news) { setError(null); api('news').then(setNews, setError); } }, [newsOpen]);
+  const close = () => {
+    closed.current ||= updated;
+    set({ newsOpen: false });
+    if (updated) send('seen')().catch(showError);
+  };
+  const [now, ...before] = news ?? [];
+  return (
+    <Dialog open={newsOpen} onOpenChange={(o) => { if (!o) close(); }}>
+      <DialogContent calm className="max-w-xl">
+        <DialogHeader><DialogTitle>What's new in {update?.version ?? 'MongoMan'}</DialogTitle><DialogDescription>{updated ? 'MongoMan was updated. Your saved connections, backups and settings are as they were.' : now && `Released ${day(now.date)}`}</DialogDescription></DialogHeader>
+        <ErrorNote error={error} />
+        {now && <News items={now.items} />}
+        {before.length > 0 && <Accordion type="multiple" className="border-y">{before.map((n) => <AccordionItem key={n.version} value={n.version}><AccordionTrigger>Version {n.version}, {day(n.date)}</AccordionTrigger><AccordionContent><News items={n.items} /></AccordionContent></AccordionItem>)}</Accordion>}
+        <Row className="justify-between"><Button onClick={close}>Close</Button><Releases /></Row>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 /** On the Settings page: which version this is, and whether to look for new ones. */
@@ -49,9 +119,11 @@ export function Updates() {
   const look = async () => { setError(null); await checkUpdate(); };
   return (
     <Section title="Updates" meta={`Version ${version}`} className="gap-0 py-2">
-      {(error || (latest && !work)) && <div className="grid gap-3 py-5"><ErrorNote error={error} />{latest && !work && <Ready update={update} />}</div>}
+      {error && <div className="py-5"><ErrorNote error={error} /></div>}
+      {latest && !work && <Setting title={<p className="font-medium">Version {latest.version} is ready</p>} text="Nothing is installed until you say so."><Button size="sm" onClick={openUpdate}>See the update</Button></Setting>}
       <SwitchSetting title="Check for updates once a day" text="MongoMan asks GitHub which version is the newest. It sends nothing about you, your servers or your data, and installs nothing until you press Update now." checked={on} onChange={(v) => send('turn', { on: v })().catch(showError)} />
       <Setting title={<p className="font-medium">Look for a new version now</p>} text={checkedAt ? `Last checked ${new Date(checkedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not checked yet'}><Act variant="outline" size="sm" busy="Checking…" disabled={Boolean(work)} onAct={look} onError={setError}>Check for updates</Act></Setting>
+      <Setting title={<p className="font-medium">What changed in each version</p>}><Row><Button size="sm" variant="outline" onClick={() => set({ newsOpen: true })}>What's new</Button><Releases size="sm" /></Row></Setting>
     </Section>
   );
 }

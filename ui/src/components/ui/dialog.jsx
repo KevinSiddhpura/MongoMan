@@ -42,9 +42,10 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  calm = false,
   ...props
 }) {
-  const focus = useReturnFocus()
+  const focus = useReturnFocus(calm)
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
