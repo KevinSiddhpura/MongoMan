@@ -11,6 +11,8 @@ const url = `http://localhost:${port}`;
 const dataDir = process.env.MONGOMAN_DATA ?? DATA;
 /** Which Windows app this runs in, or null when it runs in a console and the browser. */
 const desktop = Number(process.env.MONGOMAN_DESKTOP) || null;
+/** The first Windows app that can show notifications itself. In an older one, the page does it while it's loaded. */
+const NOTIFIES = 2;
 delete process.env.ELECTRON_RUN_AS_NODE; // Only meant for this process, not for the programs it opens.
 
 function openBrowser() {
@@ -30,7 +32,7 @@ const shortcut = (file) => new Promise((done, fail) => {
   process.once('message', (m) => (m.shortcut ? done() : fail(new Error('Windows couldn\'t make the shortcut.'))));
   process.send({ shortcut: file });
 });
-const { server, shutdown } = createApp({ dataDir, log, onQuit: quit, updates: { root: ROOT, restart, desktop, ...feed }, login: desktop ? new AppLogin(process.execPath, shortcut) : new Login(ROOT), desktop: desktop && new Desktop(dataDir) });
+const { server, shutdown } = createApp({ dataDir, log, onQuit: quit, updates: { root: ROOT, restart, desktop, ...feed }, login: desktop ? new AppLogin(process.execPath, shortcut) : new Login(ROOT), desktop: desktop && new Desktop(dataDir), notify: desktop >= NOTIFIES ? (notice) => process.send({ notice }) : null });
 /** Whether the page and the app behind it really answer. A new version is only kept once they do. */
 async function works() {
   const [page, state] = await Promise.all([fetch(`http://127.0.0.1:${port}/`), fetch(`http://127.0.0.1:${port}/api/state`, { headers: { 'x-mongoman': '1' } })]);

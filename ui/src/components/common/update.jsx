@@ -130,7 +130,7 @@ export function Updates() {
 
 /** On the Settings page: starting together with the computer, and what closing the window does. */
 export function StartUp() {
-  const { desktop } = useApp();
+  const { desktop, notifies } = useApp();
   const [login, setLogin] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api('login').then(setLogin, () => {}); }, []);
@@ -142,6 +142,7 @@ export function StartUp() {
       {error && <div className="py-5"><ErrorNote error={error} /></div>}
       {login?.can && <SwitchSetting title="Start MongoMan when I sign in to this computer" checked={login.on} onChange={turn} text={<>{desktop ? 'It starts without a window, so automatic backups run on time. To see it, click its icon next to the clock.' : 'It starts without a window and without opening your browser, so automatic backups run on time. To see it, start MongoMan the usual way. To close it, use the power button at the top.'}{login.other && ' A MongoMan in another folder starts now. Turning this on starts this one instead.'}</>} />}
       {desktop && <SwitchSetting title="Keep running when I close the window" checked={desktop.tray} onChange={stay} text="MongoMan stays next to the clock, so moves, live sync and automatic backups go on. Click its icon to open it again. When this is off, closing the window quits MongoMan, and it only asks first if something is still running." />}
+      {desktop && !notifies && <Setting title={<p className="font-medium">Notifications before the window was opened</p>} text="This MongoMan.exe is an older one. It only tells you about a failed backup once you've opened the window. The full download from GitHub fixes that: quit MongoMan, then unzip it over this folder. Your data and backups stay."><Releases size="sm" /></Setting>}
     </Section>
   );
 }

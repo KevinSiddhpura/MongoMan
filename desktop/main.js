@@ -1,14 +1,15 @@
 // The Windows app: a window around the page, an icon next to the clock, and the server behind both.
 // This part and MongoMan.exe aren't replaced by updates. When it changes in a way the server relies on,
-// raise SHELL here and "desktop" in the main package.json together.
-import { app, BrowserWindow, dialog, Menu, screen, shell, Tray } from 'electron';
+// raise SHELL here and "desktop" in the main package.json together. When the server can also do without it,
+// raise only SHELL, so nobody has to download everything again. The server is told which one it runs in.
+import { app, BrowserWindow, dialog, Menu, Notification, screen, shell, Tray } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { supervise } from '../src/update/supervise.js';
 
-const SHELL = 1;
+const SHELL = 2; // 2 shows notifications itself, also when the window was never opened.
 /** The folder somebody unzipped, or this project while it's being worked on. */
 const HOME = app.isPackaged ? path.dirname(process.execPath) : process.env.MONGOMAN_HOME ?? path.join(import.meta.dirname, '..');
 const ROOT = app.isPackaged ? path.join(HOME, 'app') : path.join(import.meta.dirname, '..');
@@ -30,6 +31,7 @@ let wanted = !process.argv.includes(BACKGROUND); // Whether the window opens onc
 let again = false; // Somebody opened MongoMan while it was closing.
 let wake = []; // Waiting for an update to be over, one way or the other.
 let lines = null;
+const shown = new Set(); // Notifications on screen. Without this they'd be forgotten, and clicking one would do nothing.
 
 // ---------- small things to remember ----------
 const NOTES = path.join(DATA, 'window.json');
@@ -70,11 +72,21 @@ function start(port, env) {
   child.once('exit', () => { up = false; });
   // The server asks for the shortcut that starts MongoMan at sign-in, because only this process can make one.
   child.on('message', (m) => {
+    if (m?.notice) return announce(m.notice);
     if (!m?.shortcut) return;
     const made = shell.writeShortcutLink(m.shortcut, { target: process.execPath, args: BACKGROUND, cwd: HOME, icon: process.execPath, iconIndex: 0, description: 'Starts MongoMan without a window' });
     child.send({ shortcut: made });
   });
   return child;
+}
+/** Somebody who's looking at the window already sees it there. */
+function announce({ title, text }) {
+  if (!Notification.isSupported() || (win?.isVisible() && win.isFocused())) return;
+  const notice = new Notification({ title: String(title), body: String(text), icon: ICON });
+  const gone = () => shown.delete(notice);
+  notice.on('click', () => { gone(); open(); }).on('close', gone).on('failed', gone);
+  shown.add(notice);
+  notice.show();
 }
 /** The setting for closing the window, and what's running now. */
 async function status() {

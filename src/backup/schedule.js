@@ -38,9 +38,9 @@ export class Schedules {
   #stopped = false;
 
   /** `free` tells whether a backup may start now. `now` and `open` can be replaced in tests. */
-  constructor(dir, connections, { log = () => {}, free = () => true, now = Date.now, tick = 15_000, open = (uri) => connect(uri, { role: 'source' }) } = {}) {
+  constructor(dir, connections, { log = () => {}, notify = () => {}, free = () => true, now = Date.now, tick = 15_000, open = (uri) => connect(uri, { role: 'source' }) } = {}) {
     fs.mkdirSync(dir, { recursive: true });
-    Object.assign(this, { file: path.join(dir, 'schedules.json'), connections, log, free, now, open });
+    Object.assign(this, { file: path.join(dir, 'schedules.json'), connections, log, notify, free, now, open });
     this.list = readList(this.file);
     this.timer = setInterval(() => this.check(), tick);
     this.timer.unref();
@@ -154,6 +154,9 @@ export class Schedules {
     Object.assign(s, { last, next: again ? Math.min(this.now() + RETRY, nextRun(s, this.now())) : nextRun(s, this.now()) });
     this.#write();
     if (last.ok) await this.#tidy(s, run);
+    // Told once, after the last try. A laptop that was only offline for a moment needs no alarm.
+    if (!last.ok && !again) this.notify({ title: 'An automatic backup didn\'t work', text: `${what[0].toUpperCase()}${what.slice(1)}: ${last.problem.title}` });
+    else if (last.warning) this.notify({ title: 'A new backup couldn\'t be checked', text: `${what[0].toUpperCase()}${what.slice(1)}: older backups were kept.` });
   }
 
   /** Deletes the oldest ones, only if this schedule made them, and only once the newest is proven to be readable. */

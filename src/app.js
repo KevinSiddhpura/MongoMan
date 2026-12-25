@@ -22,6 +22,7 @@ import { Schedules } from './backup/schedule.js';
 import { Searches } from './explore/searches.js';
 import { Store } from './move/store.js';
 import { Watch } from './servers/watch.js';
+import { Notices } from './notices.js';
 import { allNews } from './update/news.js';
 import { Updater } from './update/update.js';
 
@@ -30,7 +31,8 @@ export const APP_NAME = 'mongoman';
 
 const WRITING = { restore: 'A restore', import: 'An import', edit: 'A change to many documents', delete: 'Deleting many documents' };
 
-export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null }) {
+export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null, notify = null }) {
+  const notices = new Notices(notify);
   const store = new Store(dataDir);
   const connections = new Connections(dataDir, keeper);
   const searches = new Searches(dataDir);
@@ -77,7 +79,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   }
 
   // Not while something is being restored or imported, because that would save half of it.
-  const schedules = new Schedules(dataDir, connections, { log, free: () => !task?.running });
+  const schedules = new Schedules(dataDir, connections, { log, free: () => !task?.running, notify: (n) => notices.add(n) });
 
   let asked = 0; // Requests that are being answered right now, because one may be changing something.
   let leaving = false;
@@ -188,7 +190,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       log(`Changes turned ${on ? 'on' : 'off'} for ${shown(link)}`);
       return {};
     },
-    'GET /api/state': () => ({ app: APP_NAME, source: publicInfo(links.source), target: publicInfo(links.target), job: job?.view() ?? null, unlocked, task: task ? { side: task.side, ...task.view() } : null, folders: { export: defaultFolder(), backup: backupFolder() } }),
+    'GET /api/state': () => ({ app: APP_NAME, source: publicInfo(links.source), target: publicInfo(links.target), job: job?.view() ?? null, unlocked, task: task ? { side: task.side, ...task.view() } : null, folders: { export: defaultFolder(), backup: backupFolder() }, notices: notices.view() }),
     'POST /api/connect': async (body) => {
       const { side, direct, saved, save } = body;
       let { remember } = body;

@@ -15,7 +15,7 @@ export async function api(path, body) {
 
 const FRESH = { items: null, selected: new Set(), rename: {}, live: false, clash: 'skip', speed: 0, verifyAfter: 'full' };
 let state = {
-  loaded: false, closed: false, desktop: null, update: null, updateOpen: false, newsOpen: false, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
+  loaded: false, closed: false, desktop: null, notifies: false, update: null, updateOpen: false, newsOpen: false, route: 'home', step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
 };
 const listeners = new Set();
 export const get = () => state;
@@ -95,13 +95,25 @@ let polling = false;
 let lost = false;
 let samples = [];
 let spoken = 0;
+let heard = null; // The news that was already there when the page opened, or was shown since.
+function notify(title, body) {
+  if (window.Notification?.permission !== 'granted' || !document.hidden) return;
+  // The Windows app opens its hidden window when the page asks for itself.
+  new Notification(title, { body }).onclick = () => (state.desktop ? window.open('/') : window.focus());
+}
 function finishedNews(title, good) {
   say(title);
   chime(good);
-  if (window.Notification?.permission === 'granted' && document.hidden) {
-    // The Windows app opens its hidden window when the page asks for itself.
-    new Notification('MongoMan', { body: title }).onclick = () => (state.desktop ? window.open('/') : window.focus());
+  notify('MongoMan', title);
+}
+/** What happened without anybody pressing a button, such as an automatic backup that didn't work. */
+function hearNotices({ native, list }) {
+  for (const n of heard ? list.filter((x) => !heard.has(x.id)) : []) {
+    tell(n.text ? `${n.title}. ${n.text}` : n.title);
+    chime(!n.bad);
+    if (!native) notify(n.title, n.text);
   }
+  heard = new Set(list.map((n) => n.id));
 }
 function speakProgress(name, percent) {
   const every = Number(current().announce);
@@ -127,7 +139,8 @@ export async function poll() {
       speakProgress('Copying', jobProgress(job).percent);
     } else samples = [];
     if (job?.verify?.status === 'running') speakProgress('Comparing', verifyPercent(job.verify));
-    set({ source: next.source, target: next.target, job, task, unlocked: next.unlocked, folders: next.folders, rate });
+    set({ source: next.source, target: next.target, job, task, unlocked: next.unlocked, folders: next.folders, notifies: next.notices.native, rate });
+    hearNotices(next.notices);
     if (job && oldJob?.id === job.id && oldJob.status !== job.status) {
       if (['copied', 'failed', 'syncing'].includes(job.status)) finishedNews(TITLES[job.status], job.status !== 'failed');
       else say(TITLES[job.status]);
@@ -177,6 +190,7 @@ export async function begin() {
   const { job } = state;
   set({ loaded: true, ...(job ? { step: job.status === 'copied' ? 'verify' : 'copy' } : {}) });
   setInterval(() => { if (!state.closed && (state.job || state.task?.status === 'running')) poll(); }, 1000);
+  setInterval(() => { if (!state.closed) poll(); }, 15_000); // For news nobody is waiting for.
 }
 
 // ---------- actions ----------

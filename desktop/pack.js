@@ -15,7 +15,7 @@ const electron = read(path.join(import.meta.dirname, 'node_modules', 'electron',
 const stop = (text) => { console.error(text); process.exit(1); };
 const shell = Number(/^const SHELL = (\d+);$/m.exec(fs.readFileSync(path.join(import.meta.dirname, 'main.js'), 'utf8'))?.[1]);
 if (process.platform !== 'win32') stop('The Windows app can only be packed on Windows.');
-if (shell !== desktop) stop(`desktop/main.js is number ${shell}, but package.json asks for ${desktop}. They have to be the same.`);
+if (!(shell >= desktop)) stop(`desktop/main.js is number ${shell}, but package.json asks for ${desktop}. It can't ask for a newer one than this.`);
 
 const out = path.resolve(process.argv[2] ?? path.join(root, 'release'));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'mongoman-pack-'));

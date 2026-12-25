@@ -42,6 +42,7 @@ test('it needs no Node.js, keeps its things next to MongoMan.exe, and closes com
   t.diagnostic(`It answered after ${app.took} ms`);
   assert.deepEqual(await app.call('desktop'), { tray: true, busy: null });
   assert.equal((await app.call('state')).folders.backup, path.join(home, 'backups'));
+  assert.equal((await app.call('state')).notices.native, true, 'it shows notifications without a page');
   assert.equal((await app.call('update')).canInstall, true);
   assert.equal((await app.call('login', { on: true })).on, true);
   assert.deepEqual(fs.readdirSync(path.join(app.env.APPDATA, 'Microsoft/Windows/Start Menu/Programs/Startup')), ['MongoMan.lnk']);

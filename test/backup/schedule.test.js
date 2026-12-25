@@ -105,7 +105,8 @@ test('a missed backup runs once after opening again, and pausing stops it', asyn
 test('a failure is tried three times, never deletes anything, and shows no password', async () => {
   const folder = tempDir();
   let broken = false;
-  const { s, clock } = setup({ connections: { ...saved, open: async () => (broken ? 'mongodb://me:hunter2@127.0.0.1:1/' : uri) } });
+  const told = [];
+  const { s, clock } = setup({ notify: (n) => told.push(n), connections: { ...saved, open: async () => (broken ? 'mongodb://me:hunter2@127.0.0.1:1/' : uri) } });
   s.save(daily(folder, { keep: 1 }));
   clock.now = at(2026, 0, 6, 2); await s.check();
   broken = true;
@@ -113,7 +114,12 @@ test('a failure is tried three times, never deletes anything, and shows no passw
   clock.now = at(2026, 0, 7, 2); await s.check();
   assert.equal(s.view()[0].next, clock.now + 600_000);
   clock.now += 600_000; await s.check();
+  assert.deepEqual(told, [], 'it may still work out by itself');
   clock.now += 600_000; await s.check();
+  assert.equal(told.length, 1);
+  assert.equal(told[0].title, 'An automatic backup didn\'t work');
+  assert.match(told[0].text, /^All databases on Shop: /);
+  assert.doesNotMatch(JSON.stringify(told), /hunter2/);
   const [v] = s.view();
   assert.equal(v.next, at(2026, 0, 8, 2));
   assert.equal(v.last.ok, false);
