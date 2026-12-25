@@ -12,6 +12,7 @@
       "Better: save everything a search or an aggregation finds to a file.",
       "Better: restore only the collections you pick, and check at any time whether a backup is still whole.",
       "Better: edit, duplicate and delete documents from the table, too.",
+      "Fixed: editing and deleting single documents now works on MongoDB 4.4 too.",
       "Fixed: if an automatic backup doesn't work, you now hear about it, also when the window is closed. If MongoMan starts without a window, you need a fresh download of the Windows app for that."
     ]
   },

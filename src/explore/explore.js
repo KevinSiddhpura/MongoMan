@@ -262,13 +262,15 @@ export const insert = (link, q) => plainly(async () => {
 });
 
 const CHANGED = () => new Problem('Someone else changed this document', 'Your change wasn\'t saved, so theirs isn\'t lost.', 'Refresh to see the new version, then make your change again.');
+/** Finds a document only while it's still exactly this. "Not different" instead of "equal", because MongoDB 4.4 fails on $eq with $$ROOT. */
+const exactly = (_id, doc) => ({ _id, $expr: { $not: [{ $ne: ['$$ROOT', { $literal: doc }] }] } });
 async function current(link, q) {
   const _id = unpackId(q.id);
   const [raw] = await at(link, q).find({ _id }, { raw: true, limit: 1, maxTimeMS: LONG }).toArray();
   if (!raw) throw new Problem('That document is gone', 'Someone deleted it.', 'Refresh the list.');
   if (version(bytes(raw)) !== q.version) throw CHANGED();
   // Checked again by the server in the same step as the change, so nothing can slip in between.
-  return { _id, raw: bytes(raw), same: { _id, $expr: { $eq: ['$$ROOT', { $literal: decode(bytes(raw)).doc }] } } };
+  return { _id, raw: bytes(raw), same: exactly(_id, decode(bytes(raw)).doc) };
 }
 /** `keep` gets the document from before and after, so the change can be undone. */
 export const replace = (link, q, keep = () => {}) => plainly(async () => {
@@ -307,7 +309,7 @@ export async function putBack(link, { db, name }, { before, after }) {
   const changed = () => new Problem('This document was changed again', 'Undoing would lose that newer change, so nothing was done.', 'Edit the document yourself instead.');
   const [raw] = await at(link, { db, name }).find({ _id }, { raw: true, limit: 1, maxTimeMS: LONG }).toArray();
   if (!raw || Buffer.compare(bytes(raw), after) !== 0) throw changed();
-  const res = await run({ update: name, updates: [{ q: { _id, $expr: { $eq: ['$$ROOT', { $literal: decode(after).doc }] } }, u: doc }] });
+  const res = await run({ update: name, updates: [{ q: exactly(_id, decode(after).doc), u: doc }] });
   refuse(res);
   if (!res.n) throw changed();
 }
