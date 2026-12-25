@@ -7,6 +7,7 @@ import { Act, ErrorNote, Field, Intro, Row, Section, useWide } from '@/component
 import { blank, Documents } from '@/components/explore/documents';
 import { Aggregation, Fields, freshSteps, Indexes } from '@/components/explore/tabs';
 import { Overview } from '@/components/explore/overview';
+import { Split } from '@/components/common/split';
 import { Segments, ServerPicker } from '@/components/connections/server';
 import { Switcher } from '@/components/connections/switcher';
 import { Waiting } from '@/components/common/pixels';
@@ -138,7 +139,8 @@ export function Explore() {
   const inDb = items?.filter((i) => i.db === db) ?? [];
   const gone = () => { pick(null); reload(); };
   const both = app.source && app.target;
-  const tree = items && <Tree key={connection} items={items} at={at} move={move} />;
+  const page = items && (item ? <Collection key={`${connection} ${picked}`} connection={connection} side={side} item={item} unlocked={unlocked} onGone={gone} onMany={reload} />
+    : <Overview items={items} info={info} db={db} action={unlocked && db && <Delete key={db} kind="database" name={db} path="explore/database/remove" body={{ side, db }} onDone={gone}>{`Everything in it is deleted from ${info.label}: ${plural(inDb.length, 'collection')} and ${plural(sum(inDb, (i) => i.count), 'document')}.`}</Delete>} onDb={(db) => move({ db, ...(db ? { open: new Set(at.open).add(db) } : {}) })} onPick={pick} />);
   return (
     <>
       <h1 className="sr-only">Explore your data</h1>
@@ -156,14 +158,8 @@ export function Explore() {
       </div>
       {error && <div className="p-5"><ErrorNote error={error} /></div>}
       {!items && !error && <Waiting className="min-h-[calc(100vh-8rem)] content-center px-5">Looking at your databases…</Waiting>}
-      {items && <div className={cn('bg-background', wide && 'grid grid-cols-[19rem_minmax(0,1fr)]')}>
-        {wide ? <div className="border-r"><div className="sticky top-12 max-h-[calc(100vh-3rem)] overflow-y-auto p-4">{tree}</div></div>
-          : items.length > 0 && <div className="grid gap-2 border-b px-5 py-4"><label htmlFor={`${lock}-c`} className="font-medium">Collection</label><NativeSelect id={`${lock}-c`} value={item ? picked : ''} onChange={(e) => pick(e.target.value || null)}><NativeSelectOption value="">Overview</NativeSelectOption>{items.map((i) => <NativeSelectOption key={ns(i)} value={ns(i)}>{ns(i)}</NativeSelectOption>)}</NativeSelect></div>}
-        <div className={wide ? 'min-h-[calc(100vh-7rem)] min-w-0' : 'min-w-0'}>
-          {item ? <Collection key={`${connection} ${picked}`} connection={connection} side={side} item={item} unlocked={unlocked} onGone={gone} onMany={reload} />
-            : <Overview items={items} info={info} db={db} action={unlocked && db && <Delete key={db} kind="database" name={db} path="explore/database/remove" body={{ side, db }} onDone={gone}>{`Everything in it is deleted from ${info.label}: ${plural(inDb.length, 'collection')} and ${plural(sum(inDb, (i) => i.count), 'document')}.`}</Delete>} onDb={(db) => move({ db, ...(db ? { open: new Set(at.open).add(db) } : {}) })} onPick={pick} />}
-        </div>
-      </div>}
+      {items && <Split wide={wide} label="Width of the list" list={<Tree key={connection} items={items} at={at} move={move} />}
+        narrow={items.length > 0 && <div className="grid gap-2 border-b px-5 py-4"><label htmlFor={`${lock}-c`} className="font-medium">Collection</label><NativeSelect id={`${lock}-c`} value={item ? picked : ''} onChange={(e) => pick(e.target.value || null)}><NativeSelectOption value="">Overview</NativeSelectOption>{items.map((i) => <NativeSelectOption key={ns(i)} value={ns(i)}>{ns(i)}</NativeSelectOption>)}</NativeSelect></div>}>{page}</Split>}
     </>
   );
 }
