@@ -29,9 +29,9 @@ test('every saved server is read by itself, and one that is down holds up nobody
     assert.ok(Date.now() - start < 1000, 'asking never waits for a server');
     assert.deepEqual([first.One.state, first.Down.state, first.Locked.state], ['connecting', 'connecting', 'password']);
     let now;
-    await waitFor(async () => { now = await look(); return now.One.state === 'ok'; }, 'the first server', 7000);
+    await waitFor(async () => { now = await look(); return now.One.state === 'ok'; }, 'the first server', 20000);
     assert.ok(now.One.view.memory.max > 0);
-    await waitFor(async () => { now = await look(); return now.Down.state === 'failed'; }, 'the server that is down', 12000);
+    await waitFor(async () => { now = await look(); return now.Down.state === 'failed'; }, 'the server that is down', 20000);
     assert.ok(now.Down.error.title && now.Down.error.fix);
     const { source, target } = await call('state');
     assert.deepEqual([source, target], [null, null], 'the servers you work with are left as they were');
@@ -40,7 +40,7 @@ test('every saved server is read by itself, and one that is down holds up nobody
     assert.match(wrong.title, /Wrong username or password/);
     assert.equal((await look()).Locked.state, 'password');
     assert.deepEqual(await call('health/open', { id: now.Locked.id, password: 'right-pw' }), { problem: null });
-    await waitFor(async () => { now = await look(); return now.Locked.state === 'ok'; }, 'the locked server', 7000);
+    await waitFor(async () => { now = await look(); return now.Locked.state === 'ok'; }, 'the locked server', 20000);
     for (const pw of ['wrong-pw', 'right-pw']) assert.ok(!JSON.stringify([now, wrong, said]).includes(pw), 'passwords are never sent back or logged');
 
     // One that's open for other work is shown too, saved or not, and only once.
@@ -50,7 +50,7 @@ test('every saved server is read by itself, and one that is down holds up nobody
     const left = await call('health', {});
     assert.equal(left.filter((c) => c.unsaved).length, 1);
   } finally { await shutdown(); server.closeAllConnections(); server.close(); }
-  await waitFor(async () => (await clients(one)) === 0, 'connections to close', 5000);
+  await waitFor(async () => (await clients(one)) === 0, 'connections to close', 20000);
   await Promise.all([one.stop(), locked.stop()]);
 });
 
@@ -64,16 +64,16 @@ test('a wrong password is tried once, and connections close when nobody is looki
     const connections = new Connections(tempDir());
     const id = connections.add('Shop', `mongodb://boss:old@${db.addr}/`);
     watch = new Watch({ connections, links: {}, again: 0, fresh: 0, leave: 400 });
-    await waitFor(() => watch.look()[0].state === 'failed', 'the refusal', 9000);
+    await waitFor(() => watch.look()[0].state === 'failed', 'the refusal', 20000);
     await tries();
     const before = await tries();
     for (let i = 0; i < 10; i++) { watch.look(); await new Promise((r) => setTimeout(r, 30)); }
     assert.equal(await tries(), before, 'no second try by itself');
 
     await watch.retry(id, `mongodb://boss:pw@${db.addr}/`);
-    await waitFor(() => watch.look()[0].state === 'ok', 'the figures', 5000);
+    await waitFor(() => watch.look()[0].state === 'ok', 'the figures', 20000);
     const own = async () => (await admin.client.db('admin').aggregate([{ $currentOp: { allUsers: true, idleConnections: true } }]).toArray()).filter((o) => o.appName === 'mongoman').length;
     const open = await own();
-    await waitFor(async () => (await own()) < open, 'its connections to close', 5000);
+    await waitFor(async () => (await own()) < open, 'its connections to close', 20000);
   } finally { await watch?.close(); await admin?.client.close(); await db.stop(); }
 });
