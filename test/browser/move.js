@@ -11,6 +11,8 @@ async function prepare(page) {
   await button(page, 'Next: check both servers').click();
   await button(page, 'Next: choose what to copy').click();
 }
+/** How high up something is in the part of each server. */
+const heights = (page, find) => Promise.all(['Copy from', 'Copy to'].map(async (name) => (await find(part(page, name)).boundingBox()).y));
 const both = (page) => page.getByRole('heading', { name: 'Both sides match', level: 1 }).waitFor();
 
 inBrowser('a database is moved under another name, and compared', async (page) => {
@@ -55,4 +57,15 @@ inBrowser('a collection on the target is only replaced after typing "replace"', 
   await start.click();
   await both(page);
   assert.deepEqual(await dst.client.db('shop').collection('orders').find().sort({ _id: 1 }).toArray(), orders);
+});
+
+inBrowser('both servers line up when only one of them is saved', async (page) => {
+  await visit(page, 'move');
+  await connectTo(page, button(part(page, 'Copy from'), 'New connection'), rs);
+  await connectTo(page, button(part(page, 'Copy to'), 'New connection'), dst, 'New server');
+  await part(page, 'Copy from').getByText('Not saved', { exact: true }).waitFor();
+  for (const find of [(side) => side.getByText('Connected', { exact: true }), (side) => button(side, 'Use a different server')]) {
+    const [from, to] = await heights(page, find);
+    assert.equal(from, to);
+  }
 });
