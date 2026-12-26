@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
 import { connect } from '../../src/shared/connection.js';
 import { health, isWork, judge } from '../../src/servers/health.js';
-import { startMongod, waitFor } from '../helpers/harness.js';
+import { freePort, startMongod, waitFor } from '../helpers/harness.js';
 
 const GB = 1024 ** 3;
 const status = (more = {}) => ({ host: 'a:1', pid: 1, uptimeMillis: 5000, connections: { current: 10, available: 90, active: 2 }, globalLock: { currentQueue: { total: 0 } },
@@ -96,12 +96,19 @@ test('a sharded cluster says what it can', async (t) => {
   const exe = process.env.MONGOS ?? (process.platform === 'win32' ? path.join('C:/Program Files/MongoDB/Server', '9.0', 'bin', 'mongos.exe') : 'mongos');
   if (spawnSync(exe, ['--version'], { windowsHide: true }).error) return t.skip('This needs mongos. Set MONGOS to its full path.');
   const [config, shard] = await Promise.all([startMongod({ replSet: 'cfg', args: ['--configsvr'] }), startMongod({ replSet: 'sh1', args: ['--shardsvr'] })]);
-  const port = config.port > 60000 ? config.port - 7 : config.port + 7;
-  const router = spawn(exe, ['--configdb', `cfg/${config.addr}`, '--port', String(port), '--bind_ip', '127.0.0.1'], { windowsHide: true, stdio: 'ignore' });
-  let l;
+  let router, port, gone, admin, l;
   try {
-    const admin = new MongoClient(`mongodb://127.0.0.1:${port}/`, { serverSelectionTimeoutMS: 30000 });
-    await admin.connect();
+    // Another test can take the port first, and then the router stops at once.
+    for (let tries = 1; !admin; tries++) {
+      port = await freePort();
+      router = spawn(exe, ['--configdb', `cfg/${config.addr}`, '--port', String(port), '--bind_ip', '127.0.0.1'], { windowsHide: true, stdio: 'ignore' });
+      gone = new Promise((r) => router.once('exit', r));
+      const client = new MongoClient(`mongodb://127.0.0.1:${port}/`, { serverSelectionTimeoutMS: 30000 });
+      const stopped = await Promise.race([client.connect().then(() => null), gone.then((code) => ({ code }))]);
+      if (!stopped) { admin = client; break; }
+      await client.close();
+      if (tries === 3) throw new Error(`mongos did not start: it stopped with code ${stopped.code}`);
+    }
     await admin.db('admin').command({ addShard: `sh1/${shard.addr}` });
     await admin.db('shop').collection('orders').insertOne({ a: 1 });
     await admin.close();
@@ -113,7 +120,8 @@ test('a sharded cluster says what it can', async (t) => {
     assert.ok(view.slow.ops, JSON.stringify(view.slow));
   } finally {
     await l?.client.close();
-    const gone = new Promise((r) => router.once('exit', r)); router.kill(); await gone;
+    await admin?.close();
+    if (router) { router.kill(); await gone; }
     await Promise.all([config.stop(), shard.stop()]);
   }
 });
