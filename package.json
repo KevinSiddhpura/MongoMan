@@ -9,6 +9,7 @@
     "start": "node src/start.js",
     "demo": "node test/demo.js",
     "test": "node --test --test-concurrency=4 --test-timeout=90000 \"test/**/*.test.js\"",
+    "test:browser": "node --test --test-concurrency=2 --test-timeout=120000 \"test/browser/*.js\"",
     "pack": "node scripts/pack.js",
     "desktop": "npm --prefix desktop exec -- electron desktop/main.js",
     "desktop:install": "npm --prefix desktop ci",
@@ -24,5 +25,8 @@
   "dependencies": {
     "mongodb": "^8.0.0",
     "mongodb-connection-string-url": "^8.0.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
   }
 }

@@ -18,7 +18,7 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 | `src/news.json` | What's new in each version, newest first. MongoMan shows it, and it becomes the notes of the release on GitHub |
 | `scripts/` | `pack.js` packs the app for a release, `notes.js` writes its notes |
 | `src/shared/` | What the rest builds on: connecting, reading documents exactly, listing collections, saving files safely, the log |
-| `test/` | Tests, in the same groups as `src/`. `recovery.test.js` is about things going wrong halfway. `helpers/` starts throwaway databases, `demo.js` opens the app with sample data |
+| `test/` | Tests, in the same groups as `src/`. `recovery.test.js` is about things going wrong halfway. `browser/` uses the interface in a real browser, `helpers/` starts throwaway databases, `demo.js` opens the app with sample data |
 | `ui/` | The source of the interface: `pages/`, `components/` and `lib/` |
 | `public/` | The built interface. Made by `npm run ui:build`, so don't edit it by hand |
 | `site/` | The landing page. Plain HTML, CSS and one small script, so there's nothing to build. It isn't part of the app or its updates |
@@ -83,6 +83,8 @@ To publish a version, change `version` in `package.json`, write what's new in `s
 ```
 npm ci              # once
 npm test            # needs MongoDB installed, uses throwaway databases only
+npx playwright-core install chromium  # once, only for the browser tests
+npm run test:browser  # uses the built interface in a browser, so build it first
 npm run demo        # opens the app with sample data
 npm run ui:install  # once, only to change the interface
 npm run ui:build    # after changing ui/
