@@ -6,7 +6,8 @@
       "Better: before you finish a move with live sync, MongoMan looks for collections and indexes that were added on the source and aren't on the target. It lists them, and you can go back or finish without them.",
       "Better: Verify lists collections you left out of a move on purpose apart from the ones that are missing.",
       "Fixed: Verify said both sides match, even if the source got a new collection during the move. It now counts as a difference, in the reports too.",
-      "Fixed: live sync from a free Atlas cluster stopped as soon as it started."
+      "Fixed: live sync from a free Atlas cluster stopped as soon as it started.",
+      "Fixed: the two servers on Move and on Users and roles line up when only one of them is saved."
     ]
   },
   {
