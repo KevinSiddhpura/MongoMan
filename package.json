@@ -1,6 +1,6 @@
 {
   "name": "mongoman",
-  "version": "1.3.6",
+  "version": "1.3.7",
   "private": true,
   "license": "MIT",
   "description": "Explore, move, compare, back up, restore, import and export MongoDB databases, without the command line.",
