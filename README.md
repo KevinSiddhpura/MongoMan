@@ -42,7 +42,7 @@ It works with MongoDB 4.4 to 9.0: on your own computer, on a hosted server, or i
 
 MongoMan is made for laptops and desktops with 64-bit Windows 10 or 11.
 
-1. **Download it.** On the [releases page](https://github.com/siddhpurakevin/MongoMan/releases/latest), choose the file that ends in `-windows.zip`. It's about 150 MB, and 320 MB once it's unzipped.
+1. **Download it.** On the [releases page](https://github.com/KevinSiddhpura/MongoMan/releases/latest), choose the file that ends in `-windows.zip`. It's about 150 MB, and 320 MB once it's unzipped.
 2. **Unzip it.** Right-click the file and choose **Extract All**. Put the `MongoMan` folder somewhere you may save files, such as Documents, and not in Program Files.
 3. **Open `MongoMan.exe`** in that folder. If Windows shows a warning, choose **More info**, then **Run anyway**. It appears because the app isn't signed with a paid certificate.
 
@@ -274,7 +274,7 @@ Backups are only encrypted if you lock them with a password, and exports never a
 
 ## Report a problem or suggest something
 
-Found a problem, want a new feature, or think an existing one should work differently? [Open an issue on GitHub](https://github.com/siddhpurakevin/MongoMan/issues/new/choose). You need a free GitHub account.
+Found a problem, want a new feature, or think an existing one should work differently? [Open an issue on GitHub](https://github.com/KevinSiddhpura/MongoMan/issues/new/choose). You need a free GitHub account.
 
 - **For a problem,** say what you did, what you expected and what happened instead. Add your MongoDB version, the MongoMan version from the bottom of the page, and a screenshot if you can. Lines from **Show log** help too, but take out server names and addresses first.
 - **For a new feature or a change,** say what you're trying to get done and how you'd like it to work.
@@ -318,7 +318,7 @@ To publish a new version, run `npm version 1.3.0 --no-git-tag-version` with the 
 
 ## Made by
 
-[Kevin Siddhpura](https://github.com/siddhpurakevin/)
+[Kevin Siddhpura](https://github.com/KevinSiddhpura/)
 
 ## License
 

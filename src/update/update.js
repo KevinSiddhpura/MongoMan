@@ -11,7 +11,7 @@ import { clearResult, PARTS, places, readResult } from './install.js';
 import { fromNotes } from './news.js';
 
 /** Where new versions are published. */
-const REPO = 'siddhpurakevin/MongoMan';
+const REPO = 'KevinSiddhpura/MongoMan';
 const FEED = `https://api.github.com/repos/${REPO}/releases/latest`;
 const FILES = `https://github.com/${REPO}/releases/`;
 const DAY = 24 * 60 * 60 * 1000;
