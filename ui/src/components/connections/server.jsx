@@ -126,10 +126,11 @@ export function ServerCard({ side, n }) {
   const info = useApp()[side];
   const saved = useIdle();
   const source = side === 'source';
+  // There's always a line under the name, so what's below it is at the same height for both servers.
   return (
     <Section n={n} side={side} title={source ? 'Copy from' : 'Copy to'} meta={source ? 'Only read' : 'Receives the copy'}>
       {info ? <>
-        <div><h3 className="display text-2xl break-words">{info.label}</h3>{info.label !== info.address && <p className="break-all text-muted-foreground">{info.address}</p>}</div>
+        <div><h3 className="display text-2xl break-words">{info.label}</h3><p className="break-all text-muted-foreground">{info.label !== info.address ? info.address : info.saved ? 'Saved connection' : 'Not saved'}</p></div>
         <Note kind="good" title="Connected" detail={`${describe(info)}.`}>{info.direct && <p>Connected directly to this one member. If another member takes over, you'll need to reconnect.</p>}</Note>
         <Row className="gap-x-6"><Disconnect side={side} stay variant="outline">Use a different server</Disconnect><SaveConnection side={side} /></Row>
       </> : <><p className="text-muted-foreground">{source ? 'The server that has your data now. It\'s only ever read, never changed.' : 'The server that will receive the copy.'}</p>{saved.length > 0 && <SavedList list={saved} side={side} />}<div><AddConnection side={side} variant={saved.length ? 'outline' : 'default'} /></div></>}
