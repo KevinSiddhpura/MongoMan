@@ -62,8 +62,9 @@ export class Sync {
       const { db, name } = this.items[this.index.get(ns)];
       byDb.set(db, [...(byDb.get(db) ?? []), name]);
     }
-    const or = [{ operationType: 'invalidate' }, { operationType: 'dropDatabase', 'ns.db': { $in: [...byDb.keys()] } }];
-    for (const [db, names] of byDb) or.push({ 'ns.db': db, 'ns.coll': { $in: names } }, { 'to.db': db, 'to.coll': { $in: names } });
+    const or = [{ operationType: 'invalidate' }];
+    // Every database gets its own filter, because free Atlas clusters refuse $in on database names.
+    for (const [db, names] of byDb) or.push({ operationType: 'dropDatabase', 'ns.db': db }, { 'ns.db': db, 'ns.coll': { $in: names } }, { 'to.db': db, 'to.coll': { $in: names } });
     return { dbs: [...byDb.keys()], stages: [{ $match: { $or: or } }, { $project: { operationType: 1, ns: 1, to: 1, 'documentKey._id': 1, clusterTime: 1 } }] };
   }
 

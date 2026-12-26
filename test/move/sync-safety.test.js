@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { MongoClient } from 'mongodb';
 import { inventory } from '../../src/shared/inventory.js';
 import { Job } from '../../src/move/job.js';
+import { Sync } from '../../src/move/sync.js';
 import { dst, finished, link, make, open, rs, store, syncing, verified } from '../helpers/setup.js';
 
 test('dropping the source collection during live sync stops the job and leaves the target alone', async () => {
@@ -13,6 +14,23 @@ test('dropping the source collection during live sync stops the job and leaves t
   await finished(job, 'failed');
   assert.match(job.state.error.title, /dropped or renamed/);
   assert.equal(await dst.client.db('d').collection('c').countDocuments(), 2);
+});
+
+test('dropping one of several databases during live sync stops the job', async () => {
+  for (const db of ['one', 'two']) await rs.client.db(db).collection('c').insertOne({ a: 1 });
+  const job = (await make(rs, { live: true })).start();
+  await syncing(job);
+  await rs.client.db('two').dropDatabase();
+  await finished(job, 'failed');
+  assert.match(job.state.error.title, /two.* was dropped or renamed/);
+  assert.equal(await dst.client.db('two').collection('c').countDocuments(), 1);
+});
+
+test('changes are filtered by plain database names, the only kind a free Atlas cluster accepts', async () => {
+  for (const db of ['one', 'two']) await rs.client.db(db).collection('c').insertOne({ a: 1 });
+  const { stages } = new Sync(await make(rs, { live: true })).pipeline();
+  const names = stages[0].$match.$or.flatMap((f) => [f['ns.db'], f['to.db']]).filter((n) => n !== undefined);
+  assert.deepEqual([...new Set(names)].sort(), ['one', 'two']);
 });
 
 test('nothing but reads is ever sent to the source', async () => {
