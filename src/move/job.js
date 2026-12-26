@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { pack, get } from '../shared/bson.js';
 import { examine } from './check.js';
 import { Problem, sameIdentity, scrub } from '../shared/connection.js';
+import { missingNow, sourceNames } from './added.js';
 import { applyValidator, buildIndexes, copyItem, prepareTarget, Stopped, withRetry } from './copy.js';
 import { nsOf, pool } from '../shared/inventory.js';
 import { Sync, sourceTime } from './sync.js';
@@ -15,8 +16,8 @@ export class Job {
     Object.assign(this, { store, source, target, state, stop: false, tailDone: false, finishRequested: false, print: () => {}, lastSave: 0, done: Promise.resolve() });
   }
 
-  /** Validate the choices again and create a job. Collections are only replaced if named in confirmReplace. */
-  static async create({ store, source, target, items, live, clash, confirmReplace = [], maxMBps = 0, verifyAfter = null }) {
+  /** Validate the choices again and create a job. Collections are only replaced if named in confirmReplace. `seen` is every collection there was to choose from. */
+  static async create({ store, source, target, items, live, clash, confirmReplace = [], maxMBps = 0, verifyAfter = null, seen = null }) {
     if (!items.length) throw new Problem('Nothing is selected', '', 'Choose at least one collection.');
     const { checks, plan } = await examine({ source, target, items, live, clash });
     const blocker = checks.find((c) => c.level === 'block');
@@ -29,11 +30,13 @@ export class Job {
     const actions = new Map(plan.map((p) => [nsOf(p), p.action]));
     const chosen = items.filter((c) => actions.get(nsOf(c)) !== 'skip');
     if (!chosen.length) throw new Problem('Everything selected would be skipped', 'All of it already exists on the target.', 'Choose replace, or select something else.');
+    const picked = new Set(items.map(nsOf));
+    const leftOut = (seen ?? await sourceNames(source.client)).filter((ns) => !picked.has(ns));
     const keep = (info) => ({ type: info.type, setName: info.setName, hosts: info.hosts, label: info.label, version: info.version });
     const state = {
       id: `${new Date().toISOString().slice(0, 19).replace(/\D/g, '')}-${randomUUID().slice(0, 6)}`,
       createdAt: Date.now(), status: 'copying', live, maxMBps: Number(maxMBps) || 0, verifyAfter, source: keep(source.info), target: keep(target.info),
-      skipped: items.filter((c) => actions.get(nsOf(c)) === 'skip').map(nsOf),
+      skipped: items.filter((c) => actions.get(nsOf(c)) === 'skip').map(nsOf), leftOut,
       items: chosen.map((c) => ({
         db: c.db, toDb: c.toDb ?? c.db, name: c.name, type: c.type, total: c.count, size: c.size, copied: 0, inexact: 0, lastId: null,
         phase: 'pending', owned: false, replace: actions.get(nsOf(c)) === 'replace',
@@ -197,6 +200,12 @@ export class Job {
     this.finishRequested = true;
   }
 
+  /** What finishing now would leave behind on the source. */
+  missing() {
+    if (this.state.status !== 'syncing') throw new Problem('Live sync isn\'t running');
+    return missingNow(this);
+  }
+
   startVerify(mode) {
     if (this.state.status !== 'copied') throw new Problem('Finish the copy before verifying');
     if (this.state.verify?.status === 'running') return;
@@ -210,7 +219,7 @@ export class Job {
 
   /** What the browser is allowed to see. */
   view() {
-    const { token, appliedOffset, deferred, items, ...rest } = this.state;
+    const { token, appliedOffset, deferred, leftOut, items, ...rest } = this.state;
     return { ...rest, waiting: deferred.length, items: items.map(({ spec, lastId, ...it }) => it) };
   }
 }

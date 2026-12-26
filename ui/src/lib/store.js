@@ -52,7 +52,7 @@ function readRoute(first) {
 
 // ---------- dialogs ----------
 export const showError = (e) => set({ dialog: { title: e.title ?? 'Something went wrong', text: e.detail ?? e.message ?? '', fix: e.fix } });
-export const ask = (title, text, yes, onYes, danger = false) => set({ dialog: { title, text, yes, onYes, danger } });
+export const ask = (title, text, yes, onYes, danger = false, fix) => set({ dialog: { title, text, yes, onYes, danger, fix } });
 export const say = (message) => set({ message });
 /** Says it, and shows it on screen for a moment. */
 let hide;
