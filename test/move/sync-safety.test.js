@@ -33,6 +33,35 @@ test('changes are filtered by plain database names, the only kind a free Atlas c
   assert.deepEqual([...new Set(names)].sort(), ['one', 'two']);
 });
 
+test('live sync works when replies leave out the time, as on a free Atlas cluster', async () => {
+  await rs.client.db('d').createCollection('a'); // Empty, and the first one, so it's the one that's asked for the time.
+  const c = rs.client.db('d').collection('c');
+  await c.insertMany([{ _id: 1 }, { _id: 2 }]);
+  const job = await make(rs, { live: true });
+  const { client } = job.source;
+  const db = client.db.bind(client);
+  let asked = 0;
+  client.db = (name, ...rest) => {
+    const made = db(name, ...rest);
+    const command = made.command.bind(made);
+    made.command = async (what, ...more) => {
+      const { operationTime, $clusterTime, ...reply } = await command(what, ...more);
+      if (what.ping) asked++;
+      return reply;
+    };
+    return made;
+  };
+  job.start();
+  await syncing(job);
+  await c.insertOne({ _id: 3 });
+  await c.updateOne({ _id: 1 }, { $set: { a: 1 } });
+  await c.deleteOne({ _id: 2 });
+  job.finish(); await finished(job);
+  assert.ok(asked);
+  assert.ok((await verified(job)).ok);
+  assert.deepEqual(await dst.client.db('d').collection('c').find().sort({ _id: 1 }).toArray(), [{ _id: 1, a: 1 }, { _id: 3 }]);
+});
+
 test('nothing but reads is ever sent to the source', async () => {
   await rs.client.db('ro').collection('c').insertMany([{ a: 1 }, { a: 2 }]);
   const target = await link(dst, 'target');

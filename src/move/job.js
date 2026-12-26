@@ -163,7 +163,7 @@ export class Job {
         await sleep(200);
       }
       this.setStatus('finishing', 'Copying the last changes');
-      const until = await withRetry(this, () => sourceTime(this.source.client));
+      const until = await withRetry(this, () => sourceTime(this.source.client, state.items.find((it) => it.live)));
       if (!await guard(sync.catchUp({ until, strict: true, patience: 10 * 60 * 1000 }))) {
         throw new Problem('The last changes didn\'t finish copying in 10 minutes', 'Something may still be writing to the source.', 'Stop your app from writing, resume, then finish again.');
       }
