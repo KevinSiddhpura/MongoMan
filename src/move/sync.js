@@ -17,10 +17,15 @@ function tokenTime(token) {
   return /^82[0-9a-f]{16}/i.test(data) ? BigInt(`0x${data.slice(2, 18)}`) : null;
 }
 
-/** The newest cluster time the source knows about. */
-export async function sourceTime(client) {
+/** The newest cluster time the source knows about. `item` is any collection of the move. */
+export async function sourceTime(client, item) {
   const r = await client.db('admin').command({ ping: 1 });
-  const times = [r.operationTime, r.$clusterTime?.clusterTime].filter(Boolean).map(stamp);
+  let times = [r.operationTime, r.$clusterTime?.clusterTime].filter(Boolean).map(stamp);
+  if (!times.length) {
+    // Free Atlas clusters leave the time out of their replies, but tell it when asked. $collStats gives a document for an empty collection too.
+    const [d] = await client.db(item.db).collection(item.name).aggregate([{ $collStats: {} }, { $project: { _id: 0, time: '$$CLUSTER_TIME' } }], { readConcern: { level: 'local' } }).toArray();
+    times = [d?.time].filter(Boolean).map(stamp);
+  }
   if (!times.length) throw new Problem('The source didn\'t report its clock', 'Live sync can\'t confirm that every change arrived.', 'Pause, then use a one-time copy.');
   return times.reduce((a, b) => (a > b ? a : b));
 }
@@ -245,7 +250,7 @@ export class Sync {
    */
   async catchUp({ until = null, strict = false, patience = Infinity } = {}) {
     const deadline = Date.now() + patience;
-    const goal = until ?? await withRetry(this.job, () => sourceTime(this.job.source.client));
+    const goal = until ?? await withRetry(this.job, () => sourceTime(this.job.source.client, this.items.find((it) => it.live)));
     let mark = null;
     for (;;) {
       this.job.checkStop();
