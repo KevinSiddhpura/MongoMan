@@ -22,7 +22,7 @@ const [, major, minor] = /v(\d+)\.(\d+)/.exec(spawnSync(findMongod(), ['--versio
 /** Whether the servers in these tests are at least this version. Older ones don't have everything. */
 export const since = (a, b = 0) => Number(major) > a || (Number(major) === a && Number(minor) >= b);
 
-const freePort = () => new Promise((resolve) => {
+export const freePort = () => new Promise((resolve) => {
   const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
 });
 export const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mongoman-test-'));
