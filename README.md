@@ -259,7 +259,7 @@ Backups are only encrypted if you lock them with a password, and exports never a
 - **Live sync needs a replica set or sharded cluster as the source.** A standalone server gets a one-time copy, so stop your app from saving data while it runs.
 - **Not copied:** sharding settings, Atlas Search indexes, Atlas triggers, and collections that use Queryable Encryption.
 - **Time-series collections** are copied once and aren't kept in sync.
-- **During live sync,** new collections and new indexes on the source aren't picked up. Verify points them out.
+- **During live sync,** new collections and new indexes on the source aren't copied. MongoMan warns you before you finish the move, and Verify counts them as differences.
 - **Backups aren't a single moment in time.** If your app saves data while a backup runs, each collection is saved at a slightly different moment. Stop the app first if that matters.
 - **Time-series collections** can be exported as JSON or CSV, but not backed up or exported as BSON.
 - **Changing many documents at once isn't all or nothing.** If it stops halfway, the documents already changed stay changed. The app tells you how many, and the backup made before it is there to compare with.

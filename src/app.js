@@ -297,7 +297,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       const next = await Job.create({
         store, source, target, items: await chosen(body), live: Boolean(body.live), clash: body.clash,
         confirmReplace: body.confirmReplace ?? [], maxMBps: Math.max(0, Number(body.maxMBps) || 0),
-        verifyAfter: ['full', 'quick'].includes(body.verifyAfter) ? body.verifyAfter : null,
+        verifyAfter: ['full', 'quick'].includes(body.verifyAfter) ? body.verifyAfter : null, seen: Array.isArray(body.seen) ? body.seen.map(String) : null,
       });
       try {
         needIdle(); needNoRestore();
@@ -310,6 +310,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       return startJob(Job.resume({ store, source: links.source, target: links.target, id }));
     },
     'POST /api/pause': () => { job?.pause(); return {}; },
+    'POST /api/finish/check': () => { if (!job) throw new Problem('Live sync isn\'t running'); return job.missing(); },
     'POST /api/finish': () => { job?.finish(); return {}; },
     'POST /api/speed': ({ maxMBps }) => { if (job) { job.state.maxMBps = Math.max(0, Number(maxMBps) || 0); job.save(); } return {}; },
     'POST /api/verify': ({ mode }) => {

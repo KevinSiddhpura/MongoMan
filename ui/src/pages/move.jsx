@@ -145,12 +145,25 @@ function Review({ checks, plan, close }) {
         <Field label={'Type "replace" to confirm'} className="w-full text-foreground" value={typed} onChange={(e) => setTyped(e.target.value)} /></Note>}
       <ErrorNote error={error} />
       <Row className="justify-end"><Button variant="outline" onClick={close}>Go back</Button>
-        <Act variant={replacing.length ? 'destructive' : 'default'} disabled={stop} busy="Starting…" onError={setError} onAct={async () => { const job = await api('start', { ...choices(), confirmReplace: replacing.map((p) => p.to), maxMBps: speed, verifyAfter }); set({ job }); goStep('copy'); }}>{replacing.length ? 'Delete those and start copying' : 'Start copying'}</Act></Row>
+        <Act variant={replacing.length ? 'destructive' : 'default'} disabled={stop} busy="Starting…" onError={setError} onAct={async () => { const job = await api('start', { ...choices(), seen: get().items.map(ns), confirmReplace: replacing.map((p) => p.to), maxMBps: speed, verifyAfter }); set({ job }); goStep('copy'); }}>{replacing.length ? 'Delete those and start copying' : 'Start copying'}</Act></Row>
     </DialogContent>
   );
 }
 
 // ---------- 4. copy ----------
+const some = (list) => list.slice(0, 8).join(', ') + (list.length > 8 ? `, and ${num(list.length - 8)} more` : '');
+/** Asks before finishing, and says what the source gained in the meantime, because finishing doesn't copy that. */
+async function askFinish(finish) {
+  const stopped = 'Is your app stopped? Anything saved to the source after this won\'t reach the target.';
+  const missing = await api('finish/check', {}).catch((e) => ({ error: e }));
+  if (missing.error) return ask('Finish without checking?', `MongoMan couldn't check the source for new collections and indexes: ${missing.error.detail || missing.error.title || missing.error.message}. ${stopped}`, 'Finish anyway', finish, true);
+  const { collections, indexes } = missing;
+  if (!collections.length && !indexes.length) return ask('Is your app stopped?', 'Anything saved to the source after this won\'t reach the target.', 'Yes, finish the move', finish);
+  return ask('Some things won\'t be on the target', [
+    collections.length > 0 && `${plural(collections.length, 'collection')} not copied: ${some(collections)}.`,
+    indexes.length > 0 && `Indexes missing or different: ${some(indexes.map((x) => `${x.ns} (${x.names.join(', ')})`))}.`, stopped].filter(Boolean).join(' '),
+  'Finish without them', finish, true, [collections.length > 0 && 'After this move, copy those collections with another one before you start your app again.', indexes.length > 0 && 'Create those indexes on the target yourself.'].filter(Boolean).join(' '));
+}
 function Copy() {
   const { job, rate, desktop } = useApp();
   const p = jobProgress(job);
@@ -182,7 +195,7 @@ function Copy() {
       <Bar>
         {job.status === 'copied' && <Button onClick={() => goStep('verify')}>Next: verify</Button>}
         {['paused', 'failed'].includes(job.status) && !job.error?.fatal && <Act busy="Resuming…" onError={showError} onAct={() => resume(job.id)}>Resume</Act>}
-        {job.status === 'syncing' && <Button onClick={() => ask('Is your app stopped?', 'Anything saved to the source after this won\'t reach the target.', 'Yes, finish the move', act('finish'))}>Finish the move</Button>}
+        {job.status === 'syncing' && <Act busy="Checking…" onError={showError} onAct={() => askFinish(act('finish'))}>Finish the move</Act>}
         {active && job.status !== 'pausing' && <Act variant="outline" onError={showError} onAct={act('pause')}>Pause</Act>}
         {active && notify === 'default' && <Button variant="outline" onClick={() => Notification.requestPermission().then(setNotify)}>Tell me when it's done</Button>}
         {!active && <Button variant="outline" onClick={startOver}>Start another move</Button>}
@@ -204,7 +217,7 @@ function Verify() {
   const bad = r?.results.filter((x) => x.problems.length) ?? [];
   return (
     <Screen>
-      <Intro back={null} title={running ? 'Comparing both sides' : r ? (r.ok ? 'Both sides match' : 'Some things don\'t match') : 'Make sure it all arrived'} art={<Comparing running={running} percent={r ? 100 : percent} wrong={r ? bad.length / r.results.length : 0} />}>
+      <Intro back={null} title={running ? 'Comparing both sides' : r ? (r.ok ? 'Both sides match' : 'Some things don\'t match') : 'Make sure it all arrived'} art={<Comparing running={running} percent={r ? 100 : percent} wrong={r ? (bad.length + r.notCopied.length) / (r.results.length + r.notCopied.length) : 0} />}>
         {running ? `${num(seen)} of ${plural(Math.max(seen, sum(rows, (x) => x.total)), 'document')} compared, and ${rows.filter((x) => x.finished).length} of ${plural(rows.length, 'collection')} finished.` : !r && 'Comparing every document is the safest. The quick check compares counts, indexes and up to 1,000 documents per collection.'}
       </Intro>
       <Panes cols={r?.ok ? '2fr 1fr' : '1fr'}><Section n="05" title="Verify" meta={running ? `${percent}%` : r && plural(r.results.length, 'collection')}>
@@ -213,8 +226,9 @@ function Verify() {
         {(!source || !target) && <Note title="Not connected" detail="Verifying needs both servers." />}
         {r && <>
           {r.ok ? <Note kind="good" title={r.mode === 'full' ? 'Every document, index and setting is the same' : 'Counts, indexes, settings and sampled documents are the same'} />
-            : <Note kind="bad" title={`${plural(bad.length, 'collection')} with differences`} detail="If your app wrote to either side after the copy, some differences are expected." fix="Look at the list. To copy a collection again, start another move, select only that collection and choose Replace." />}
-          {r.notCopied.length > 0 && <Note title="Also on the source, but not part of this move" detail={r.notCopied.join(', ')} />}
+            : bad.length > 0 && <Note kind="bad" title={`${plural(bad.length, 'collection')} with differences`} detail="If your app wrote to either side after the copy, some differences are expected." fix="Look at the list. To copy a collection again, start another move, select only that collection and choose Replace." />}
+          {r.notCopied.length > 0 && <Note kind={r.ok ? 'info' : 'bad'} title={`${plural(r.notCopied.length, 'collection')} on the source ${r.notCopied.length === 1 ? 'wasn\'t' : 'weren\'t'} copied`} detail={r.notCopied.join(', ')} fix="To copy what was added after this move started, start another move and select only that." />}
+          {r.leftOut?.length > 0 && <Note title="Left out of this move" detail={r.leftOut.join(', ')} />}
           <ReportLinks id={job.id} />
           <Differences results={r.results} heads={[<Tag side="source">From</Tag>, <Tag side="target">To</Tag>]} />
         </>}

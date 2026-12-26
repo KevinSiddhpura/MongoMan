@@ -1,20 +1,14 @@
 import { createHash } from 'node:crypto';
 import { BSON } from 'mongodb';
-import { canonical, decode, get, packId, unpack, unpackId } from '../shared/bson.js';
+import { decode, get, packId, unpack, unpackId } from '../shared/bson.js';
+import { indexName, lackingIndexes, otherCollections, sorted } from './added.js';
 import { createOptions } from './copy.js';
-import { listCollections, listDatabases, listIndexes, nsOf, pool, targetNs } from '../shared/inventory.js';
+import { listCollections, listIndexes, nsOf, pool, targetNs } from '../shared/inventory.js';
 
 const SAMPLE = 1000;
 const rules = (o) => ({ ...createOptions(o), validator: get(o, 'validator'),
   // MongoDB fills these in itself, so a missing value means the default.
   validationLevel: get(o, 'validationLevel') ?? 'strict', validationAction: get(o, 'validationAction') ?? 'error' });
-const sorted = (o) => canonical(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))));
-
-function indexText(ix) {
-  const entries = (ix instanceof Map ? [...ix] : Object.entries(ix)).filter(([k]) => !['v', 'ns', 'background'].includes(k))
-    .map(([k, v]) => [k, k === 'collation' ? Object.fromEntries(Object.entries(v).filter(([c]) => c !== 'version')) : v]);
-  return sorted(Object.fromEntries(entries));
-}
 
 async function compareDocuments(job, item, mode, result, row) {
   const from = job.source.client.db(item.db).collection(item.name);
@@ -89,11 +83,9 @@ async function verifyItem(job, item, mode, targetList, row) {
 
   row.phase = 'indexes';
   const [sourceNow, targetNow] = await Promise.all([listIndexes(job.source.client, item.db, item.name), listIndexes(job.target.client, item.toDb, item.name)]);
-  const name = (ix) => get(ix, 'name');
-  const have = new Map(targetNow.map((ix) => [name(ix), indexText(ix)]));
-  const missing = sourceNow.filter((ix) => have.get(name(ix)) !== indexText(ix)).map(name);
+  const missing = lackingIndexes(sourceNow, targetNow);
   if (missing.length) result.problems.push(`Indexes missing or different: ${missing.join(', ')}`);
-  const extra = job.both ? targetNow.map(name).filter((x) => !sourceNow.some((ix) => name(ix) === x)) : []; // A move doesn't mind indexes that were already there.
+  const extra = job.both ? targetNow.map(indexName).filter((x) => !sourceNow.some((ix) => indexName(ix) === x)) : []; // A move doesn't mind indexes that were already there.
   if (extra.length) result.problems.push(`Indexes only on ${over}: ${extra.join(', ')}`);
   result.indexes = sourceNow.length;
   if (result.problems.length && [...indexes, ...sourceNow].some((ix) => get(ix, 'expireAfterSeconds') !== undefined)) {
@@ -107,7 +99,6 @@ export const verifyRows = (items, mode) => items.map((it) => ({ db: it.toDb, nam
 
 /** `job` is a move, or a comparison that also has `check`, to stop it, and `words` for its two sides. */
 export async function verify(job, mode) {
-  const dbs = [...new Set(job.state.items.map((it) => it.db))];
   const targetList = (await Promise.all([...new Set(job.state.items.map((it) => it.toDb))].map((db) => listCollections(job.target.client, db)))).flat();
   const rows = job.state.verify.items;
   const results = await pool(job.state.items, 3, async (item) => {
@@ -117,11 +108,9 @@ export async function verify(job, mode) {
     Object.assign(row, { phase: 'done', problems: result.problems.length });
     return result;
   });
-  const known = new Set([...job.state.items.map(nsOf), ...job.state.skipped]);
-  const sourceDbs = await listDatabases(job.source.client);
-  const now = (await Promise.all(dbs.filter((d) => sourceDbs.includes(d)).map((db) => listCollections(job.source.client, db)))).flat();
+  const { added, leftOut } = job.both ? { added: [], leftOut: [] } : await otherCollections(job); // A comparison lists those itself.
   return {
-    at: Date.now(), mode, ok: results.every((r) => !r.problems.length), results,
-    notCopied: now.map(nsOf).filter((ns) => !known.has(ns)), skipped: job.state.skipped,
+    at: Date.now(), mode, ok: !added.length && results.every((r) => !r.problems.length), results,
+    notCopied: added, leftOut, skipped: job.state.skipped,
   };
 }
