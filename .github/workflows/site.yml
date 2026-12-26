@@ -1,4 +1,4 @@
-# Puts the landing page in site/ online, at https://kevinsiddhpura.github.io/MongoMan/
+# Puts the landing page in site/ online, at https://siddhpurakevin.github.io/MongoMan/
 name: Landing page
 on:
   push:
