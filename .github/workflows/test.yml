@@ -55,15 +55,34 @@ jobs:
           echo "MONGOD=$RUNNER_TEMP\\mongodb-win32-x86_64-windows-8.0.4\\bin\\mongod.exe" >> "$GITHUB_ENV"
           echo "MONGOS=$RUNNER_TEMP\\mongodb-win32-x86_64-windows-8.0.4\\bin\\mongos.exe" >> "$GITHUB_ENV"
       - run: npm test
+  # Builds the interface, then uses it in a real browser.
   interface:
     runs-on: ubuntu-22.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: ui/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
       - run: npm run ui:install
       - run: npm run ui:build
+      - run: npm ci
+      - run: npx playwright-core install --with-deps --only-shell chromium
+      - name: Download MongoDB
+        run: |
+          curl -fsSL https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.0.4.tgz | tar xz -C "$RUNNER_TEMP"
+          echo "MONGOD=$RUNNER_TEMP/mongodb-linux-x86_64-ubuntu2204-8.0.4/bin/mongod" >> "$GITHUB_ENV"
+      - run: npm run test:browser
+        env:
+          BROWSER_PICTURES: ${{ runner.temp }}/pictures
+      - name: Keep pictures of what went wrong
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
