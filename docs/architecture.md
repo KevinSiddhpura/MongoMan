@@ -31,6 +31,7 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 - **The source is only read.** Moves, backups, exports and Health never write to it.
 - **Nothing is replaced by surprise.** A move only changes collections it made itself, unless the person types a confirmation. Imports and restores never replace anything.
 - **Passwords are never readable on disk.** They stay in memory, or encrypted if the person ticks "Remember the password". They're kept out of logs and error messages.
+- **Passwords never go to the page.** Any program on the computer can ask the server something, so no answer has a password in it. "Copy with password" is done by `clipboard.js`, which starts a small PowerShell script that puts the address on the clipboard, and takes it off again when its input closes.
 - **Only this computer can connect.** The server listens on 127.0.0.1 and refuses requests from other sites.
 
 ## Decisions worth knowing

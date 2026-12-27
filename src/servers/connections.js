@@ -6,16 +6,27 @@ import { Problem } from '../shared/connection.js';
 import { readList, writeList } from '../shared/list-file.js';
 import { Vault } from './vault.js';
 
+const isSecret = (key, value) => /password|secret/i.test(key) || /token|password|secret/i.test(value);
+
 /** Splits an address into the part that may be saved and its password. */
 function split(uri) {
   let cs;
   try { cs = new ConnectionString(String(uri ?? '').trim()); } catch { throw new Problem('That address isn\'t a valid MongoDB connection string', '', 'It should start with mongodb:// or mongodb+srv://.'); }
   for (const [key, value] of cs.searchParams) {
-    if (/password|secret/i.test(key) || /token|password|secret/i.test(value)) throw new Problem('This connection can\'t be saved', `Its "${key}" setting contains a secret, and secrets are never written to disk.`, 'Connect without giving it a name.');
+    if (isSecret(key, value)) throw new Problem('This connection can\'t be saved', `Its "${key}" setting contains a secret, and secrets are never written to disk.`, 'Connect without giving it a name.');
   }
   const password = decodeURIComponent(cs.password);
   cs.password = '';
   return { address: cs.toString(), password };
+}
+
+/** The address as it can be shown to anyone: <password> stands where the password goes, and other secrets are hidden too. */
+export function shareable(uri) {
+  const cs = new ConnectionString(uri);
+  const mark = randomUUID(); // The brackets would be encoded, so they're only put in at the end.
+  if (cs.password) cs.password = mark;
+  for (const [key, value] of [...cs.searchParams]) if (isSecret(key, value)) cs.searchParams.set(key, mark);
+  return cs.toString().replaceAll(mark, '<password>');
 }
 
 export const hasPassword = (uri) => Boolean(new ConnectionString(uri).password);
@@ -105,6 +116,15 @@ export class Connections {
     const cs = new ConnectionString(entry.address);
     cs.password = encodeURIComponent(password);
     return cs.toString();
+  }
+
+  /** The address without its password. Works without knowing that password. */
+  shareable(id) {
+    const entry = this.#read().find((c) => c.id === id);
+    if (!entry) throw new Problem('That saved connection doesn\'t exist any more');
+    const cs = new ConnectionString(entry.address);
+    if (entry.asks) cs.password = 'x';
+    return shareable(cs.toString());
   }
 
   /** After connecting: keep the password until the app closes, and the address if it changed. True when a remembered password has to be locked again. */

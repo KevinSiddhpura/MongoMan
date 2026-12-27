@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.8",
+    "date": "2026-12-27",
+    "items": [
+      "New: copy a server's address from Connections, so you don't have to look it up in Atlas or on the server. It leaves the password out, so you can share it.",
+      "New: on Windows, you can also copy the address with its password, ready to use. It's kept out of the clipboard history and cleared after 60 seconds."
+    ]
+  },
+  {
     "version": "1.3.7",
     "date": "2026-12-26",
     "items": [

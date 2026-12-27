@@ -15,9 +15,12 @@ before(async () => { browser = await chromium.launch({ executablePath: process.e
 after(async () => { await browser?.close(); fs.rmSync(home, { recursive: true, force: true }); });
 
 /** A test with a page that's open on Home. Anything that goes wrong inside the page fails it, also when nothing on screen shows it. */
+/** Stands in for the Windows clipboard, so testing never touches the real one, and it works the same everywhere. */
+export const copied = { can: true, seconds: 60, text: '', async copy(text) { this.text = text; }, async clear() { this.text = ''; } };
+
 export const inBrowser = (name, run, { width = 1366, height = 768 } = {}) => test(name, async () => {
   const dataDir = tempDir();
-  const { server, shutdown } = createApp({ dataDir });
+  const { server, shutdown } = createApp({ dataDir, clipboard: copied });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
   context.setDefaultTimeout(20000);

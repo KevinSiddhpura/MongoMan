@@ -153,7 +153,7 @@ export async function poll() {
       speakProgress('Copying', jobProgress(job).percent);
     } else samples = [];
     if (job?.verify?.status === 'running') speakProgress('Comparing', verifyPercent(job.verify));
-    set({ source: next.source, target: next.target, job, task, unlocked: next.unlocked, folders: next.folders, notifies: next.notices.native, rate });
+    set({ source: next.source, target: next.target, job, task, unlocked: next.unlocked, folders: next.folders, canCopy: next.canCopy, notifies: next.notices.native, rate });
     hearNotices(next.notices);
     if (job && oldJob?.id === job.id && oldJob.status !== job.status) {
       if (['copied', 'failed', 'syncing'].includes(job.status)) finishedNews(TITLES[job.status], job.status !== 'failed');

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { readClipboard, REAL } from '../helpers/clipboard.js';
 import { tempDir, waitFor } from '../helpers/harness.js';
 import { packApp, release } from '../helpers/release.js';
 
@@ -56,6 +57,19 @@ test('it needs no Node.js, keeps its things next to MongoMan.exe, and closes com
   for (const name of ['mongoman.log', 'window']) assert.ok(fs.existsSync(path.join(home, 'data', name)), name);
   assert.equal(fs.existsSync(path.join(home, 'app/data')), false);
   await waitFor(() => left(home).length === 0, 'every part of it to close', 10000);
+});
+
+test('it copies an address to the clipboard, and clears that when it closes', { timeout: 60000, skip: !REAL }, async () => {
+  const home = unzipped();
+  const address = 'mongodb://shop.example:27017/';
+  fs.mkdirSync(path.join(home, 'data'));
+  fs.writeFileSync(path.join(home, 'data/connections.json'), JSON.stringify([{ id: 'shop', name: 'Shop', address, asks: false, usedAt: 1 }]));
+  const app = await startApp(home);
+  assert.deepEqual(await app.call('connections/copy', { id: 'shop' }), { seconds: 60 });
+  assert.equal(readClipboard(), address);
+  await app.call('quit', {});
+  assert.equal(await app.ended, 0);
+  assert.equal(readClipboard(), '');
 });
 
 test('it updates itself without touching MongoMan.exe', { timeout: 90000 }, async () => {
