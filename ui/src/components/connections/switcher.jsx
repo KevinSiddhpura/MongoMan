@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
-import { ChevronDown, Database, Plus, Settings2 } from 'lucide-react';
+import { Fragment, useRef, useState } from 'react';
+import { ChevronDown, Plus, Settings2 } from 'lucide-react';
 import { ask, get, go, loadSaved, useApp } from '@/lib/store';
 import { Dots } from '@/components/common/pixels';
-import { connectSide, OpenDialog, useIdle } from '@/components/connections/saved';
+import { byGroup, connectSide, Mark, OpenDialog, useIdle } from '@/components/connections/saved';
 import { NewConnection } from '@/components/connections/server';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -49,9 +49,9 @@ export function Switcher({ side, onSide }) {
         <DropdownMenuTrigger asChild><Button ref={button} variant="outline" size="sm" disabled={busy} aria-busy={busy}>{busy ? <><Dots />Connecting…</> : <>Switch connection<ChevronDown aria-hidden="true" /></>}</Button></DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuGroup><DropdownMenuLabel>Connected</DropdownMenuLabel>
-            {['source', 'target'].filter((s) => app[s]).map((s) => <DropdownMenuCheckboxItem key={s} checked={s === side} onSelect={() => onSide(s)}><Database className="text-good" aria-hidden="true" /><Name title={app[s].label} text={app[s].address} /></DropdownMenuCheckboxItem>)}</DropdownMenuGroup>
-          {idle.length > 0 && <DropdownMenuGroup><DropdownMenuSeparator /><DropdownMenuLabel>Saved</DropdownMenuLabel>
-            {idle.map((c) => <DropdownMenuItem key={c.id} onSelect={later(() => make((s) => open(c, s), c))}><Database className={c.open?.length ? 'text-good' : 'text-from'} aria-hidden="true" /><Name title={c.name} text={c.address} /></DropdownMenuItem>)}</DropdownMenuGroup>}
+            {['source', 'target'].filter((s) => app[s]).map((s) => <DropdownMenuCheckboxItem key={s} checked={s === side} onSelect={() => onSide(s)}><Mark on /><Name title={app[s].label} text={app[s].address} /></DropdownMenuCheckboxItem>)}</DropdownMenuGroup>
+          {byGroup(idle).map(([group, list]) => <Fragment key={group}><DropdownMenuSeparator /><DropdownMenuGroup><DropdownMenuLabel>{group || 'Saved'}</DropdownMenuLabel>
+            {list.map((c) => <DropdownMenuItem key={c.id} onSelect={later(() => make((s) => open(c, s), c))}><Mark on={c.open?.length > 0} /><Name title={c.name} text={c.address} /></DropdownMenuItem>)}</DropdownMenuGroup></Fragment>)}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={later(() => make(setAdding))}><Plus aria-hidden="true" />New connection</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => go('connections')}><Settings2 aria-hidden="true" />Manage connections</DropdownMenuItem>

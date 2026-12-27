@@ -29,7 +29,7 @@ test('connections are saved under a name, and the password only reaches the disk
     assert.equal(info.label, 'Shop live', JSON.stringify(info));
     assert.equal(info.address, db.addr);
     const [saved] = await app.call('connections');
-    assert.deepEqual({ ...saved, id: 0 }, { id: 0, name: 'Shop live', address: db.addr, user: 'boss', atlas: false, needsPassword: false, hasPassword: true, remembered: false, open: ['source'] });
+    assert.deepEqual({ ...saved, id: 0 }, { id: 0, name: 'Shop live', group: '', address: db.addr, user: 'boss', atlas: false, needsPassword: false, hasPassword: true, remembered: false, open: ['source'] });
 
     assert.equal((await app.call('connect', { side: 'target', saved: saved.id })).label, 'Shop live', 'the password is remembered while the app is open');
     const { source } = await app.call('swap', {});
@@ -108,5 +108,34 @@ test('names and addresses are checked, and a damaged list is set aside', async (
     assert.match((await app.call('connect', { side: 'source', uri: 'mongodb://127.0.0.1:1/?tlsCertificateKeyFilePassword=abc', save: 'x' })).title, /can't be saved/);
     assert.match((await app.call('connections/save', { side: 'source', name: 'x' })).title, /Connect this server/);
     assert.match((await app.call('connections/rename', { id: 'none', name: 'x' })).title, /doesn't exist/);
+  } finally { await app.stop(); }
+});
+
+test('connections can be put in groups, and a group can be renamed', async () => {
+  const dataDir = tempDir();
+  const entry = (id, group) => ({ id, name: id, address: `mongodb://${id}.example/`, asks: false, usedAt: 1, group });
+  fs.writeFileSync(path.join(dataDir, 'connections.json'), JSON.stringify([entry('a'), entry('b'), entry('c', 'Client A')]));
+  const app = await open(dataDir);
+  const groups = async () => Object.fromEntries((await app.call('connections')).map((c) => [c.id, c.group]));
+  try {
+    assert.deepEqual(await groups(), { a: '', b: '', c: 'Client A' }, 'ones from before have no group');
+    await app.call('connections/rename', { id: 'a', name: 'a', group: '  client   a ' });
+    assert.equal((await groups()).a, 'Client A', 'capitals and spaces don\'t make another group');
+    await app.call('connections/rename', { id: 'a', name: 'Renamed' });
+    assert.equal((await groups()).a, 'Client A', 'only a new name leaves it in its group');
+    await app.call('connections/rename', { id: 'b', name: 'b', group: 'Test' });
+
+    await app.call('connections/group', { from: 'Client A', to: 'client a' });
+    assert.deepEqual(await groups(), { a: 'client a', b: 'Test', c: 'client a' }, 'its capitals can be changed');
+    await app.call('connections/group', { from: 'Test', to: 'CLIENT A' });
+    assert.deepEqual(await groups(), { a: 'client a', b: 'client a', c: 'client a' }, 'two groups become one');
+    await app.call('connections/rename', { id: 'b', name: 'b', group: ' ' });
+    assert.deepEqual(await groups(), { a: 'client a', b: '', c: 'client a' });
+
+    assert.match((await app.call('connections/group', { from: 'client a', to: ' ' })).title, /name first/);
+    assert.match((await app.call('connections/group', { from: '', to: 'x' })).title, /doesn't exist/, 'the ones without a group aren\'t one');
+    assert.match((await app.call('connections/group', { from: 'client a', to: 'x'.repeat(41) })).title, /too long/);
+    assert.match((await app.call('connections/rename', { id: 'a', name: 'a', group: 'x'.repeat(41) })).title, /too long/);
+    assert.deepEqual(await groups(), { a: 'client a', b: '', c: 'client a' });
   } finally { await app.stop(); }
 });

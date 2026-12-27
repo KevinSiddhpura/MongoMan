@@ -75,11 +75,19 @@ You can also keep using the old version. It gets the same updates, but it stays 
 
 ## Save your connections
 
-<p><img src="docs/images/connections.png" alt="The Connections page, with a production server, an Atlas cluster, a staging server and a laptop"></p>
+<p><img src="docs/images/connections.png" alt="The Connections page as rows, with a laptop on top and a production server, an Atlas cluster and a staging server in a group"></p>
 
 Give a connection a name when you connect, such as "Shop production", and next time it's one click away on the home screen and everywhere you pick a server. The **Connections** page lists them all: open, rename, disconnect, copy the address of or remove them there, or add a new one. A saved server stays connected until you disconnect it or close MongoMan, so switching between servers is instant. Health, automatic backups and the rest of the app share that connection.
 
-Tick "Remember the password" and you won't be asked for it again. Without that, you type it once after starting MongoMan, and it's forgotten when you quit. To make the app forget a password, press the pencil next to the connection.
+Show your servers the way you like, with the switch on that page. MongoMan remembers it:
+
+- **Rows** are quick to scan, also with a lot of servers.
+- **Tiles** open with a click anywhere on them.
+- **Details** has the list on the left, and everything about one server on the right.
+
+With more than a few servers, put them in groups, such as "Production" or the name of a client. Choose **Edit** for a connection and type the group. Groups can be renamed and folded up, and you see them everywhere you pick a server.
+
+Tick "Remember the password" and you won't be asked for it again. Without that, you type it once after starting MongoMan, and it's forgotten when you quit. To make the app forget a password, choose **Edit** for that connection.
 
 ## Explore your data
 
@@ -118,6 +126,8 @@ Explore starts as read-only. Nothing can be changed until you turn on **Allow ch
 - **Collections and databases** can be created and deleted. To delete one, you type its name first.
 
 </details>
+
+Right-click a server, group, database, collection, document or almost any other row to see everything you can do with it.
 
 ## Check your servers' health
 

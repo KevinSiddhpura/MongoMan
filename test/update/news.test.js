@@ -12,6 +12,7 @@ test('this version has news, and every version comes out of its release notes th
   for (const [i, n] of news.entries()) {
     assert.ok(!news[i + 1] || newer(n.version, news[i + 1].version), 'newest first');
     assert.match(n.date, /^\d{4}-\d\d-\d\d$/);
+    assert.ok([undefined, true].includes(n.quiet));
     assert.ok(n.items.length > 0);
     assert.deepEqual(fromNotes(toNotes(n)), n.items);
   }

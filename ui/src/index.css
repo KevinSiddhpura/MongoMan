@@ -133,6 +133,7 @@ html:has(.screen) { scrollbar-gutter: auto; }
 .wave { opacity: .4; animation: wave 2s linear infinite; animation-delay: calc(var(--i) * 70ms - 2s); }
 .blink { opacity: .6; animation: blink 1.2s linear infinite; animation-delay: calc(var(--i) * 110ms - 1.2s); }
 .glow { animation: glow 2s linear infinite; animation-delay: calc(var(--i) * 40ms); }
+.appear { animation: late .25s linear; }
 .late { animation: late .3s linear .18s both; }
 
 [data-motion='reduced'] *, [data-motion='reduced'] *::before, [data-motion='reduced'] *::after {

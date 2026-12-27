@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-/** `sidebar` is how wide the list in Explore is, in rem. */
-export const DEFAULTS = { theme: 'dark', text: 100, contrast: 'system', motion: 'system', font: 'standard', caps: 'on', spacing: 'normal', targets: 'normal', links: 'plain', sound: 'off', announce: '25', sidebar: 19 };
+/** `sidebar` is how wide the list in Explore is, in rem. `connections` is how the Connections page shows its servers, and `closed` are the groups that are folded up there. */
+export const DEFAULTS = { theme: 'dark', text: 100, contrast: 'system', motion: 'system', font: 'standard', caps: 'on', spacing: 'normal', targets: 'normal', links: 'plain', sound: 'off', announce: '25', sidebar: 19, connections: 'rows', closed: [] };
 export const PRESETS = {
   'Easier to see': { text: 130, contrast: 'high', targets: 'large', links: 'underline' },
   'Easier to read': { font: 'readable', caps: 'off', spacing: 'wide', text: 115 },
