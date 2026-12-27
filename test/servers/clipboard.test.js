@@ -105,10 +105,12 @@ test('an address is copied with or without its password, and the password never 
   } finally { await app.stop(); await db.stop(); }
 });
 
-test('the real Windows clipboard gets the text, keeps it out of its history, and is cleared, also after a crash', { skip: !REAL }, async () => {
+test('the real Windows clipboard gets the text, keeps it out of its history, and is cleared, also after a crash', { skip: !REAL }, async (t) => {
   const text = 'mongodb://boss:p%40ss-é@shop.example/?authSource=admin&tls=true';
   const clipboard = new Clipboard();
+  const begun = Date.now();
   await clipboard.copy(text);
+  t.diagnostic(`Copying took ${Date.now() - begun} ms`);
   assert.equal(readClipboard(), text);
   const kinds = clipboardKinds();
   for (const kind of ['ExcludeClipboardContentFromMonitorProcessing', 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard']) assert.ok(kinds.includes(kind), kind);
