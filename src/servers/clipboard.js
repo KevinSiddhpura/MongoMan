@@ -34,7 +34,7 @@ export class Clipboard {
   #last = Promise.resolve();
 
   /** `start` runs the program that holds the text, and can be replaced in tests. */
-  constructor({ start = process.platform === 'win32' ? windows : null, seconds = 60, patience = 15_000 } = {}) { Object.assign(this, { start, seconds, patience }); }
+  constructor({ start = process.platform === 'win32' ? windows : null, seconds = 60, patience = 30_000 } = {}) { Object.assign(this, { start, seconds, patience }); }
 
   get can() { return Boolean(this.start); }
 
