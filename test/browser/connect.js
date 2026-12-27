@@ -65,6 +65,7 @@ inBrowser('an address is copied without its password, or with it when asked', as
     await form.getByRole('radio', { name: 'Paste an address' }).click();
     await form.getByLabel('Connection address').fill(`mongodb://boss:p%40ss@${db.addr}/?authSource=admin`);
     await form.getByLabel('Save it as (optional)').fill('Shop');
+    await form.getByRole('checkbox', { name: /^Remember the password/ }).uncheck(); // Not every computer has a password store.
     await button(form, 'Connect').click();
     await form.waitFor({ state: 'hidden' });
 
