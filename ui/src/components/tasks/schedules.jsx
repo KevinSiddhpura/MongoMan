@@ -9,7 +9,7 @@ import { Act, ErrorNote, Field, Note, Panes, Row, Section, useWide } from '@/com
 import { SaveTo } from '@/components/common/folder';
 import { LockFields, lockReady, noLock } from '@/components/tasks/lock';
 import { Stream } from '@/components/common/pixels';
-import { Remember } from '@/components/connections/saved';
+import { byGroup, Remember } from '@/components/connections/saved';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -69,7 +69,10 @@ function ScheduleDialog({ entry, every = 'day', prefer, onClose, onSaved }) {
       <DialogContent>
         <DialogHeader><DialogTitle>{entry ? 'Edit this schedule' : 'Back up automatically'}</DialogTitle><DialogDescription>It runs while MongoMan is open. If the app was closed at that time, the backup starts the next time you open it.</DialogDescription></DialogHeader>
         <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (ready) save().catch(setError); }}>
-          <Select label="Server" value={f.connection} onChange={(e) => edit({ connection: e.target.value })}>{saved.map((c) => <NativeSelectOption key={c.id} value={c.id}>{c.name}</NativeSelectOption>)}</Select>
+          <Select label="Server" value={f.connection} onChange={(e) => edit({ connection: e.target.value })}>{byGroup(saved).map(([group, list]) => {
+            const options = list.map((c) => <NativeSelectOption key={c.id} value={c.id}>{c.name}</NativeSelectOption>);
+            return group ? <optgroup key={group} label={group} className="bg-[Canvas] text-[CanvasText]">{options}</optgroup> : options;
+          })}</Select>
           {locked && (chosen.needsPassword ? <Note kind="warn" title="This connection needs its password" detail="A schedule has to connect without asking you." fix={'Connect to it once with "Remember the password" ticked, then come back.'} /> : <Remember value={remember} onChange={setRemember} />)}
           <div className="grid gap-5 grid-cols-2">
             <Select label="What to save" value={f.one ? 'one' : 'all'} onChange={(e) => edit({ one: e.target.value === 'one' })}><NativeSelectOption value="all">All databases</NativeSelectOption><NativeSelectOption value="one">One database</NativeSelectOption></Select>

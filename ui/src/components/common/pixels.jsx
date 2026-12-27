@@ -101,6 +101,9 @@ export function Waiting({ kind = 'look', children, className }) {
   );
 }
 
+/** Stands where a line of text or a figure is about to come, so nothing moves when it's there. `i` lets a few of them take turns. */
+export const Bone = ({ className, i = 0 }) => <span aria-hidden="true" className={cn('wave block h-3 bg-muted-foreground/40', className)} style={{ '--i': i }} />;
+
 /** Three squares taking turns, for a button that's busy. */
 export const Dots = () => <span aria-hidden="true" className="flex gap-1">{[0, 1, 2].map((i) => <i key={i} className="blink size-1.5 bg-current" style={{ '--i': i * 2 }} />)}</span>;
 /** Squares running along the bottom edge of a card while it connects. */

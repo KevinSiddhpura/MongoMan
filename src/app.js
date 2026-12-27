@@ -254,8 +254,9 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     'GET /api/connections': () => connections.list().map((c) => ({ ...c, open: servers.of(c.id).map((l) => l.role) })),
     // One that's still connected, but not on either side.
     'POST /api/connections/close': async ({ id }) => { if (servers.of(id).length) { log(`Disconnected from ${connections.name(id)}`); await part(id); } return {}; },
-    'POST /api/connections/save': async ({ side, name, remember }) => { const link = seen(side); link.saved = connections.add(name, link.uri); servers.keep(link); searches.adopt(link.info.label, link.saved); log(`Saved the connection ${shown(link)}`); return { ...publicInfo(link), problem: await keepPassword(link.saved, remember) }; },
-    'POST /api/connections/rename': async ({ id, name, remember }) => { connections.rename(id, name); return { problem: await keepPassword(id, remember) }; },
+    'POST /api/connections/save': async ({ side, name, group, remember }) => { const link = seen(side); link.saved = connections.add(name, link.uri, group); servers.keep(link); searches.adopt(link.info.label, link.saved); log(`Saved the connection ${shown(link)}`); return { ...publicInfo(link), problem: await keepPassword(link.saved, remember) }; },
+    'POST /api/connections/rename': async ({ id, name, group, remember }) => { connections.rename(id, name, group); return { problem: await keepPassword(id, remember) }; },
+    'POST /api/connections/group': ({ from, to }) => { connections.renameGroup(from, to); return {}; },
     'POST /api/connections/remove': async ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); guard.forget(id); await part(id); return {}; },
     // For a saved connection by its `id`, or for the server on a `side`.
     'POST /api/connections/address': ({ id, side }) => ({ address: id ? connections.shareable(id) : shareable(seen(side).uri) }),

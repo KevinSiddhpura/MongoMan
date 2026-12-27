@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Copy, CopyPlus, Pencil, Plus, Trash2, Undo2,
 import { api, ask, say, tell, showError } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
 import { Act, ErrorNote, Note, Row, Segments } from '@/components/common/bits';
+import { copyItem, offer } from '@/components/common/right-click';
 import { SortHead, useSort } from '@/components/common/sort';
 import { nextSort } from '@/lib/sort';
 import { Waiting } from '@/components/common/pixels';
@@ -122,7 +123,7 @@ function DocTable({ rows, sort, sortable = () => true, tools }) {
   const columns = [...new Set([...order.current, ...here])].filter((c) => here.has(c)).slice(0, 40);
   useEffect(() => { order.current = columns; });
   const cell = (v) => { if (v === undefined) return ''; const one = single(v); return <span className={COLOUR[one?.[0] ?? 'mark']}>{one ? one[1].slice(0, 120) : describe(v)}</span>; };
-  return <div className="px-5 py-5"><Table className="[&_td]:px-4 [&_td]:py-3.5 [&_th]:h-12 [&_th]:px-4 [&_thead]:bg-raised"><TableHeader><TableRow>{tools && <TableHead className="w-px"><span className="sr-only">Change</span></TableHead>}{columns.map((c) => (sortable(c) ? <SortHead key={c} sort={sort} by={c}>{c}</SortHead> : <TableHead key={c}>{c}</TableHead>))}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i}>{tools && <TableCell className="py-1!"><span className="flex">{tools(i)}</span></TableCell>}{columns.map((c) => <TableCell key={c} className="max-w-80 truncate">{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+  return <div className="px-5 py-5"><Table className="[&_td]:px-4 [&_td]:py-3.5 [&_th]:h-12 [&_th]:px-4 [&_thead]:bg-raised"><TableHeader><TableRow>{tools && <TableHead className="w-px"><span className="sr-only">Change</span></TableHead>}{columns.map((c) => (sortable(c) ? <SortHead key={c} sort={sort} by={c}>{c}</SortHead> : <TableHead key={c}>{c}</TableHead>))}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i} onContextMenu={offer((e) => { const key = e.target.closest('td')?.dataset.field; const v = key && r[key]; return [...(key && v !== undefined ? [copyItem('Copy value', single(v)?.[1] ?? JSON.stringify(v, null, 2), 'Value copied')] : []), copyItem('Copy document', JSON.stringify(r, null, 2), 'Document copied')]; }, true)}>{tools && <TableCell className="py-1!"><span className="flex">{tools(i)}</span></TableCell>}{columns.map((c) => <TableCell key={c} data-field={c} className="max-w-80 truncate">{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
 }
 /** Results that are all here already, so they're sorted here too. */
 export function ResultTable({ docs }) {

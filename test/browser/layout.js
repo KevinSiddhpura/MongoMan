@@ -84,6 +84,19 @@ inBrowser('every page fits with two servers and long names, and so does every st
   await connectTo(page, button(part(page, 'Copy to'), 'New connection'), dst, 'The new server in the data centre');
   wrong.push(...await everyPage(page, 'with two servers'));
 
+  await visit(page, 'connections');
+  await button(page, 'More for The old server in the office, second floor').click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit this connection' });
+  await edit.getByLabel('Group (optional)').fill('A client with quite a long name, really');
+  wrong.push(...await fits(page, 'the form for editing a connection'));
+  await button(edit, 'Save').click();
+  await edit.waitFor({ state: 'hidden' });
+  for (const name of ['Tiles', 'Details', 'Rows']) {
+    await page.getByRole('radio', { name }).click();
+    wrong.push(...await fits(page, `Connections as ${name.toLowerCase()}`));
+  }
+
   await visit(page, 'health');
   await page.getByText('Taking the first reading').first().waitFor({ state: 'hidden' });
   wrong.push(...await fits(page, 'Health with its figures'));

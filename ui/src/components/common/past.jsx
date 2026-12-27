@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, say, showError, tell } from '@/lib/store';
 import { num, plural } from '@/lib/format';
 import { ErrorNote, Segments } from '@/components/common/bits';
+import { Bone } from '@/components/common/pixels';
 import { SwitchSetting } from '@/components/common/setting';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -65,27 +66,32 @@ function Highest({ points, span }) {
   );
 }
 
+const seen = new Map(); // What was last seen of each server, to show at once when you come back to it.
 /** Whether servers are watched all the time, and what was seen of this one. */
 export function PastDays({ server }) {
-  const [state, setState] = useState(null);
+  const [state, setState] = useState(seen.get(server.id) ?? null);
   const [error, setError] = useState(null);
   const [name, setName] = useState('day');
   const [picked, setPicked] = useState(null);
   useEffect(() => {
     let live = true;
-    const look = () => api('health/past', { id: server.id }).then((s) => { if (live) { setState({ ...s, at: Date.now() }); setError(null); } }, (e) => live && setError(e));
-    setState(null); setPicked(null);
+    const look = () => api('health/past', { id: server.id }).then((s) => { const now = { ...s, at: Date.now() }; seen.set(server.id, now); if (live) { setState(now); setError(null); } }, (e) => live && setError(e));
+    setState(seen.get(server.id) ?? null); setPicked(null);
     look();
     const timer = setInterval(() => { if (!document.hidden) look(); }, 30_000);
     return () => { live = false; clearInterval(timer); };
   }, [server.id]);
   const span = SPANS[name];
   const points = useMemo(() => (state?.points ?? []).filter((p) => p[0] > state.at - span.ms), [state, span]);
-  if (!state) return error && <div className="px-6 py-6"><ErrorNote error={error} /></div>;
+  if (!state) return error ? <div className="px-6 py-6"><ErrorNote error={error} /></div> : (
+    <div className="late"><p role="status" className="sr-only">Looking up the past days…</p>
+      <div className="grid min-h-19 content-center gap-3 border-b px-6"><Bone className="w-72" /><Bone i={1} className="w-full max-w-xl" /></div>
+      <div className="cells border-b" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))' }}>{FIGURES.map((f, i) => <div key={f.at} className="grid gap-4 bg-background px-6 py-5"><p className="font-semibold">{f.name}</p><Bone i={i} className="h-20 w-full" /></div>)}</div></div>
+  );
   const turn = async (on) => {
     // Asked here, because a browser only allows it after somebody pressed something.
     if (on && window.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
-    try { await api('health/watch', { on }); setState({ ...state, on }); tell(on ? 'Your servers are watched from now on' : 'Your servers aren\'t watched any more'); } catch (e) { showError(e); }
+    try { await api('health/watch', { on }); const now = { ...state, on }; seen.clear(); seen.set(server.id, now); setState(now); tell(on ? 'Your servers are watched from now on' : 'Your servers aren\'t watched any more'); } catch (e) { showError(e); }
   };
   const missed = points.filter((p) => p[1] === 'gone').length;
   return (

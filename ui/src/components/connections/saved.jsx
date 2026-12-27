@@ -1,13 +1,19 @@
-import { useState } from 'react';
-import { Database, Pencil, Trash2 } from 'lucide-react';
+import { useId, useState } from 'react';
 import { cn } from 'cn';
-import { api, ask, forgetSource, get, loadSaved, poll, set, showError, tell, useApp } from '@/lib/store';
+import { api, forgetSource, get, loadSaved, poll, set, showError, tell, useApp } from '@/lib/store';
 import { Act, ErrorNote, Field, Row } from '@/components/common/bits';
-import { Dots, Stream } from '@/components/common/pixels';
-import { CopyAddress } from '@/components/connections/copy';
+import { Dots } from '@/components/common/pixels';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
+/** Whether a server is connected, as a small square. The words are always next to it. */
+export const Mark = ({ on, className }) => <span aria-hidden="true" className={cn('size-2 shrink-0 border', on ? 'border-good bg-good' : 'border-input', className)} />;
+/** Connections by group, as [name, list]. The ones without a group come first, under an empty name. */
+export function byGroup(list) {
+  const names = [...new Set(list.map((c) => c.group ?? ''))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  return names.map((name) => [name, list.filter((c) => (c.group ?? '') === name)]);
+}
 
 /** Whether the password is still known after closing the app. */
 export function Remember({ value, onChange }) {
@@ -24,22 +30,31 @@ export async function connectSide(side, body) {
   return info;
 }
 /** With `stay` it only makes room for another server. A saved one stays connected. */
-export function Disconnect({ side, stay, children = 'Disconnect', ...props }) {
-  return <Act variant="link" onError={showError} onAct={async () => { await api('disconnect', { side, stay }); set({ [side]: null }); if (side === 'source') forgetSource(); loadSaved(); }} {...props}>{children}</Act>;
+export async function disconnect(side, stay) {
+  await api('disconnect', { side, stay });
+  set({ [side]: null });
+  if (side === 'source') forgetSource();
+  loadSaved();
 }
+export const Disconnect = ({ side, stay, children = 'Disconnect', ...props }) => <Act variant="link" onError={showError} onAct={() => disconnect(side, stay)} {...props}>{children}</Act>;
 
-/** `remember` is whether the password is remembered now, or left out when there's none. */
-function NameDialog({ title, about, start = '', remember, onSave, onClose }) {
+/** `remember` is whether the password is remembered now, or left out when there's none. `group` is the group it's in, or left out when it can't have one. */
+export function NameDialog({ title, about, start = '', max = 60, group, remember, onSave, onClose }) {
+  const { saved } = useApp();
+  const groups = useId();
+  const [within, setWithin] = useState(group);
   const [keep, setKeep] = useState(remember);
   const [name, setName] = useState(start);
   const [error, setError] = useState(null);
-  const save = async () => { setError(null); const r = await onSave(name, keep); loadSaved(); onClose(); if (r?.problem) showError(r.problem); };
+  const save = async () => { setError(null); const r = await onSave({ name, group: within, remember: keep }); await loadSaved(); onClose(); if (r?.problem) showError(r.problem); };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{about}</DialogDescription></DialogHeader>
         <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (name.trim()) save().catch(setError); }}>
-          <Field label="Name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          <Field label="Name" maxLength={max} value={name} onChange={(e) => setName(e.target.value)} />
+          {within !== undefined && <><Field label="Group (optional)" hint="Such as Production, or the name of a client. Servers with the same group are listed together." maxLength={40} list={groups} value={within} onChange={(e) => setWithin(e.target.value)} />
+          <datalist id={groups}>{byGroup(saved).filter(([g]) => g).map(([g]) => <option key={g} value={g} />)}</datalist></>}
           {keep !== undefined && <Remember value={keep} onChange={setKeep} />}
           <ErrorNote error={error} />
           <Row className="justify-end"><Button type="button" variant="outline" onClick={onClose}>Go back</Button><Button type="submit" disabled={!name.trim()}>Save</Button></Row>
@@ -57,8 +72,8 @@ export function SaveConnection({ side, ...props }) {
   return (
     <>
       <Button variant="link" onClick={() => setOpen(true)} {...props}>{info.saved ? 'Edit' : 'Save this connection'}</Button>
-      {open && <NameDialog title={info.saved ? 'Edit this connection' : 'Save this connection'} about="The name is only used in this app." remember={info.saved ? (entry?.hasPassword ? entry.remembered : undefined) : info.login ? true : undefined} start={info.saved ? info.label : ''} onClose={() => setOpen(false)}
-        onSave={async (name, remember) => { const r = await (info.saved ? api('connections/rename', { id: info.saved, name, remember }) : api('connections/save', { side, name, remember })); await poll(); tell('Connection saved'); return r; }} />}
+      {open && <NameDialog title={info.saved ? 'Edit this connection' : 'Save this connection'} about="The name and the group are only used in this app." group={entry?.group ?? ''} remember={info.saved ? (entry?.hasPassword ? entry.remembered : undefined) : info.login ? true : undefined} start={info.saved ? info.label : ''} onClose={() => setOpen(false)}
+        onSave={async (body) => { const r = await (info.saved ? api('connections/rename', { id: info.saved, ...body }) : api('connections/save', { side, ...body })); await poll(); tell('Connection saved'); return r; }} />}
     </>
   );
 }
@@ -95,49 +110,6 @@ export function useIdle() {
   return saved.filter((c) => ![source?.saved, target?.saved].includes(c.id));
 }
 
-/** The saved connections, each one click away. `side` may be a function that picks where to connect. `slim` is one line each, with the connected ones first. */
-export function SavedList({ side, onOpen, action = 'Connect', list, manage, slim }) {
-  const { saved, source, target } = useApp();
-  const [dialog, setDialog] = useState(null);
-  const [renaming, setRenaming] = useState(null);
-  const [opening, setOpening] = useState(null);
-  const where = (c) => (typeof side === 'function' ? side(c) : side);
-  const open = (c) => [['source', source], ['target', target]].filter(([, info]) => info?.saved === c.id).map(([s]) => s);
-  const shown = list ?? (slim ? [...saved].sort((a, b) => open(b).length - open(a).length) : saved);
-  return (
-    <>
-      <ul className={slim ? '' : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3'}>
-        {shown.map((c) => {
-          const live = open(c);
-          const connected = live.length > 0 || c.open?.length > 0; // It can also be connected without being on either side.
-          return (
-            <li key={c.id} className={slim ? 'relative flex items-center justify-between gap-3 border-t py-2.5 first:border-t-0' : 'relative grid content-between gap-3 rounded-lg border border-input bg-background p-3'}>
-              <div className="flex min-w-0 items-start gap-3"><Database className={cn('mt-1 size-4 shrink-0', connected ? 'text-good' : 'text-from')} aria-hidden="true" />
-                <div className="min-w-0"><p className="font-semibold break-words">{c.name}</p>{!(slim && connected) && <p className="text-sm break-all text-muted-foreground">{c.user && `${c.user} at `}{c.address}</p>}{connected && <p className="text-sm text-good">Connected</p>}</div></div>
-              <Row className="gap-1">
-                <Act size="sm" variant="outline" className="mr-auto" busy="Connecting…" aria-label={action !== 'Connect' ? `${action} ${c.name}` : connected ? `Use ${c.name}` : `Connect to ${c.name}`} onAct={async () => {
-                  if (onOpen && live.length) return onOpen(live[0]);
-                  const s = where(c);
-                  if (c.needsPassword) return setDialog({ entry: c, side: s });
-                  setOpening(c.id);
-                  try { await connectSide(s, { saved: c.id }); } catch (error) { loadSaved(); return setDialog({ entry: c, side: s, first: error }); } finally { setOpening(null); }
-                  return onOpen?.(s);
-                }}>{action === 'Connect' && connected ? 'Use this one' : action}</Act>
-                {manage && live.map((s) => <Disconnect key={s} side={s} variant="ghost" size="sm" aria-label={`Disconnect ${c.name}`} />)}
-                {manage && connected && !live.length && <Act size="sm" variant="ghost" aria-label={`Disconnect ${c.name}`} onError={showError} onAct={async () => { await api('connections/close', { id: c.id }); await loadSaved(); }}>Disconnect</Act>}
-                {!slim && <><CopyAddress which={{ id: c.id }} name={c.name} hasPassword={c.hasPassword} />
-                <Button size="icon" variant="ghost" aria-label={`Edit ${c.name}`} title="Edit" onClick={() => setRenaming(c)}><Pencil aria-hidden="true" /></Button>
-                <Button size="icon" variant="ghost" aria-label={`Remove ${c.name}`} title="Remove" onClick={() => ask(`Remove ${c.name} from the list?`, 'The saved name, address and password are removed, and so are its searches and automatic backup schedules. The server, its data and the backups you have aren\'t touched.', 'Remove', async () => { await api('connections/remove', { id: c.id }); await loadSaved(); await poll(); tell('Connection removed'); }, true)}><Trash2 aria-hidden="true" /></Button></>}
-              </Row>
-              {opening === c.id && <Stream />}
-            </li>);
-        })}
-      </ul>
-      {dialog && <OpenDialog {...dialog} onOpen={onOpen} onClose={() => setDialog(null)} />}
-      {renaming && <NameDialog title="Edit this connection" about="The name is only used in this app." start={renaming.name} remember={renaming.hasPassword && !renaming.needsPassword ? renaming.remembered : undefined} onClose={() => setRenaming(null)} onSave={async (name, remember) => { const r = await api('connections/rename', { id: renaming.id, name, remember }); await poll(); tell('Connection saved'); return r; }} />}
-    </>
-  );
-}
 /** Where a server opened from the home page goes: an empty side if there is one, and otherwise the source. The side it was on before is better, because it's still connected there. */
 export function freeSide(c) {
   const now = get();

@@ -9,7 +9,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { supervise } from '../src/update/supervise.js';
 
-const SHELL = 2; // 2 shows notifications itself, also when the window was never opened.
+const SHELL = 3; // 2 shows notifications itself, also when the window was never opened. 3 has a menu for text boxes.
 /** The folder somebody unzipped, or this project while it's being worked on. */
 const HOME = app.isPackaged ? path.dirname(process.execPath) : process.env.MONGOMAN_HOME ?? path.join(import.meta.dirname, '..');
 const ROOT = app.isPackaged ? path.join(HOME, 'app') : path.join(import.meta.dirname, '..');
@@ -162,6 +162,11 @@ function makeWindow() {
   for (const event of ['will-navigate', 'will-redirect']) page.on(event, (e) => { if (!ours(e.url)) { e.preventDefault(); outside(e.url); } });
   page.on('did-change-theme-color', (_, next) => { if (!/^#[0-9a-f]{6}/i.test(next ?? '')) return; const now = next.slice(0, 7); win.setTitleBarOverlay(bar(now)); win.setBackgroundColor(now); if (now !== notes.color) note({ color: now }); });
   page.on('render-process-gone', (_, { reason }) => { if (!leaving && reason !== 'clean-exit') { loaded = false; if (up && win.isVisible()) load(); } });
+  // The page has its own menu for everything else. This one is here because the page may not read the clipboard, so it couldn't paste.
+  page.on('context-menu', (_, { isEditable, selectionText, editFlags: can }) => {
+    const items = isEditable ? [['Undo', 'undo', can.canUndo], null, ['Cut', 'cut', can.canCut], ['Copy', 'copy', can.canCopy], ['Paste', 'paste', can.canPaste], null, ['Select all', 'selectAll', can.canSelectAll]] : selectionText.trim() ? [['Copy', 'copy', can.canCopy]] : [];
+    if (items.length) Menu.buildFromTemplate(items.map((x) => (x ? { label: x[0], role: x[1], enabled: x[2] } : { type: 'separator' }))).popup({ window: win });
+  });
   win.on('close', (e) => { remember(); if (!leaving) { e.preventDefault(); close(); } });
   // Windows is really shutting down. It doesn't wait for long, and must not be held up.
   win.on('session-end', () => { leaving = true; if (child?.connected) child.disconnect(); });
