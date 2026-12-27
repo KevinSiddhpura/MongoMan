@@ -6,7 +6,8 @@ import { browse } from './files/browse.js';
 import { examine } from './move/check.js';
 import { BulkJob, preview } from './explore/bulk.js';
 import { Problem, sameIdentity, scrub } from './shared/connection.js';
-import { Connections, hasPassword } from './servers/connections.js';
+import { Clipboard } from './servers/clipboard.js';
+import { Connections, hasPassword, shareable } from './servers/connections.js';
 import * as explore from './explore/explore.js';
 import { defaultFolder, ExportJob } from './files/export.js';
 import { ImportJob, inspectImport } from './files/import.js';
@@ -47,7 +48,7 @@ const KINDS = {
 };
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
-export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null, notify = null }) {
+export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null, notify = null, clipboard = new Clipboard() }) {
   const notices = new Notices(notify);
   const store = new Store(dataDir);
   const connections = new Connections(dataDir, keeper);
@@ -222,7 +223,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       log(`Changes turned ${on ? 'on' : 'off'} for ${shown(link)}`);
       return {};
     },
-    'GET /api/state': () => ({ app: APP_NAME, source: publicInfo(links.source), target: publicInfo(links.target), job: job?.view() ?? null, unlocked, task: task ? { side: task.side, ...task.view() } : null, folders: { export: defaultFolder(), backup: backupFolder() }, notices: notices.view() }),
+    'GET /api/state': () => ({ app: APP_NAME, source: publicInfo(links.source), target: publicInfo(links.target), job: job?.view() ?? null, unlocked, task: task ? { side: task.side, ...task.view() } : null, folders: { export: defaultFolder(), backup: backupFolder() }, canCopy: clipboard.can, notices: notices.view() }),
     'POST /api/connect': async (body) => {
       const { side, direct, saved, save } = body;
       let { remember } = body;
@@ -256,6 +257,17 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     'POST /api/connections/save': async ({ side, name, remember }) => { const link = seen(side); link.saved = connections.add(name, link.uri); servers.keep(link); searches.adopt(link.info.label, link.saved); log(`Saved the connection ${shown(link)}`); return { ...publicInfo(link), problem: await keepPassword(link.saved, remember) }; },
     'POST /api/connections/rename': async ({ id, name, remember }) => { connections.rename(id, name); return { problem: await keepPassword(id, remember) }; },
     'POST /api/connections/remove': async ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); guard.forget(id); await part(id); return {}; },
+    // For a saved connection by its `id`, or for the server on a `side`.
+    'POST /api/connections/address': ({ id, side }) => ({ address: id ? connections.shareable(id) : shareable(seen(side).uri) }),
+    // Any program on this computer can ask for this, so the answer never has the password in it. It only goes on the clipboard.
+    'POST /api/connections/copy': async (body) => {
+      const { id, side } = body;
+      const link = id ? null : seen(side);
+      body.uri = link ? link.uri : await connections.open(id); // Also lets the password be removed from error messages.
+      await clipboard.copy(body.uri);
+      log(`Copied the address of ${link ? shown(link) : connections.name(id)}, with its password`);
+      return { seconds: clipboard.seconds };
+    },
     'POST /api/people': ({ rename }) => { needLinks(); return listPeople(links.source, links.target, rename); },
     'POST /api/people/copy': async ({ users, passwords, rename }) => {
       needLinks(); needNoRestore();
@@ -437,7 +449,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   async function shutdown() {
     updater?.stop();
     task?.cancel();
-    await Promise.all([job?.pause(), task?.done, schedules.stop(), guard.stop()]);
+    await Promise.all([clipboard.clear(), job?.pause(), task?.done, schedules.stop(), guard.stop()]);
     await Promise.all([drop('source'), drop('target'), watch.close()]);
     await servers.close();
   }

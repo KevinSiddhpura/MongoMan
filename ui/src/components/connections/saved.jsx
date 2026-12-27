@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { api, ask, forgetSource, get, loadSaved, poll, set, showError, tell, useApp } from '@/lib/store';
 import { Act, ErrorNote, Field, Row } from '@/components/common/bits';
 import { Dots, Stream } from '@/components/common/pixels';
+import { CopyAddress } from '@/components/connections/copy';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -124,7 +125,8 @@ export function SavedList({ side, onOpen, action = 'Connect', list, manage, slim
                 }}>{action === 'Connect' && connected ? 'Use this one' : action}</Act>
                 {manage && live.map((s) => <Disconnect key={s} side={s} variant="ghost" size="sm" aria-label={`Disconnect ${c.name}`} />)}
                 {manage && connected && !live.length && <Act size="sm" variant="ghost" aria-label={`Disconnect ${c.name}`} onError={showError} onAct={async () => { await api('connections/close', { id: c.id }); await loadSaved(); }}>Disconnect</Act>}
-                {!slim && <><Button size="icon" variant="ghost" aria-label={`Edit ${c.name}`} title="Edit" onClick={() => setRenaming(c)}><Pencil aria-hidden="true" /></Button>
+                {!slim && <><CopyAddress which={{ id: c.id }} name={c.name} hasPassword={c.hasPassword} />
+                <Button size="icon" variant="ghost" aria-label={`Edit ${c.name}`} title="Edit" onClick={() => setRenaming(c)}><Pencil aria-hidden="true" /></Button>
                 <Button size="icon" variant="ghost" aria-label={`Remove ${c.name}`} title="Remove" onClick={() => ask(`Remove ${c.name} from the list?`, 'The saved name, address and password are removed, and so are its searches and automatic backup schedules. The server, its data and the backups you have aren\'t touched.', 'Remove', async () => { await api('connections/remove', { id: c.id }); await loadSaved(); await poll(); tell('Connection removed'); }, true)}><Trash2 aria-hidden="true" /></Button></>}
               </Row>
               {opening === c.id && <Stream />}

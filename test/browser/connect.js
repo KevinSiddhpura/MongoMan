@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { button, connectTo, inBrowser, part, visit } from '../helpers/browser.js';
+import { button, connectTo, copied, inBrowser, part, visit } from '../helpers/browser.js';
+import { startMongod } from '../helpers/harness.js';
 import { rs, solo } from '../helpers/setup.js';
 
 inBrowser('a server is connected, saved, closed and opened again', async (page) => {
@@ -49,4 +50,43 @@ inBrowser('an address can be pasted, and it stays hidden', async (page) => {
   await address.fill(rs.uri);
   await button(form, 'Connect').click();
   await part(page, 'Connected, not saved').getByText(/Replica set/i).waitFor();
+});
+
+inBrowser('an address is copied without its password, or with it when asked', async (page) => {
+  // What the page itself copies, because a browser in a test may not use the clipboard.
+  await page.evaluate(() => { window.copies = []; navigator.clipboard.writeText = async (text) => { window.copies.push(text); }; });
+  const copies = () => page.evaluate(() => window.copies);
+  const db = await startMongod({ args: ['--auth'] });
+  try {
+    await db.client.db('admin').command({ createUser: 'boss', pwd: 'p@ss', roles: ['root'] });
+    await visit(page, 'connections');
+    await button(page, 'New connection').click();
+    const form = page.getByRole('dialog', { name: 'New connection' });
+    await form.getByRole('radio', { name: 'Paste an address' }).click();
+    await form.getByLabel('Connection address').fill(`mongodb://boss:p%40ss@${db.addr}/?authSource=admin`);
+    await form.getByLabel('Save it as (optional)').fill('Shop');
+    await button(form, 'Connect').click();
+    await form.waitFor({ state: 'hidden' });
+
+    await button(page, 'Copy the address of Shop').click();
+    await page.getByRole('menuitem', { name: 'Copy without password' }).click();
+    await page.getByText('Address copied, without the password').first().waitFor();
+    assert.deepEqual(await copies(), [`mongodb://boss:<password>@${db.addr}/?authSource=admin`]);
+    assert.equal(copied.text, '');
+
+    await button(page, 'Copy the address of Shop').click();
+    await page.getByRole('menuitem', { name: 'Copy with password' }).click();
+    await page.getByText(/It contains your password, and is cleared in 60 seconds/).first().waitFor();
+    assert.equal(copied.text, `mongodb://boss:p%40ss@${db.addr}/?authSource=admin`);
+    assert.equal((await copies()).length, 1, 'the page never had the password');
+  } finally { await db.stop(); }
+});
+
+inBrowser('an address without a login is copied with one click', async (page) => {
+  await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copy = text; }; });
+  await connectTo(page, button(page, 'Connect to a server'), solo, 'Plain');
+  await visit(page, 'connections');
+  await button(page, 'Copy the address of Plain').click();
+  await page.getByText('Address copied').first().waitFor();
+  assert.match(await page.evaluate(() => window.copy), new RegExp(`^mongodb://127\\.0\\.0\\.1:${solo.port}/`));
 });
