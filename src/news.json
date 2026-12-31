@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-31",
+    "items": [
+      "New: a Stop button for searches and aggregations that take long. The server stops working on them too.",
+      "New: Ctrl+Enter runs a search or an aggregation, and Ctrl+S saves the document you're editing.",
+      "Better: Explore has more room for your documents. Saved and recent searches are now in one menu, and it remembers whether you chose List or Table.",
+      "Better: only the window or page that MongoMan opened itself can use it, so other programs and other people on your computer can't. In your browser, a bookmark stops working when MongoMan is started again. Start MongoMan the usual way and it opens the page.",
+      "Better: if a page can't be shown, you see what went wrong and can load it again, instead of an empty window.",
+      "Better: work pages are calmer. The falling squares are only on Home, and the ruler on the right is gone.",
+      "Better: a message about something that went wrong stays until you close it.",
+      "Fixed: going to another page of documents, or refreshing, lost what you were typing in the search.",
+      "Fixed: deleting the last document on a page left you on an empty page.",
+      "In the Windows app, keeping other programs out only comes with a new download, not with an update. Quit MongoMan, then unzip the new one over the same folder. Your data and backups stay."
+    ]
+  },
+  {
     "version": "1.3.9",
     "date": "2026-12-27",
     "items": [
