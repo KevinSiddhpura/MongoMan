@@ -26,6 +26,8 @@ const TOPICS = [
   ['Exploring', [
     ['Can I change something by accident?', 'Not while "Allow changes" is off. It starts off every time you connect. Once it\'s on, deleting always asks first.'],
     ['Can I undo a change?', 'Yes, for single documents. After an edit or a deletion, press "Undo" above the documents. It works for the last 50 changes, until you disconnect or close MongoMan. If someone changed the document after you, nothing is undone, so their change isn\'t lost.'],
+    ['A search takes too long. Can I stop it?', 'Yes. Press Stop next to "Searching…". The server stops working on it too, and you see what was there before.'],
+    ['Are there keyboard shortcuts?', 'Yes, in Explore. Ctrl+Enter runs a search or an aggregation. While you edit or add a document, Ctrl+S saves it. On a Mac, use Cmd.'],
     ['Can I save what I found to a file?', 'Yes. Press "Export" next to a search or an aggregation. It saves everything it finds, not only the page you see.'],
     ['What are rules?', 'They decide which documents a collection accepts, such as "every order needs a number". Open the Rules tab of a collection. MongoMan can suggest rules from the documents you have, and shows which ones would break them. Documents that are already there stay as they are.'],
     ['Why can\'t I save my edit?', 'Usually because someone, or your app, changed the same document while you were editing. Search again to get the newest version, then make your change.'],
@@ -41,7 +43,7 @@ const TOPICS = [
     ['Why does Health say something can\'t be seen?', 'MongoDB only shows these figures to users with the "clusterMonitor" role, which an admin can add. Smaller Atlas plans leave some out for everyone.'],
     ['Can I change or delete many documents at once?', 'Yes. In Explore, turn on "Allow changes", search for the documents, then press "Change all" or "Delete all". You see how many match, with examples, before anything happens. You can have the collection backed up first.'],
     ['Can I undo a change to many documents?', 'Not directly. If you left the backup ticked, restore that file under a new database name, then compare the two or move the documents you need.'],
-    ['Can I keep a search for later?', 'Yes. In Explore, fill in a search and press "Save this search". It becomes a button on that collection, and works the same for aggregations. The last 15 you ran are under Recent, where you can also clear them.'],
+    ['Can I keep a search for later?', 'Yes. In Explore, fill in a search, open "Saved searches" and choose "Save this search". Run it again from the same menu. It works the same for aggregations. The last 15 you ran are there too, and you can also clear them.'],
     ['Where are my searches kept?', 'In the data folder on this computer, as readable text, including the values you searched for. They\'re removed when you delete them, or when you remove that saved connection.'],
     ['What is an index?', 'A lookup list that makes searches fast. Indexes are copied for you.'],
     ['What isn\'t copied?', 'Sharding settings, and Atlas extras such as Search indexes and triggers. Users and roles are copied on their own page, under Move.'],

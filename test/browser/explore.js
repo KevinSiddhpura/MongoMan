@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { button, connectTo, inBrowser } from '../helpers/browser.js';
+import { button, connectTo, inBrowser, visit } from '../helpers/browser.js';
 import { solo } from '../helpers/setup.js';
 
 /** Opens a collection with this many cups in it. */
@@ -36,6 +36,52 @@ inBrowser('deleting the only document on the last page shows the page before it'
   await button(page, 'Delete document cup-21').click();
   await button(page.getByRole('alertdialog', { name: 'Delete this document?' }), 'Delete').click();
   await page.getByText('1 to 20 of 20').waitFor();
+});
+
+inBrowser('a slow search can be stopped, and what was there before stays', async (page) => {
+  await openCups(page, 45);
+  await button(page, 'Write a MongoDB filter').click();
+  const filter = page.getByLabel('Filter', { exact: true });
+  await filter.fill('{ $where: "sleep(500) || true" }');
+  await filter.press('Control+Enter');
+  await page.getByText('Searching…').waitFor();
+  await button(page, 'Stop').click();
+  await page.getByText('1 to 20').waitFor();
+  assert.equal(await page.getByRole('article').count(), 20);
+  assert.equal(await filter.inputValue(), '{ $where: "sleep(500) || true" }', 'it can be changed and tried again');
+  await button(page, 'Next').click();
+  await page.getByText('21 to 40').waitFor();
+});
+
+inBrowser('a search is saved without running it, and run from the menu', async (page) => {
+  await openCups(page, 45);
+  await page.getByLabel('Field', { exact: true }).fill('colour');
+  await page.getByLabel('Value', { exact: true }).fill('red');
+  const menu = (name) => button(page, 'Saved searches').click().then(() => page.getByRole('menuitem', { name }).click());
+  await menu('Save this search');
+  const dialog = page.getByRole('dialog', { name: 'Save this search' });
+  await dialog.getByLabel('Name').fill('Red ones');
+  await dialog.getByLabel('Name').press('Enter');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByText('1 to 20 of 45').waitFor();
+  await menu(/^Red ones/);
+  await page.getByText('1 to 20 of 22').waitFor();
+});
+
+inBrowser('the table stays when another page was open, and Ctrl+S saves a document', async (page) => {
+  await openCups(page, 3);
+  await page.getByRole('radio', { name: 'Table' }).click();
+  await visit(page, 'home');
+  await visit(page, 'explore');
+  await page.getByRole('cell', { name: 'cup-02' }).waitFor();
+  await page.getByRole('switch', { name: 'Allow changes' }).click();
+  await button(page, 'Edit document cup-02').click();
+  const editor = page.getByRole('dialog', { name: 'Edit document' });
+  const box = editor.getByLabel('Document', { exact: true });
+  await box.fill('{ "_id": "cup-02", "colour": "green" }');
+  await box.press('Control+s');
+  await editor.waitFor({ state: 'hidden' });
+  assert.equal((await solo.client.db('shop').collection('cups').findOne({ _id: 'cup-02' })).colour, 'green');
 });
 
 inBrowser('bad news stays on screen until it\'s closed', async (page) => {

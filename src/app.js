@@ -191,7 +191,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
   const there = (place) => { if (!place || !fs.existsSync(place)) throw new Problem('That isn\'t there any more', place ?? '', 'It may have been moved, renamed or deleted.'); return place; };
 
   const routes = {
-    ...Object.fromEntries(Object.entries(looks).map(([name, run]) => [`POST /api/explore/${name}`, (body) => run(seen(body.side), body)])),
+    ...Object.fromEntries(Object.entries(looks).map(([name, run]) => [`POST /api/explore/${name}`, (body, signal) => run(seen(body.side), body, signal)])),
     ...Object.fromEntries(Object.entries(changes).map(([name, run]) => [`POST /api/explore/${name}`, async (body) => { const link = changeable(body.side); const result = await run(link, body, (change) => undo.keep(link, body, change)); if (/^(collection|database)\/remove$/.test(name)) undo.forget(link, { db: body.db, name: body.name }); log(`${told[name](body, result)} ${body.name ? `${body.db}.${body.name}` : body.db} on ${shown(link)}`); return result; }])),
     'POST /api/explore/undoable': (body) => undo.view(seen(body.side), body),
     ...Object.fromEntries(Object.entries({
@@ -488,14 +488,17 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
         if (!handler) return send(res, 404, 'application/json', '{}');
         if (req.headers['x-mongoman'] !== '1') return send(res, 403, 'text/plain', 'Forbidden');
         let body = {};
+        const gone = new AbortController(); // Whoever asked has left, or pressed Stop.
+        res.once('close', () => { if (!res.writableFinished) gone.abort(); });
         // Looking at how things are doesn't hold up an update, but everything else does.
         const counts = req.method === 'POST' && !url.pathname.startsWith('/api/update/') && !url.pathname.startsWith('/api/health');
         if (counts) asked++;
         try {
           if (counts && leaving) throw new Problem('MongoMan is being updated', '', 'Wait a moment, then try again.');
           if (req.method === 'POST') body = await readBody(req);
-          return send(res, 200, 'application/json', JSON.stringify(await handler(body)));
+          return send(res, 200, 'application/json', JSON.stringify(await handler(body, gone.signal)));
         } catch (err) {
+          if (gone.signal.aborted) return undefined;
           let clean = (t) => scrub(t, body.uri);
           for (const link of Object.values(links)) if (link) { const before = clean; clean = (t) => scrub(before(t), link.uri); }
           const problem = err instanceof Problem ? err : { title: 'Something went wrong', detail: err.message, fix: '' };

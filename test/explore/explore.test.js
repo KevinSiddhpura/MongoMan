@@ -5,7 +5,7 @@ import { createApp } from '../../src/app.js';
 import { decode, encode } from '../../src/shared/bson.js';
 import * as x from '../../src/explore/explore.js';
 import { read, write } from '../../src/shared/text.js';
-import { tempDir } from '../helpers/harness.js';
+import { tempDir, waitFor } from '../helpers/harness.js';
 import { rs } from '../helpers/setup.js';
 
 const link = { get client() { return rs.client; } };
@@ -157,5 +157,27 @@ test('nothing can be changed until changes are turned on', async () => {
     await call('connect', { side: 'source', uri: rs.uri });
     assert.equal((await call('explore/insert', add)).title, 'Changes are turned off', 'off again after reconnecting');
     assert.equal(await rs.client.db('look').collection('locked').countDocuments(), 1);
+  } finally { await shutdown(); server.closeAllConnections(); server.close(); }
+});
+
+test('a search that nobody waits for any more stops on the server too', async () => {
+  const { server, shutdown } = createApp({ dataDir: tempDir() });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ask = (path, body, signal) => fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'x-mongoman': '1' }, signal });
+  const slow = async () => (await rs.client.db('admin').aggregate([{ $currentOp: {} }, { $match: { ns: 'look.slow', active: true } }]).toArray()).length;
+  const filter = '{ $expr: { $function: { body: "function () { sleep(300); return true; }", args: [], lang: "js" } } }';
+  try {
+    await rs.client.db('look').collection('slow').insertMany(Array.from({ length: 60 }, (_, i) => ({ _id: i })));
+    await ask('connect', { side: 'source', uri: rs.uri });
+    const questions = { find: { filter }, count: { filter }, fields: { filter }, aggregate: { stages: [{ op: '$match', body: filter }] } };
+    for (const [path, question] of Object.entries(questions)) {
+      const stop = new AbortController();
+      const answer = ask(`explore/${path}`, { side: 'source', db: 'look', name: 'slow', type: 'collection', ...question }, stop.signal);
+      await waitFor(slow, `${path} to start`, 5000);
+      stop.abort();
+      await assert.rejects(answer);
+      await waitFor(async () => !await slow(), `${path} to stop`, 5000);
+    }
+    assert.equal((await ask('explore/find', { side: 'source', db: 'look', name: 'slow' })).ok, true, 'the connection still works');
   } finally { await shutdown(); server.closeAllConnections(); server.close(); }
 });

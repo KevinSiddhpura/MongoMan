@@ -6,6 +6,8 @@ import { Act, ErrorNote, Note, Row, Segments } from '@/components/common/bits';
 import { copyItem, offer } from '@/components/common/right-click';
 import { SortHead, useSort } from '@/components/common/sort';
 import { nextSort } from '@/lib/sort';
+import { isInside, isShortcut, press } from '@/lib/keys';
+import { change as setSetting, useSettings } from '@/lib/settings';
 import { Waiting } from '@/components/common/pixels';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -14,9 +16,10 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { BulkDialog, BulkPanel } from './bulk';
-import { inWords, isEmpty, NO_VALUE, OPS, SearchBar, useSearches } from './searches';
+import { inWords, isEmpty, NO_VALUE, OPS, SearchMenu, useSearches } from './searches';
 import { Code } from './code';
 import { ExportResults } from './export';
+import { Stop } from './stop';
 import { COLOUR, describe, Lines, names, single, sortValue } from './value';
 
 const line = () => ({ key: Math.random(), field: '', op: 'is', value: '' });
@@ -37,36 +40,33 @@ const withSort = (q, next) => ({ ...q, skip: 0, ...(q.mode === 'form' ? { sort: 
 const canSort = (field) => field !== '' && !field.includes('.') && !field.startsWith('$') && field === field.trim();
 const found = (q) => { const only = { ...q, sort: '', sortText: '', fields: '' }; return isEmpty('find', only) ? null : inWords('find', only); };
 
-function Search({ q, edit, known, onSearch }) {
+const SMALL = 'min-h-[calc(var(--control)-.75rem)] py-0';
+/** `menu` is the button with saved searches. */
+function Search({ q, edit, known, menu, onSearch }) {
   const list = useId();
   const form = q.mode === 'form';
-  const buttons = (
-    <Row className="ml-auto">
-      <Button type="button" variant="link" onClick={() => edit({ mode: form ? 'code' : 'form' })}>{form ? 'Write a MongoDB filter' : 'Use the simple search'}</Button>
-      <Button type="button" variant="outline" onClick={() => onSearch({ ...blank(), mode: q.mode, limit: q.limit })}>Clear</Button><Button type="submit">Search</Button>
-    </Row>
-  );
   const rule = (i, patch) => edit({ rules: q.rules.map((r, n) => (n === i ? { ...r, ...patch } : r)) });
   return (
-    <form className="grid gap-3 border-b px-5 py-4" onSubmit={(e) => { e.preventDefault(); onSearch(); }} aria-label="Search">
+    <form className="grid gap-2 border-b px-5 py-2.5" onSubmit={(e) => { e.preventDefault(); if (isInside(e)) onSearch(); }} onKeyDown={(e) => { if (isShortcut(e, 'enter')) { e.preventDefault(); onSearch(); } }} aria-label="Search">
       <datalist id={list}>{known.map((k) => <option key={k} value={k} />)}</datalist>
-      {form ? <>
-        <ul className="grid gap-3">{q.rules.map((r, i) => (
+      <div className="flex items-start gap-2">
+        {form ? <ul className="grid min-w-0 flex-1 gap-2">{q.rules.map((r, i) => (
           <li key={r.key} role="group" aria-label={`Condition ${i + 1}`} className="flex flex-wrap items-center gap-2">
             <Input list={list} className="w-52 flex-none" aria-label="Field" placeholder="Field, such as city" autoComplete="off" spellCheck={false} value={r.field} onChange={(e) => rule(i, { field: e.target.value })} />
             <NativeSelect aria-label="How to compare" value={r.op} onChange={(e) => rule(i, { op: e.target.value })}>{OPS.map(([v, t]) => <NativeSelectOption key={v} value={v}>{t}</NativeSelectOption>)}</NativeSelect>
-            {!NO_VALUE.includes(r.op) && <Input className="w-52 flex-1" aria-label="Value" placeholder="Value" autoComplete="off" spellCheck={false} value={r.value} onChange={(e) => rule(i, { value: e.target.value })} />}
+            {!NO_VALUE.includes(r.op) && <Input className="w-40 flex-1" aria-label="Value" placeholder="Value" autoComplete="off" spellCheck={false} value={r.value} onChange={(e) => rule(i, { value: e.target.value })} />}
             {q.rules.length > 1 && <Button type="button" variant="ghost" size="icon" aria-label={`Remove condition ${i + 1}`} onClick={() => edit({ rules: q.rules.filter((_, n) => n !== i) })}><X aria-hidden="true" /></Button>}
           </li>))}</ul>
-        <Row className="gap-x-6">
-          <Button type="button" variant="link" onClick={() => edit({ rules: [...q.rules, line()] })}><Plus aria-hidden="true" />Add a condition</Button>
+          : <div className="grid min-w-0 flex-1 grid-cols-3 gap-4"><Code label="Filter" placeholder={'{ total: { $gt: 100 } }'} value={q.filter} onChange={(e) => edit({ filter: e.target.value })} /><Code label="Sort" placeholder="{ total: -1 }" value={q.sortText} onChange={(e) => edit({ sortText: e.target.value })} /><Code label="Only these fields" placeholder="{ name: 1 }" value={q.fields} onChange={(e) => edit({ fields: e.target.value })} /></div>}
+        <Button type="button" variant="outline" onClick={() => onSearch({ ...blank(), mode: q.mode, limit: q.limit })}>Clear</Button><Button type="submit" title="Ctrl+Enter" aria-keyshortcuts="Control+Enter">Search</Button>
+      </div>
+      <Row className="gap-x-5 gap-y-2">
+        {form && <><Button type="button" size="sm" variant="link" onClick={() => edit({ rules: [...q.rules, line()] })}><Plus aria-hidden="true" />Add a condition</Button>
           {q.rules.length > 1 && <Segments label="Which conditions must match" value={q.any} onChange={(any) => edit({ any })} options={[['all', 'Match all'], ['any', 'Match any']]} />}
-          <div className="flex flex-wrap items-center gap-2"><Label htmlFor={`${list}-sort`}>Sort by</Label><Input id={`${list}-sort`} list={list} className="w-40" placeholder="Any order" autoComplete="off" value={q.sort} onChange={(e) => edit({ sort: e.target.value })} />
-            <NativeSelect aria-label="Sort direction" value={q.down} onChange={(e) => edit({ down: e.target.value })}><NativeSelectOption value="up">Low to high</NativeSelectOption><NativeSelectOption value="down">High to low</NativeSelectOption></NativeSelect></div>
-          {buttons}
-        </Row>
-      </> : <div className="grid gap-4 grid-cols-3"><Code label="Filter" placeholder={'{ total: { $gt: 100 } }'} value={q.filter} onChange={(e) => edit({ filter: e.target.value })} /><Code label="Sort" placeholder="{ total: -1 }" value={q.sortText} onChange={(e) => edit({ sortText: e.target.value })} /><Code label="Only these fields" placeholder="{ name: 1 }" value={q.fields} onChange={(e) => edit({ fields: e.target.value })} /></div>}
-      {!form && <Row>{buttons}</Row>}
+          <div className="flex items-center gap-2 text-sm"><Label htmlFor={`${list}-sort`}>Sort by</Label><Input id={`${list}-sort`} list={list} className={`w-32 ${SMALL}`} placeholder="Any order" autoComplete="off" value={q.sort} onChange={(e) => edit({ sort: e.target.value })} />
+            <NativeSelect aria-label="Sort direction" className={SMALL} value={q.down} onChange={(e) => edit({ down: e.target.value })}><NativeSelectOption value="up">Low to high</NativeSelectOption><NativeSelectOption value="down">High to low</NativeSelectOption></NativeSelect></div></>}
+        <Row className="ml-auto gap-x-5"><Button type="button" size="sm" variant="link" onClick={() => edit({ mode: form ? 'code' : 'form' })}>{form ? 'Write a MongoDB filter' : 'Use the simple search'}</Button>{menu}</Row>
+      </Row>
     </form>
   );
 }
@@ -75,13 +75,14 @@ function Search({ q, edit, known, onSearch }) {
 function Editor({ start, title, about, action, onSave, onClose }) {
   const [text, setText] = useState(start);
   const [error, setError] = useState(null);
+  const save = useRef(null);
   return (
     <Dialog open onOpenChange={(o) => { if (!o) { if (text === start) onClose(); else ask('Throw away your changes?', 'What you typed isn\'t saved yet.', 'Throw away', onClose, true); } }}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl" onKeyDown={(e) => press(save, e, 's', 'enter')}>
         <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{about}</DialogDescription></DialogHeader>
         <Code label="Document" className="max-h-[48vh] min-h-60 resize-y" value={text} onChange={(e) => setText(e.target.value)} hint={'Put text in quotes. Dates look like { "$date": "2026-01-31T00:00:00Z" }.'} />
         <ErrorNote error={error} />
-        <Row className="justify-end"><Button variant="outline" onClick={() => (text === start ? onClose() : ask('Throw away your changes?', 'What you typed isn\'t saved yet.', 'Throw away', onClose, true))}>Go back</Button><Act busy="Saving…" onError={setError} onAct={async () => { setError(null); await onSave(text); }}>{action}</Act></Row>
+        <Row className="justify-end"><Button variant="outline" onClick={() => (text === start ? onClose() : ask('Throw away your changes?', 'What you typed isn\'t saved yet.', 'Throw away', onClose, true))}>Go back</Button><Act ref={save} title="Ctrl+S" aria-keyshortcuts="Control+S Control+Enter" busy="Saving…" onError={setError} onAct={async () => { setError(null); await onSave(text); }}>{action}</Act></Row>
       </DialogContent>
     </Dialog>
   );
@@ -107,8 +108,8 @@ export function Doc({ doc, where, onChange, onEdit, onCopy, onDelete, canChange,
   return (
     <li>
       <article aria-label={`Document ${label}`} className="overflow-hidden rounded-lg border bg-raised">
-        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 border-b px-5 py-1"><span className="caps text-muted-foreground tabular-nums">{num(n)}</span>{full.text && tools}</header>
-        <div className="px-5 py-3">{full.text ? <div className="min-w-0 divide-y divide-border/60">{lines}</div>
+        <header className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 border-b px-5"><span className="caps text-muted-foreground tabular-nums">{num(n)}</span>{full.text && tools}</header>
+        <div className="px-5 py-1.5">{full.text ? <div className="min-w-0 divide-y divide-border/60">{lines}</div>
           : <Note title={`This document is large (${size(full.size)})`} detail="It wasn't loaded, to keep the page quick.">{full.id && <Act size="sm" onError={showError} onAct={async () => setFull(await api('explore/one', { ...where, id: full.id }))}>Load it</Act>}</Note>}</div>
       </article>
     </li>
@@ -124,7 +125,7 @@ function DocTable({ rows, sort, sortable = () => true, tools }) {
   const columns = [...new Set([...order.current, ...here])].filter((c) => here.has(c)).slice(0, 40);
   useEffect(() => { order.current = columns; });
   const cell = (v) => { if (v === undefined) return ''; const one = single(v); return <span className={COLOUR[one?.[0] ?? 'mark']}>{one ? one[1].slice(0, 120) : describe(v)}</span>; };
-  return <div className="px-5 py-5"><Table className="[&_td]:px-4 [&_td]:py-3.5 [&_th]:h-12 [&_th]:px-4 [&_thead]:bg-raised"><TableHeader><TableRow>{tools && <TableHead className="w-px"><span className="sr-only">Change</span></TableHead>}{columns.map((c) => (sortable(c) ? <SortHead key={c} sort={sort} by={c}>{c}</SortHead> : <TableHead key={c}>{c}</TableHead>))}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i} onContextMenu={offer((e) => { const key = e.target.closest('td')?.dataset.field; const v = key && r[key]; return [...(key && v !== undefined ? [copyItem('Copy value', single(v)?.[1] ?? JSON.stringify(v, null, 2), 'Value copied')] : []), copyItem('Copy document', JSON.stringify(r, null, 2), 'Document copied')]; }, true)}>{tools && <TableCell className="py-1!"><span className="flex">{tools(i)}</span></TableCell>}{columns.map((c) => <TableCell key={c} data-field={c} className="max-w-80 truncate">{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+  return <div className="px-5 py-3"><Table className="[&_td]:px-4 [&_td]:py-3.5 [&_th]:h-12 [&_th]:px-4 [&_thead]:bg-raised"><TableHeader><TableRow>{tools && <TableHead className="w-px"><span className="sr-only">Change</span></TableHead>}{columns.map((c) => (sortable(c) ? <SortHead key={c} sort={sort} by={c}>{c}</SortHead> : <TableHead key={c}>{c}</TableHead>))}</TableRow></TableHeader><TableBody>{rows.map((r, i) => <TableRow key={i} onContextMenu={offer((e) => { const key = e.target.closest('td')?.dataset.field; const v = key && r[key]; return [...(key && v !== undefined ? [copyItem('Copy value', single(v)?.[1] ?? JSON.stringify(v, null, 2), 'Value copied')] : []), copyItem('Copy document', JSON.stringify(r, null, 2), 'Document copied')]; }, true)}>{tools && <TableCell className="py-1!"><span className="flex">{tools(i)}</span></TableCell>}{columns.map((c) => <TableCell key={c} data-field={c} className="max-w-80 truncate">{cell(r[c])}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
 }
 /** Results that are all here already, so they're sorted here too. */
 export function ResultTable({ docs }) {
@@ -136,31 +137,38 @@ export function ResultTable({ docs }) {
 export function Documents({ where, type, canChange, unlocked, q, setQ, onMany }) {
   const [state, setState] = useState({ docs: null });
   const [total, setTotal] = useState(undefined);
-  const [view, setView] = useState('list');
+  const { documents: view } = useSettings();
   const [plan, setPlan] = useState(null);
   const [editor, setEditor] = useState(null);
   const [bulk, setBulk] = useState(null);
   const [undoable, setUndoable] = useState({ count: 0 });
   const searches = useSearches(where, 'find');
-  const used = useRef(q);
-  const turn = useRef(0);
+  const used = useRef(q); // What was last searched for, and `shown` is what the documents on screen come from.
+  const shown = useRef(q);
+  const asking = useRef(null);
   const top = useRef(null);
   /** Shows what `next` finds. What's in the form is left alone, because it may not be searched for yet. */
   async function load(next, recount = true, asked = false) {
-    const mine = ++turn.current;
+    asking.current?.abort();
+    const { signal } = asking.current = new AbortController();
     used.current = next;
-    setPlan(null); setState((s) => ({ ...s, busy: true, error: null }));
+    setPlan(null); setState((s) => ({ ...s, busy: true, stopped: false, error: null }));
     const body = { ...where, type, ...toQuery(next) };
-    if (recount) { setTotal(undefined); api('explore/count', body).then((r) => mine === turn.current && setTotal(r.count), () => mine === turn.current && setTotal(null)); }
+    if (recount) { setTotal(undefined); api('explore/count', body, signal).then((r) => setTotal(r.count), () => { if (!signal.aborted) setTotal(null); }); }
     try {
-      const r = await api('explore/find', body);
-      if (mine === turn.current && !r.docs.length && next.skip) { await load({ ...next, skip: Math.max(0, next.skip - Number(next.limit)) }, recount); return; } // The last ones on this page are gone.
-      if (mine === turn.current) { setState({ ...r, skip: next.skip }); if (recount) say(`${plural(r.docs.length, 'document')} shown`); if (asked && !isEmpty('find', next)) searches.used(next); }
-    } catch (error) { if (mine === turn.current) setState({ docs: null, error }); }
+      const r = await api('explore/find', body, signal);
+      if (!r.docs.length && next.skip) { await load({ ...next, skip: Math.max(0, next.skip - Number(next.limit)) }, recount); return; } // The last ones on this page are gone.
+      shown.current = next;
+      setState({ ...r, skip: next.skip });
+      if (recount) say(`${plural(r.docs.length, 'document')} shown`);
+      if (asked && !isEmpty('find', next)) searches.used(next);
+    } catch (error) { if (!signal.aborted) setState({ docs: null, error }); }
   }
+  /** Goes back to the documents that were here before the search, if there were any. */
+  const stop = () => { asking.current.abort(); used.current = shown.current; setTotal(null); setState((s) => ({ ...s, busy: false, stopped: true })); say('Search stopped'); };
   const lookBack = () => api('explore/undoable', where).then(setUndoable, () => {});
-  useEffect(() => { load(q); lookBack(); return () => { turn.current++; }; }, []);
-  const { docs, more, ms, error, busy } = state;
+  useEffect(() => { load(q); lookBack(); return () => asking.current.abort(); }, []);
+  const { docs, more, ms, error, busy, stopped } = state;
   const refresh = () => load(used.current);
   const search = (next) => { setQ(next); load(next, true, true); };
   /** Another part of the same results. */
@@ -188,24 +196,23 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
   const add = (start = '{\n  "name": ""\n}') => setEditor({ title: 'Add a document', about: 'An _id is made for you. To add several at once, put them in a list: [ {…}, {…} ]', action: 'Add', start, onSave: async (text) => { const r = await api('explore/insert', { ...where, text }); setEditor(null); tell(`${plural(r.added, 'document')} added`); await refresh(); } });
   return (
     <>
-      <Search q={q} edit={(patch) => setQ({ ...q, ...patch })} known={names(parsed)} onSearch={(fresh) => search({ ...(fresh ?? q), skip: 0 })} />
-      <SearchBar kind="find" query={q} searches={searches} onRun={(query) => search(refill(query, q.limit))} />
+      <Search q={q} edit={(patch) => setQ({ ...q, ...patch })} known={names(parsed)} onSearch={(fresh) => search({ ...(fresh ?? q), skip: 0 })} menu={<SearchMenu kind="find" query={q} searches={searches} onRun={(query) => search(refill(query, q.limit))} />} />
       <BulkPanel where={where} onDone={() => { show({ skip: 0 }, true); onMany(); }} />
-      <div ref={top} className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-2">
-        <p role="status">{error ? 'Nothing to show' : !docs || busy ? 'Searching…' : !docs.length ? 'No documents found' : <>{num(state.skip + 1)} to {num(state.skip + docs.length)}{total != null && <> of {num(Math.max(total, state.skip + docs.length))}</>}<span className="text-muted-foreground">, in {num(ms)} ms</span></>}</p>
+      <div ref={top} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-5 py-1.5">
+        <Row><p role="status">{error ? 'Nothing to show' : busy ? 'Searching…' : !docs ? 'Search stopped' : !docs.length ? 'No documents found' : <>{num(state.skip + 1)} to {num(state.skip + docs.length)}{total != null && <> of {num(Math.max(total, state.skip + docs.length))}</>}<span className="text-muted-foreground">, in {num(ms)} ms</span></>}</p>{busy && <Stop onStop={stop} />}</Row>
         <Row>
           {change && undoable.count > 0 && <Act size="sm" variant="outline" busy="Undoing…" onError={showError} onAct={undo}><Undo2 aria-hidden="true" />{undoable.last === 'edit' ? 'Undo the last edit' : 'Undo the last deletion'}</Act>}
           {change && docs?.length > 0 && <><Button size="sm" variant="outline" onClick={() => setBulk('edit')}><Pencil aria-hidden="true" />Change all</Button><Button size="sm" variant="outline" onClick={() => setBulk('delete')}><Trash2 aria-hidden="true" />Delete all</Button></>}
           {change && <Button size="sm" onClick={() => add()}><Plus aria-hidden="true" />Add</Button>}
           {docs?.length > 0 && <ExportResults where={where} query={toQuery(used.current)} about={found(used.current) ? `Every document that matches this search: ${found(used.current)}.` : 'Every document in this collection.'} />}
           <Act size="sm" variant="outline" busy="Checking…" onError={showError} onAct={async () => setPlan(await api('explore/explain', { ...where, ...toQuery(used.current) }))}>How fast is this?</Act>
-          <Segments label="Show as" value={view} onChange={setView} options={[['list', 'List'], ['table', 'Table']]} />
+          <Segments label="Show as" value={view} onChange={(documents) => setSetting({ documents })} options={[['list', 'List'], ['table', 'Table']]} />
         </Row>
       </div>
       {plan && <div className="border-b px-5 py-4"><Note kind={plan.scan && plan.read > 1000 ? 'warn' : 'good'} title={plan.scan ? 'This search reads the whole collection' : `This search uses the index ${plan.indexes.join(', ')}`} detail={`MongoDB read ${plural(plan.read, 'document')} to find ${num(plan.found)}, in ${num(plan.ms)} ms.`} fix={plan.scan && plan.read > 1000 ? 'If you search like this often, add an index for these fields under Indexes.' : undefined} /></div>}
       {error && <div className="px-5 py-5"><ErrorNote error={error} /></div>}
-      {!docs && !error && <Waiting>{null}</Waiting>}
-      {docs && (view === 'table' ? docs.length > 0 && <><DocTable rows={parsed} sort={sort} sortable={canSort} tools={change ? tools : undefined} />{written.length < docs.length && <p className="px-5 pb-5 text-sm text-muted-foreground">{plural(docs.length - written.length, 'document is', 'documents are')} too large for the table. Choose List to see {docs.length - written.length === 1 ? 'it' : 'them'}.</p>}</> : <ul className="grid gap-4 px-5 py-5">{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
+      {!docs && !error && !stopped && <Waiting>{null}</Waiting>}
+      {docs && (view === 'table' ? docs.length > 0 && <><DocTable rows={parsed} sort={sort} sortable={canSort} tools={change ? tools : undefined} />{written.length < docs.length && <p className="px-5 pb-5 text-sm text-muted-foreground">{plural(docs.length - written.length, 'document is', 'documents are')} too large for the table. Choose List to see {docs.length - written.length === 1 ? 'it' : 'them'}.</p>}</> : <ul className="grid gap-3 px-5 py-3">{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
       {docs && (more || state.skip > 0) && <Row className="px-5 py-5"><Button variant="outline" disabled={!state.skip || busy} onClick={() => page(-1)}><ChevronLeft aria-hidden="true" />Previous</Button><Button variant="outline" disabled={!more || busy} onClick={() => page(1)}>Next<ChevronRight aria-hidden="true" /></Button>
         <NativeSelect aria-label="Documents per page" value={used.current.limit} onChange={(e) => show({ limit: e.target.value, skip: 0 })}>{['20', '50', '100'].map((v) => <NativeSelectOption key={v} value={v}>{v} per page</NativeSelectOption>)}</NativeSelect></Row>}
       {bulk && <BulkDialog action={bulk} where={where} search={justSearch(used.current)} words={found(used.current)} known={names(parsed)} onClose={() => setBulk(null)} />}

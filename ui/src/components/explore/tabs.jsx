@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { api, ask, say, tell } from '@/lib/store';
 import { num, plural, size } from '@/lib/format';
+import { press } from '@/lib/keys';
 import { Act, Chip, ErrorNote, Field, Note, Row, Segments, ShareBar } from '@/components/common/bits';
 import { SortHead, useSort } from '@/components/common/sort';
 import { Waiting } from '@/components/common/pixels';
@@ -11,8 +12,9 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Code } from './code';
 import { ExportResults } from './export';
+import { Stop } from './stop';
 import { Doc, ResultTable } from './documents';
-import { SearchBar, useSearches } from './searches';
+import { SearchMenu, useSearches } from './searches';
 
 function useLoad(path, where) {
   const [state, setState] = useState({});
@@ -114,25 +116,26 @@ export function Aggregation({ where, steps, setSteps }) {
   const [view, setView] = useState('table');
   const [ran, setRan] = useState(null); // The steps behind the result, which may have been changed since.
   const searches = useSearches(where, 'steps');
-  const turn = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const asking = useRef(null);
+  const go = useRef(null);
+  useEffect(() => () => asking.current?.abort(), []);
   const run = async (stages = steps) => {
-    const mine = ++turn.current;
-    setError(null);
+    asking.current?.abort();
+    const { signal } = asking.current = new AbortController();
+    setError(null); setBusy(true);
     try {
-      const r = await api('explore/aggregate', { ...where, stages, limit: 50 });
-      if (mine !== turn.current) return;
+      const r = await api('explore/aggregate', { ...where, stages, limit: 50 }, signal);
       setResult(r); setRan(stages); say(plural(r.docs.length, 'result'));
       if (stages.length) searches.used({ steps: stages });
-    } catch (e) { if (mine === turn.current) { setError(e); setResult(null); } }
+    } catch (e) { if (!signal.aborted) { setError(e); setResult(null); } } finally { if (asking.current.signal === signal) setBusy(false); }
   };
   const again = ({ steps: old }) => { const next = old.map((s) => ({ ...s, key: Math.random() })); setSteps(next); run(next); };
   const edit = (i, patch) => setSteps(steps.map((s, n) => (n === i ? { ...s, ...patch } : s)));
   const swap = (i, j) => { const next = [...steps]; [next[i], next[j]] = [next[j], next[i]]; setSteps(next); };
   return (
-    <>
-    <SearchBar kind="steps" query={{ steps }} searches={searches} onRun={again} />
-    <div className="grid gap-5 py-5">
-      <p className="max-w-[65ch] px-5 text-muted-foreground">Documents go through these steps from top to bottom. Nothing on the server is changed.</p>
+    <div className="grid gap-4 py-3" onKeyDown={(e) => press(go, e, 'enter')}>
+      <Row className="justify-between px-5"><p className="text-muted-foreground">Documents go through these steps from top to bottom. Nothing on the server is changed.</p><SearchMenu kind="steps" query={{ steps }} searches={searches} onRun={again} /></Row>
       <ol className="grid gap-4 px-5">{steps.map((s, i) => {
         const known = STEPS.find((x) => x[0] === s.op);
         return (
@@ -143,11 +146,10 @@ export function Aggregation({ where, steps, setSteps }) {
             <Code label={<span className="sr-only">Settings for step {i + 1}</span>} value={s.body} onChange={(e) => edit(i, { body: e.target.value })} hint={`For example: ${known[2]}`} />
           </li>);
       })}</ol>
-      <Row className="px-5"><Act busy="Running…" onAct={() => run()}>Run</Act><Button variant="outline" onClick={() => setSteps([...steps, step('$match')])}><Plus aria-hidden="true" />Add a step</Button></Row>
+      <Row className="px-5"><Act ref={go} title="Ctrl+Enter" aria-keyshortcuts="Control+Enter" busy="Running…" onAct={() => run()}>Run</Act>{busy && <Stop onStop={() => { asking.current.abort(); say('Stopped'); }} />}<Button variant="outline" onClick={() => setSteps([...steps, step('$match')])}><Plus aria-hidden="true" />Add a step</Button></Row>
       {error && <div className="px-5"><ErrorNote error={error} /></div>}
       {result && <div className="border-t"><div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4"><p role="status">{result.more ? 'The first 50 results' : plural(result.docs.length, 'result')}<span className="text-muted-foreground">, in {num(result.ms)} ms</span></p><Row>{result.docs.length > 0 && <ExportResults where={where} query={{ kind: 'steps', stages: ran }} about="Everything that comes out of the last step." />}<Segments label="Show results as" value={view} onChange={setView} options={[['table', 'Table'], ['list', 'List']]} /></Row></div>
         {!result.docs.length ? <div className="p-5"><Note title="No documents came out of the last step" /></div> : view === 'table' ? <ResultTable docs={result.docs} /> : <ul className="grid gap-4 p-5">{result.docs.map((d, i) => <Doc key={i} n={i + 1} doc={d} where={where} />)}</ul>}</div>}
     </div>
-    </>
   );
 }
