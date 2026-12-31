@@ -242,7 +242,7 @@ All of these are in **Settings**, the gear at the top.
 - Light, dark or your device's colours, and a high contrast mode
 - Text from 100% to 175%, wider spacing, and the easy-to-read Atkinson Hyperlegible font
 - Labels without capital letters, underlined links, and bigger buttons
-- Reduced movement, which also turns off the drifting pixels
+- Reduced movement, which also turns off the drifting pixels on Home
 - Progress read out by screen readers, and an optional sound when something finishes
 - Everything can be used with only a keyboard
 

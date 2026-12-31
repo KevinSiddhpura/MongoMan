@@ -99,7 +99,7 @@ export function Footer() {
   );
 }
 
-/** Slow pixels falling behind the page. Decoration only, and gone when movement is reduced. */
+/** Slow pixels falling behind Home. Decoration only, and gone when movement is reduced. */
 export function Flakes() {
   useSettings();
   if (isStill()) return null;

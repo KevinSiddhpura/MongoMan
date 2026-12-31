@@ -32,3 +32,12 @@ inBrowser('a page that breaks says so, and the rest still works', async (page, w
   await page.getByText('Nothing here yet.').waitFor();
   wrong.length = 0;
 });
+
+inBrowser('only Home has falling squares, and none when movement is reduced', async (page) => {
+  const squares = page.locator('.flake');
+  assert.equal(await squares.count(), 0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await squares.first().waitFor({ state: 'attached' });
+  await visit(page, 'health');
+  assert.equal(await squares.count(), 0);
+});
