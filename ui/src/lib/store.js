@@ -54,9 +54,10 @@ function readRoute(first) {
 export const showError = (e) => set({ dialog: { title: e.title ?? 'Something went wrong', text: e.detail ?? e.message ?? '', fix: e.fix } });
 export const ask = (title, text, yes, onYes, danger = false, fix) => set({ dialog: { title, text, yes, onYes, danger, fix } });
 export const say = (message) => set({ message });
-/** Says it, and shows it on screen for a moment. */
 let hide;
-export const tell = (message) => { clearTimeout(hide); set({ message, toast: message }); hide = setTimeout(() => set({ toast: null }), 5000); };
+export const closeToast = () => { clearTimeout(hide); set({ toast: null }); };
+/** Says it, and shows it on screen for a moment. Bad news stays until it's closed, because nobody may be looking when it comes. */
+export const tell = (message, bad = false) => { closeToast(); set({ message, toast: { message, bad } }); if (!bad) hide = setTimeout(closeToast, 5000); };
 
 // ---------- progress ----------
 export const ACTIVE = ['copying', 'indexing', 'syncing', 'finishing', 'pausing'];
@@ -123,7 +124,7 @@ function finishedNews(title, good) {
 /** What happened without anybody pressing a button, such as an automatic backup that didn't work. */
 function hearNotices({ native, list }) {
   for (const n of heard ? list.filter((x) => !heard.has(x.id)) : []) {
-    tell(n.text ? `${n.title}. ${n.text}` : n.title);
+    tell(n.text ? `${n.title}. ${n.text}` : n.title, n.bad);
     chime(!n.bad);
     if (!native) notify(n.title, n.text);
   }

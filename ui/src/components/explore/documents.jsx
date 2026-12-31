@@ -90,7 +90,8 @@ function Editor({ start, title, about, action, onSave, onClose }) {
 export function Doc({ doc, where, onChange, onEdit, onCopy, onDelete, canChange, n }) {
   const [full, setFull] = useState(doc);
   useEffect(() => setFull(doc), [doc]);
-  const value = full.text && JSON.parse(full.text);
+  // Kept while the search above is being typed in, so a page of large documents doesn't slow that down.
+  const [value, lines] = useMemo(() => { const v = full.text && JSON.parse(full.text); return [v, v && <Lines value={v} />]; }, [full.text]);
   const id = value && '_id' in value ? single(value._id)?.[1] : null;
   const label = id ?? `number ${n}`;
   const tool = (name, Icon, run) => <Button size="sm" variant="ghost" aria-label={`${name} document ${label}`} onClick={run}><Icon aria-hidden="true" />{name}</Button>;
@@ -107,7 +108,7 @@ export function Doc({ doc, where, onChange, onEdit, onCopy, onDelete, canChange,
     <li>
       <article aria-label={`Document ${label}`} className="overflow-hidden rounded-lg border bg-raised">
         <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 border-b px-5 py-1"><span className="caps text-muted-foreground tabular-nums">{num(n)}</span>{full.text && tools}</header>
-        <div className="px-5 py-3">{full.text ? <div className="min-w-0 divide-y divide-border/60"><Lines value={value} /></div>
+        <div className="px-5 py-3">{full.text ? <div className="min-w-0 divide-y divide-border/60">{lines}</div>
           : <Note title={`This document is large (${size(full.size)})`} detail="It wasn't loaded, to keep the page quick.">{full.id && <Act size="sm" onError={showError} onAct={async () => setFull(await api('explore/one', { ...where, id: full.id }))}>Load it</Act>}</Note>}</div>
       </article>
     </li>
@@ -144,22 +145,27 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
   const used = useRef(q);
   const turn = useRef(0);
   const top = useRef(null);
-  async function load(next = q, recount = true, asked = false) {
+  /** Shows what `next` finds. What's in the form is left alone, because it may not be searched for yet. */
+  async function load(next, recount = true, asked = false) {
     const mine = ++turn.current;
     used.current = next;
-    setQ(next); setPlan(null); setState((s) => ({ ...s, busy: true, error: null }));
+    setPlan(null); setState((s) => ({ ...s, busy: true, error: null }));
     const body = { ...where, type, ...toQuery(next) };
     if (recount) { setTotal(undefined); api('explore/count', body).then((r) => mine === turn.current && setTotal(r.count), () => mine === turn.current && setTotal(null)); }
     try {
       const r = await api('explore/find', body);
+      if (mine === turn.current && !r.docs.length && next.skip) { await load({ ...next, skip: Math.max(0, next.skip - Number(next.limit)) }, recount); return; } // The last ones on this page are gone.
       if (mine === turn.current) { setState({ ...r, skip: next.skip }); if (recount) say(`${plural(r.docs.length, 'document')} shown`); if (asked && !isEmpty('find', next)) searches.used(next); }
     } catch (error) { if (mine === turn.current) setState({ docs: null, error }); }
   }
   const lookBack = () => api('explore/undoable', where).then(setUndoable, () => {});
-  useEffect(() => { load(); lookBack(); return () => { turn.current++; }; }, []);
+  useEffect(() => { load(q); lookBack(); return () => { turn.current++; }; }, []);
   const { docs, more, ms, error, busy } = state;
   const refresh = () => load(used.current);
-  const page = (step) => { load({ ...used.current, skip: Math.max(0, used.current.skip + step * Number(used.current.limit)) }, false); top.current?.scrollIntoView({ block: 'nearest' }); };
+  const search = (next) => { setQ(next); load(next, true, true); };
+  /** Another part of the same results. */
+  const show = (part, recount = false) => { setQ({ ...q, ...part }); load({ ...used.current, ...part }, recount); };
+  const page = (step) => { show({ skip: Math.max(0, used.current.skip + step * Number(used.current.limit)) }); top.current?.scrollIntoView({ block: 'nearest' }); };
   const parsed = useMemo(() => rowsOf(docs ?? []), [docs]);
   const written = useMemo(() => (docs ?? []).filter((d) => d.text), [docs]); // The same ones, as they came.
   // Sorts everything that matches, not only this page. What's typed but not searched for yet stays typed.
@@ -182,9 +188,9 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
   const add = (start = '{\n  "name": ""\n}') => setEditor({ title: 'Add a document', about: 'An _id is made for you. To add several at once, put them in a list: [ {…}, {…} ]', action: 'Add', start, onSave: async (text) => { const r = await api('explore/insert', { ...where, text }); setEditor(null); tell(`${plural(r.added, 'document')} added`); await refresh(); } });
   return (
     <>
-      <Search q={q} edit={(patch) => setQ({ ...q, ...patch })} known={names(parsed)} onSearch={(fresh) => load({ ...(fresh ?? q), skip: 0 }, true, true)} />
-      <SearchBar kind="find" query={q} searches={searches} onRun={(query) => load(refill(query, q.limit), true, true)} />
-      <BulkPanel where={where} onDone={() => { load({ ...used.current, skip: 0 }); onMany(); }} />
+      <Search q={q} edit={(patch) => setQ({ ...q, ...patch })} known={names(parsed)} onSearch={(fresh) => search({ ...(fresh ?? q), skip: 0 })} />
+      <SearchBar kind="find" query={q} searches={searches} onRun={(query) => search(refill(query, q.limit))} />
+      <BulkPanel where={where} onDone={() => { show({ skip: 0 }, true); onMany(); }} />
       <div ref={top} className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-2">
         <p role="status">{error ? 'Nothing to show' : !docs || busy ? 'Searching…' : !docs.length ? 'No documents found' : <>{num(state.skip + 1)} to {num(state.skip + docs.length)}{total != null && <> of {num(Math.max(total, state.skip + docs.length))}</>}<span className="text-muted-foreground">, in {num(ms)} ms</span></>}</p>
         <Row>
@@ -201,7 +207,7 @@ export function Documents({ where, type, canChange, unlocked, q, setQ, onMany })
       {!docs && !error && <Waiting>{null}</Waiting>}
       {docs && (view === 'table' ? docs.length > 0 && <><DocTable rows={parsed} sort={sort} sortable={canSort} tools={change ? tools : undefined} />{written.length < docs.length && <p className="px-5 pb-5 text-sm text-muted-foreground">{plural(docs.length - written.length, 'document is', 'documents are')} too large for the table. Choose List to see {docs.length - written.length === 1 ? 'it' : 'them'}.</p>}</> : <ul className="grid gap-4 px-5 py-5">{docs.map((d, i) => <Doc key={d.id ?? i} n={state.skip + i + 1} doc={d} where={where} canChange={change} onChange {...actions} />)}</ul>)}
       {docs && (more || state.skip > 0) && <Row className="px-5 py-5"><Button variant="outline" disabled={!state.skip || busy} onClick={() => page(-1)}><ChevronLeft aria-hidden="true" />Previous</Button><Button variant="outline" disabled={!more || busy} onClick={() => page(1)}>Next<ChevronRight aria-hidden="true" /></Button>
-        <NativeSelect aria-label="Documents per page" value={used.current.limit} onChange={(e) => load({ ...used.current, limit: e.target.value, skip: 0 }, false)}>{['20', '50', '100'].map((v) => <NativeSelectOption key={v} value={v}>{v} per page</NativeSelectOption>)}</NativeSelect></Row>}
+        <NativeSelect aria-label="Documents per page" value={used.current.limit} onChange={(e) => show({ limit: e.target.value, skip: 0 })}>{['20', '50', '100'].map((v) => <NativeSelectOption key={v} value={v}>{v} per page</NativeSelectOption>)}</NativeSelect></Row>}
       {bulk && <BulkDialog action={bulk} where={where} search={justSearch(used.current)} words={found(used.current)} known={names(parsed)} onClose={() => setBulk(null)} />}
       {editor && <Editor {...editor} onClose={() => setEditor(null)} />}
     </>

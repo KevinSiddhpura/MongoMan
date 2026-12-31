@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, Menu, Moon, Power, Settings, Sun, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Menu, Moon, Power, Settings, Sun, TriangleAlert, X } from 'lucide-react';
 import { cn } from 'cn';
 import { change, inBar, isDark, isStill, useSettings } from '@/lib/settings';
-import { ACTIVE, api, ask, checkUpdate, go, goStep, jobProgress, opens, openUpdate, set, showError, TASK, taskProgress, TITLES, useApp } from '@/lib/store';
+import { ACTIVE, api, ask, checkUpdate, closeToast, go, goStep, jobProgress, opens, openUpdate, set, showError, TASK, taskProgress, TITLES, useApp } from '@/lib/store';
 import { AUTHOR } from '@/lib/author';
 import { openAt } from '@/lib/places';
 import { BADGE, MENU, PAGE } from '@/lib/pages';
 import { Act, useWide } from '@/components/common/bits';
 import { Index } from '@/components/common/rail';
+import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
@@ -133,7 +134,15 @@ export function StepIndex({ steps, step, allowed, side }) {
 
 export function Toast() {
   const { toast } = useApp();
-  return toast && <div aria-hidden="true" className="enter fixed right-5 bottom-5 z-50 flex max-w-sm items-center gap-3 rounded-lg border border-good bg-raised px-5 py-4 font-medium"><Check className="size-5 shrink-0 text-good" />{toast}</div>;
+  if (!toast) return null;
+  const Icon = toast.bad ? TriangleAlert : Check;
+  return (
+    <div className={cn('enter fixed right-5 bottom-5 z-50 flex max-w-sm items-center gap-3 rounded-lg border bg-raised px-5 py-4 font-medium', toast.bad ? 'border-warn' : 'border-good')}>
+      <Icon className={cn('size-5 shrink-0', toast.bad ? 'text-warn' : 'text-good')} aria-hidden="true" />
+      <span aria-hidden="true" className="min-w-0 wrap-anywhere">{toast.message}</span>
+      {toast.bad && <Button size="icon" variant="ghost" aria-label="Close this message" onClick={closeToast}><X aria-hidden="true" /></Button>}
+    </div>
+  );
 }
 
 export function MessageDialog() {
