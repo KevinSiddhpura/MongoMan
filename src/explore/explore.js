@@ -101,7 +101,8 @@ async function steady(coll, filter, sort) {
   return new Map([...keys.map((k) => [k, get(sort, k)]), ['_id', 1]]);
 }
 
-export async function find(link, q) {
+/** Everything that only looks gets a `signal`. When that's aborted, because nobody waits for the answer any more, the server stops working on it too. */
+export async function find(link, q, signal) {
   const coll = at(link, q);
   const filter = toFilter(q);
   const only = readObject(q.fields, 'The list of fields');
@@ -111,7 +112,7 @@ export async function find(link, q) {
   return plainly(async () => {
     const start = Date.now();
     const sort = order && await steady(coll, filter, order);
-    const cursor = coll.find(filter, { raw: true, maxTimeMS: LONG, skip: number(q.skip, 0, 1e9), limit: limit + 1, batchSize: limit + 1, ...(partial ? { projection: only } : {}), ...(sort ? { sort, allowDiskUse: true } : {}) });
+    const cursor = coll.find(filter, { signal, raw: true, maxTimeMS: LONG, skip: number(q.skip, 0, 1e9), limit: limit + 1, batchSize: limit + 1, ...(partial ? { projection: only } : {}), ...(sort ? { sort, allowDiskUse: true } : {}) });
     const list = [];
     try { for await (const d of cursor) list.push(bytes(d)); } finally { await cursor.close(); }
     return { docs: list.slice(0, limit).map((r) => show(r, { change: !partial })), more: list.length > limit, ms: Date.now() - start, filter: write(filter) };
@@ -123,11 +124,11 @@ export const findOne = (link, q) => plainly(async () => {
   return show(bytes(raw), { whole: true });
 });
 
-export const count = (link, q) => plainly(async () => {
+export const count = (link, q, signal) => plainly(async () => {
   const filter = toFilter(q);
   try {
     if (!keysOf(filter).length && q.type === 'collection') return { count: await at(link, q).estimatedDocumentCount({ maxTimeMS: 8000 }) };
-    return { count: await at(link, q).countDocuments(filter, { maxTimeMS: 8000 }) };
+    return { count: await at(link, q).countDocuments(filter, { signal, maxTimeMS: 8000 }) };
   } catch (e) { if (e.code === 50) return { count: null }; throw e; }
 });
 
@@ -161,12 +162,12 @@ function stagesOf(q) {
   if (stages.some((s) => Object.keys(s).some((k) => WRITES.has(k)))) throw new Problem('Steps that write aren\'t allowed here', '$out and $merge change data on the server.', 'Use Move or Export to save results somewhere else.');
   return stages;
 }
-export const aggregate = (link, q) => plainly(async () => {
+export const aggregate = (link, q, signal) => plainly(async () => {
   const stages = stagesOf(q);
   const limit = number(q.limit, 20, 100) || 20;
   const start = Date.now();
   // The extra $limit only trims what is shown. It can't change the result of the steps before it.
-  const cursor = at(link, q).aggregate([...stages, { $limit: limit + 1 }], { raw: true, maxTimeMS: LONG, allowDiskUse: true });
+  const cursor = at(link, q).aggregate([...stages, { $limit: limit + 1 }], { signal, raw: true, maxTimeMS: LONG, allowDiskUse: true });
   const list = [];
   try { for await (const d of cursor) list.push(bytes(d)); } finally { await cursor.close(); }
   return { docs: list.slice(0, limit).map((r) => show(r, { change: false })), more: list.length > limit, ms: Date.now() - start };
@@ -182,7 +183,7 @@ export function everything(q) {
 // ---------- fields ----------
 const NAMES = { Int32: 'Number', Double: 'Number', Long: 'Number', Decimal128: 'Number', ObjectId: 'ID', Binary: 'Binary', Timestamp: 'Timestamp', BSONRegExp: 'Pattern', MinKey: 'Min key', MaxKey: 'Max key', Code: 'Code', DBRef: 'Reference', BSONSymbol: 'Text' };
 const kindOf = (v) => (v === null || v === undefined ? 'Empty' : Array.isArray(v) ? 'List' : v instanceof Date ? 'Date' : typeof v === 'string' ? 'Text' : typeof v === 'boolean' ? 'Yes or no' : typeof v === 'number' ? 'Number' : NAMES[v._bsontype] ?? 'Object');
-export const fields = (link, q) => plainly(async () => {
+export const fields = (link, q, signal) => plainly(async () => {
   const filter = toFilter(q);
   const found = new Map();
   let total = 0;
@@ -201,7 +202,7 @@ export const fields = (link, q) => plainly(async () => {
     if (kind === 'Object' && depth < 6) for (const k of keysOf(v)) note(`${path}.${k}`, get(v, k), depth + 1);
     if (kind === 'List' && depth < 6) for (const x of v.slice(0, 20)) if (isObject(x)) for (const k of keysOf(x)) note(`${path}.${k}`, get(x, k), depth + 1);
   };
-  const cursor = at(link, q).aggregate([{ $match: filter }, { $sample: { size: SAMPLE } }], { raw: true, maxTimeMS: LONG, allowDiskUse: true });
+  const cursor = at(link, q).aggregate([{ $match: filter }, { $sample: { size: SAMPLE } }], { signal, raw: true, maxTimeMS: LONG, allowDiskUse: true });
   try { for await (const d of cursor) { const { doc } = decode(bytes(d)); for (const k of keysOf(doc)) note(k, get(doc, k), 0); total++; } } finally { await cursor.close(); }
   const edge = (e) => e && (e.kind === 'Date' ? new Date(e.n).toISOString() : e.n);
   return { sampled: total, fields: [...found.values()].map((f) => {

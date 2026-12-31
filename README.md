@@ -112,8 +112,10 @@ Explore starts as read-only. Nothing can be changed until you turn on **Allow ch
 <br>
 
 - **Search** by picking a field, a comparison and a value. You can also write a MongoDB filter yourself.
-- **Save searches** you use often and run them again in one click, or pick one of your last 15 under **Recent**. This works for aggregations too. They're kept for each connection and collection.
-- **View** documents as a list or a table. Press a column in the table to sort the whole collection by it.
+- **Save searches** you use often and run them again from the **Saved searches** menu, which also has the last 15 you ran. This works for aggregations too. They're kept for each connection and collection.
+- **View** documents as a list or a table. MongoMan remembers which one you like. Press a column in the table to sort the whole collection by it.
+- **Stop** a search that takes too long. Your server stops working on it too.
+- **Use the keyboard**: Ctrl+Enter runs a search or an aggregation, and Ctrl+S saves the document you're editing.
 - **Make the list of collections wider or narrower** by dragging its edge. A double-click puts it back.
 - **Edit, add, duplicate and delete** documents, in the list and in the table.
 - **Undo** the last edits and deletions of single documents, up to 50. If someone changed a document after you, nothing is undone, so their change isn't lost.

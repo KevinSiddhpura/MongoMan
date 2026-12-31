@@ -101,9 +101,8 @@ function Collection({ connection, side, item, unlocked, onGone, onMany, onDb }) 
   const shared = { where, canChange, unlocked };
   return (
     <Tabs value={tab} onValueChange={(t) => { kept.tab = t; setTab(t); }} className="gap-0">
-      <div className="grid gap-1 border-b px-5 py-3">
-        <Row className="gap-x-2"><Back onBack={() => onDb(item.db)}>Back to {item.db}</Back><Button variant="ghost" size="sm" onClick={() => onDb(null)}>All databases</Button></Row>
-        <Row className="justify-between gap-x-8"><h2 className="display text-2xl break-all">{item.name}</h2><TabsList><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="fields">Fields</TabsTrigger>{canChange && <><TabsTrigger value="indexes">Indexes</TabsTrigger><TabsTrigger value="rules">Rules</TabsTrigger></>}<TabsTrigger value="aggregation">Aggregation</TabsTrigger></TabsList>{unlocked && item.type !== 'timeseries' && <Delete kind="collection" name={item.name} path="explore/collection/remove" body={where} onDone={onGone}>All its documents and indexes are deleted from {item.db}.</Delete>}</Row>
+      <div className="grid gap-1 border-b px-5 py-1.5">
+        <Row className="justify-between gap-x-8 gap-y-1"><Row className="min-w-0 gap-x-2 gap-y-0"><Back onBack={() => onDb(item.db)}>Back to {item.db}</Back><h2 className="display text-xl break-all">{item.name}</h2></Row><TabsList><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="fields">Fields</TabsTrigger>{canChange && <><TabsTrigger value="indexes">Indexes</TabsTrigger><TabsTrigger value="rules">Rules</TabsTrigger></>}<TabsTrigger value="aggregation">Aggregation</TabsTrigger></TabsList>{unlocked && item.type !== 'timeseries' && <Delete kind="collection" name={item.name} path="explore/collection/remove" body={where} onDone={onGone}>All its documents and indexes are deleted from {item.db}.</Delete>}</Row>
         {!canChange && <p className="text-muted-foreground">{item.type === 'view' ? 'This is a view: a saved search on another collection. It can be read but not changed.' : 'This is a time-series collection. It can be read here but not changed.'}</p>}
       </div>
       <TabsContent value="documents"><Documents {...shared} type={item.type} onMany={onMany} q={q} setQ={(next) => { kept.q[memory] = next; setQ(next); }} /></TabsContent>

@@ -35,7 +35,7 @@ export function sortValue(v) {
 }
 /** One colour for each kind of value, wherever data is shown. `name` and `mark` are the field names and brackets in code. */
 export const COLOUR = { text: 'text-from', number: 'text-to tabular-nums', flag: 'text-violet', id: 'text-teal', date: 'text-good', other: 'text-rose', empty: 'text-muted-foreground', name: 'text-foreground', mark: 'text-muted-foreground', plain: 'text-foreground' };
-const ROW = 'grid grid-cols-[minmax(7rem,15rem)_minmax(0,1fr)] gap-6 py-2';
+const ROW = 'grid grid-cols-[minmax(7rem,15rem)_minmax(0,1fr)] gap-6 py-1.5';
 export const describe = (v) => (Array.isArray(v) ? `List of ${num(v.length)}` : `${num(Object.keys(v).length)} ${Object.keys(v).length === 1 ? 'field' : 'fields'}`);
 
 function Line({ name, value, depth }) {
@@ -46,7 +46,7 @@ function Line({ name, value, depth }) {
   if (!entries.length) return <div className={ROW}>{label}<span className="text-muted-foreground">{Array.isArray(value) ? 'Empty list' : 'Empty object'}</span></div>;
   return (
     <details open={depth < 1 && entries.length <= 6}>
-      <summary className="rounded-sm py-2 hover:bg-muted">{label}<span className="ml-3 text-sm text-muted-foreground">{describe(value)}</span></summary>
+      <summary className="rounded-sm py-1.5 hover:bg-muted">{label}<span className="ml-3 text-sm text-muted-foreground">{describe(value)}</span></summary>
       <div className="mb-2 ml-1.5 divide-y divide-border/60 border-l pl-5"><Lines value={value} depth={depth + 1} /></div>
     </details>
   );

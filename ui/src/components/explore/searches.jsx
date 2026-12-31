@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Bookmark, ChevronDown, History, Pencil, Play, Trash2 } from 'lucide-react';
+import { Bookmark, ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { api, showError, tell } from '@/lib/store';
 import { Act, ErrorNote, Field, Row } from '@/components/common/bits';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 export const OPS = [['is', 'is'], ['not', 'is not'], ['has', 'contains'], ['starts', 'starts with'], ['more', 'is more than'], ['less', 'is less than'], ['exists', 'exists'], ['missing', 'doesn\'t exist']];
 export const NO_VALUE = ['exists', 'missing'];
-const SHOWN = 8;
+const when = (at) => new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 const filled = (q) => (q.rules ?? []).filter((r) => r.field.trim());
 export const isEmpty = (kind, q) => (kind === 'steps' ? !q.steps.length : q.mode === 'code' ? ![q.filter, q.sortText, q.fields].some((t) => t.trim()) : !filled(q).length && !q.sort.trim());
@@ -66,27 +66,25 @@ function Saved({ s, kind, searches, onRun }) {
   );
 }
 
-/** Saved searches as buttons, then the recent ones and a way to save what's typed now. */
-export function SearchBar({ kind, query, searches, onRun }) {
+/** Saved and recent searches behind one button, with a way to save what's typed now. */
+export function SearchMenu({ kind, query, searches, onRun }) {
   const { saved, recent } = searches;
   const [open, setOpen] = useState(null);
   const close = () => setOpen(null);
+  const later = (what) => () => setTimeout(() => setOpen(what)); // Waits for the menu to close, so it can't take the focus back from the dialog.
+  const item = (s, title, text) => <DropdownMenuItem key={s.id} onSelect={() => onRun(s.query)}><span className="min-w-0"><span className="line-clamp-2 wrap-anywhere">{title}</span><span className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">{text}</span></span></DropdownMenuItem>;
   return (
-    <div role="group" aria-label="Saved and recent searches" className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
-      {saved.slice(0, SHOWN).map((s) => <Button key={s.id} size="sm" variant="outline" className="max-w-72" title={inWords(kind, s.query)} aria-label={`Run the saved search ${s.title}`} onClick={() => onRun(s.query)}><Play aria-hidden="true" /><span className="truncate font-sans text-sm tracking-normal normal-case">{s.title}</span></Button>)}
-      {saved.length > 0 ? <Button size="sm" variant="link" onClick={() => setOpen('all')}>{saved.length > SHOWN ? `All ${saved.length} saved` : 'Edit saved'}</Button> : <p className="text-sm text-muted-foreground">Save a search you use often, and run it from here in one click.</p>}
-      <Row className="ml-auto gap-1">
-        {recent.length > 0 && <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button size="sm" variant="ghost"><History aria-hidden="true" />Recent<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[26rem] max-w-(--radix-dropdown-menu-content-available-width)">
-            <DropdownMenuLabel>Run a recent search again</DropdownMenuLabel>
-            {recent.map((s) => <DropdownMenuItem key={s.id} onSelect={() => onRun(s.query)}><span className="min-w-0"><span className="line-clamp-2 wrap-anywhere">{inWords(kind, s.query)}</span><span className="block text-sm text-muted-foreground">{new Date(s.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span></DropdownMenuItem>)}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => searches.call('clear').then(() => tell('Recent searches cleared'), showError)}><Trash2 aria-hidden="true" />Clear recent searches</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>}
-        <Button size="sm" variant="ghost" disabled={isEmpty(kind, query)} onClick={() => setOpen('save')}><Bookmark aria-hidden="true" />Save this search</Button>
-      </Row>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline"><Bookmark aria-hidden="true" />Saved searches<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-[26rem] max-w-(--radix-dropdown-menu-content-available-width)">
+          <DropdownMenuItem disabled={isEmpty(kind, query)} onSelect={later('save')}><Bookmark aria-hidden="true" />Save this search</DropdownMenuItem>
+          {saved.length > 0 && <><DropdownMenuItem onSelect={later('all')}><Pencil aria-hidden="true" />Rename or delete saved ones</DropdownMenuItem>
+            <DropdownMenuSeparator /><DropdownMenuGroup><DropdownMenuLabel>Saved</DropdownMenuLabel>{saved.map((s) => item(s, s.title, inWords(kind, s.query)))}</DropdownMenuGroup></>}
+          {recent.length > 0 && <><DropdownMenuSeparator /><DropdownMenuGroup><DropdownMenuLabel>Recent</DropdownMenuLabel>{recent.map((s) => item(s, inWords(kind, s.query), when(s.at)))}</DropdownMenuGroup>
+            <DropdownMenuSeparator /><DropdownMenuItem onSelect={() => searches.call('clear').then(() => tell('Recent searches cleared'), showError)}><Trash2 aria-hidden="true" />Clear recent searches</DropdownMenuItem></>}
+        </DropdownMenuContent>
+      </DropdownMenu>
       {open === 'save' && <SaveDialog kind={kind} query={query} searches={searches} onClose={close} />}
       <Dialog open={open === 'all' && saved.length > 0} onOpenChange={(o) => !o && close()}>
         <DialogContent>
@@ -94,6 +92,6 @@ export function SearchBar({ kind, query, searches, onRun }) {
           <ul>{saved.map((s) => <Saved key={s.id} s={s} kind={kind} searches={searches} onRun={() => { close(); onRun(s.query); }} />)}</ul>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

@@ -2,13 +2,14 @@ import { useSyncExternalStore } from 'react';
 import { chime, current } from './settings.js';
 import { verifyPercent } from '@/components/tasks/progress-tree';
 
-export async function api(path, body) {
+/** With a `signal`, the question can be taken back. It then fails with `stopped`. */
+export async function api(path, body, signal) {
   const res = await fetch(`/api/${path}`, {
     method: body ? 'POST' : 'GET',
     headers: { 'x-mongoman': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body && JSON.stringify(body),
-  }).catch(() => { throw { title: 'MongoMan isn\'t running any more', detail: state.desktop ? 'It may have been closed.' : 'Its window may have been closed.', fix: state.desktop ? 'Open MongoMan again. Your progress is saved.' : 'Start it again, then reload this page. Your progress is saved.' }; });
-  const data = await res.json();
+    body: body && JSON.stringify(body), signal,
+  }).catch(() => { throw signal?.aborted ? { stopped: true } : { title: 'MongoMan isn\'t running any more', detail: state.desktop ? 'It may have been closed.' : 'Its window may have been closed.', fix: state.desktop ? 'Open MongoMan again. Your progress is saved.' : 'Start it again, then reload this page. Your progress is saved.' }; });
+  const data = await res.json().catch((err) => { throw signal?.aborted ? { stopped: true } : err; });
   if (!res.ok) throw data;
   return data;
 }
