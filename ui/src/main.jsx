@@ -4,10 +4,8 @@ import { createRoot } from 'react-dom/client';
 import '@/lib/settings';
 import { begin, useApp } from '@/lib/store';
 import { Flakes, Footer, MessageDialog, Toast, TopNav } from '@/components/common/frame';
-import { useWide } from '@/components/common/bits';
 import { Crash } from '@/components/common/crash';
 import { useRightClick } from '@/components/common/right-click';
-import { Ruler } from '@/components/common/rail';
 import { NewsDialog, UpdateBar, UpdateDialog } from '@/components/common/update';
 import { Backup } from '@/pages/backup';
 import { ConnectionsPage } from '@/pages/connections';
@@ -36,7 +34,6 @@ function App() {
   const { route, loaded, closed, locked, desktop, message } = useApp();
   const [Page, title] = PAGES[route];
   const full = FULL.includes(route);
-  const beside = useWide(84) && !full;
   const right = useRightClick();
   useEffect(() => { document.title = route === 'home' ? title : `${title} | MongoMan`; }, [route]);
   if (closed) return <Only title={desktop ? 'Closing MongoMan…' : 'MongoMan has closed'}>{!desktop && 'You can close this tab.'}</Only>;
@@ -45,12 +42,11 @@ function App() {
     <div className="app" onContextMenu={right.open}>
       <button type="button" onClick={() => document.getElementById('main').focus()} className="caps fixed top-2 left-2 z-50 -translate-y-24 bg-primary px-5 py-3 text-primary-foreground focus:translate-y-0">Skip to the page</button>
       <TopNav />
-      <Flakes />
+      {route === 'home' && <Flakes />}
       <div className="frame flex flex-1 flex-col" data-full={full || undefined}>
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-clip">{loaded && <><UpdateBar /><Crash key={route}><Page /></Crash></>}</main>
         <Footer />
       </div>
-      {beside && loaded && <Ruler />}
       <div aria-live="polite" role="status" className="sr-only">{message}</div>
       <Toast />
       {loaded && <><NewsDialog /><UpdateDialog /></>}

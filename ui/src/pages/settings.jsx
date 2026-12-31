@@ -37,7 +37,7 @@ export function SettingsPage() {
       </Panes>}
       {tab === 'move' && <Panes cols="1fr 1fr">
       <Section title="Moving and pressing" className="gap-0 py-2">
-        <Pick name="motion" title="Movement" text="Reduced turns off animations and the drifting pixels." options={[['system', 'Match device'], ['full', 'Full'], ['reduced', 'Reduced']]} />
+        <Pick name="motion" title="Movement" text="Reduced turns off animations and the drifting pixels on Home." options={[['system', 'Match device'], ['full', 'Full'], ['reduced', 'Reduced']]} />
         <Toggle name="targets" on="large" off="normal" title="Bigger buttons and fields" />
       </Section>
       <Section title="Hearing and screen readers" className="gap-0 py-2">
