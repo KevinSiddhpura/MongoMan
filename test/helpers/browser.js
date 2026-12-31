@@ -14,13 +14,13 @@ let browser;
 before(async () => { browser = await chromium.launch({ executablePath: process.env.BROWSER || undefined }); });
 after(async () => { await browser?.close(); fs.rmSync(home, { recursive: true, force: true }); });
 
-/** A test with a page that's open on Home. Anything that goes wrong inside the page fails it, also when nothing on screen shows it. */
 /** Stands in for the Windows clipboard, so testing never touches the real one, and it works the same everywhere. */
 export const copied = { can: true, seconds: 60, text: '', async copy(text) { this.text = text; }, async clear() { this.text = ''; } };
 
-export const inBrowser = (name, run, { width = 1366, height = 768 } = {}) => test(name, async () => {
+/** A test with a page that's open on Home. Anything that goes wrong inside the page fails it, also when nothing on screen shows it. A test that causes that itself empties `wrong`. */
+export const inBrowser = (name, run, { width = 1366, height = 768, key } = {}) => test(name, async () => {
   const dataDir = tempDir();
-  const { server, shutdown } = createApp({ dataDir, clipboard: copied });
+  const { server, shutdown } = createApp({ dataDir, key, clipboard: copied });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
   context.setDefaultTimeout(20000);
@@ -31,7 +31,7 @@ export const inBrowser = (name, run, { width = 1366, height = 768 } = {}) => tes
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) wrong.push(m.text()); });
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
-    await run(page);
+    await run(page, wrong);
     if (wrong.length) throw new Error(`Something went wrong in the page:\n${wrong.join('\n')}`);
   } catch (err) {
     if (process.env.BROWSER_PICTURES) {

@@ -2,21 +2,49 @@ import { useSyncExternalStore } from 'react';
 import { chime, current } from './settings.js';
 import { verifyPercent } from '@/components/tasks/progress-tree';
 
-/** With a `signal`, the question can be taken back. It then fails with `stopped`. */
-export async function api(path, body, signal) {
+/** The server only listens to who has its key. All tabs share it, and the Windows app adds its own to every request. */
+const KEY = 'mongoman-key';
+let given = '1';
+const key = () => { try { return localStorage.getItem(KEY) ?? given; } catch { return given; } };
+async function call(path, body, signal) {
   const res = await fetch(`/api/${path}`, {
     method: body ? 'POST' : 'GET',
-    headers: { 'x-mongoman': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { 'x-mongoman': key(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body && JSON.stringify(body), signal,
   }).catch(() => { throw signal?.aborted ? { stopped: true } : { title: 'MongoMan isn\'t running any more', detail: state.desktop ? 'It may have been closed.' : 'Its window may have been closed.', fix: state.desktop ? 'Open MongoMan again. Your progress is saved.' : 'Start it again, then reload this page. Your progress is saved.' }; });
+  if (res.status === 401) set({ locked: true });
+  return res;
+}
+/** With a `signal`, the question can be taken back. It then fails with `stopped`. */
+export async function api(path, body, signal) {
+  const res = await call(path, body, signal);
   const data = await res.json().catch((err) => { throw signal?.aborted ? { stopped: true } : err; });
   if (!res.ok) throw data;
   return data;
 }
+/** Saves an answer as a file. */
+export async function download(path, name) {
+  const res = await call(path);
+  if (!res.ok) throw { title: 'The file couldn\'t be made' };
+  const url = URL.createObjectURL(await res.blob());
+  Object.assign(document.createElement('a'), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+/** MongoMan opens the page with a ticket, which gets the key once. */
+async function enter() {
+  const [, ticket] = window.location.hash.match(/^#\/ticket\/(\w+)$/) ?? [];
+  if (!ticket) return;
+  window.history.replaceState(null, '', '/');
+  try {
+    given = (await api('key', { ticket })).key;
+    localStorage.setItem(KEY, given);
+  } catch { /* It was used before, or storage is off. The next request shows whether this page may go on. */ }
+  set({ locked: false });
+}
 
 const FRESH = { items: null, selected: new Set(), rename: {}, live: false, clash: 'skip', speed: 0, verifyAfter: 'full' };
 let state = {
-  loaded: false, closed: false, desktop: null, notifies: false, update: null, updateOpen: false, newsOpen: false, route: 'home', from: null, step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
+  loaded: false, closed: false, locked: false, desktop: null, notifies: false, update: null, updateOpen: false, newsOpen: false, route: 'home', from: null, step: 'connect', source: null, target: null, job: null, task: null, unlocked: {}, folders: {}, saved: [], restoreFile: '', importTo: null, resumeId: null, rate: 0, message: '', dialog: null, toast: null, side: {}, ...FRESH,
 };
 const listeners = new Set();
 export const get = () => state;
@@ -200,13 +228,15 @@ export async function checkUpdate() {
   if (update.latest) openUpdate(); else tell(`You have the newest version, ${update.version}`);
 }
 export async function begin() {
+  await enter();
+  window.addEventListener('storage', (e) => { if (e.key === KEY && state.locked) window.location.reload(); }); // Another tab was let in.
   readRoute(true);
   window.addEventListener('hashchange', readRoute);
   await Promise.all([poll(), loadSaved(), loadUpdate(), loadDesktop()]);
   const { job } = state;
   set({ loaded: true, ...(job ? { step: job.status === 'copied' ? 'verify' : 'copy' } : {}) });
-  setInterval(() => { if (!state.closed && (state.job || state.task?.status === 'running')) poll(); }, 1000);
-  setInterval(() => { if (!state.closed) poll(); }, 15_000); // For news nobody is waiting for.
+  setInterval(() => { if (!state.closed && !state.locked && (state.job || state.task?.status === 'running')) poll(); }, 1000);
+  setInterval(() => { if (!state.closed && !state.locked) poll(); }, 15_000); // For news nobody is waiting for.
 }
 
 // ---------- actions ----------

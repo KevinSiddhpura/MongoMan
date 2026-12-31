@@ -11,6 +11,7 @@ import { tempDir, waitFor } from '../helpers/harness.js';
 import { packApp, release, running } from '../helpers/release.js';
 
 const ROOT = path.join(import.meta.dirname, '../..');
+const KEY = 'a key for testing';
 /** The real app in a folder of its own, and changed copies of it as new versions. */
 function copyApp() {
   const root = tempDir();
@@ -20,12 +21,12 @@ function copyApp() {
 async function startApp(root, base, env = {}) {
   const port = await new Promise((r) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
   const { MONGOMAN_DATA, ...rest } = process.env; // Its data belongs in its own folder.
-  const child = spawn(process.execPath, [path.join(root, 'src/start.js')], { cwd: root, env: { ...rest, ...env, PORT: port, NO_OPEN: '1', MONGOMAN_TEST_RELEASES: base }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [path.join(root, 'src/start.js')], { cwd: root, env: { ...rest, ...env, MONGOMAN_KEY: KEY, PORT: port, NO_OPEN: '1', MONGOMAN_TEST_RELEASES: base }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (d) => { out += d; });
   const ended = new Promise((r) => child.on('exit', r));
   running.add(() => child.kill());
-  const call = (name, body) => fetch(`http://127.0.0.1:${port}/api/${name}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'x-mongoman': '1' } }).then((r) => r.json()).catch(() => null);
+  const call = (name, body) => fetch(`http://127.0.0.1:${port}/api/${name}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'x-mongoman': KEY } }).then((r) => r.json()).catch(() => null);
   const up = (f = () => true) => waitFor(async () => { if (child.exitCode !== null) throw new Error('It closed'); const v = await call('update'); return v && f(v); }, 'the app', 20000).catch((err) => { throw new Error(`${err.message}\n${out}`); });
   await up();
   return { call, up, ended, out: () => out };
@@ -35,6 +36,7 @@ test('the real app updates itself, keeps its data, and closes properly', { timeo
   const root = copyApp();
   const { base } = await release('9.0.0', packApp('9.0.0'));
   const app = await startApp(root, base);
+  assert.match(app.out(), /#\/ticket\/\w+/, 'there is a link for a browser that didn\'t open');
   const { id, version } = await app.call('update');
   await app.call('update/turn', { on: false });
   assert.equal((await app.call('update/check', {})).latest.version, '9.0.0');

@@ -253,7 +253,8 @@ All of these are in **Settings**, the gear at the top.
 - A move replaces nothing on the target unless you confirm it by typing "replace". A restore or an import never replaces anything.
 - Passwords stay in memory until you quit MongoMan. They're only saved if you tick "Remember the password", and never as readable text. Each one is encrypted (AES-256-GCM), and the key is kept by Windows data protection. A copy of the `data` folder can't be opened on another computer or by another user. Programs running under your own account could still open it, so leave the box unticked on a shared account.
 - **Copy address** leaves the password out unless you choose "Copy with password". That one is kept out of the Windows clipboard history and cleared after 60 seconds, or when MongoMan closes. Until then, other programs you run can read it, as with anything you copy.
-- The app can only be reached from your own computer, and only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Settings**.
+- The app can only be reached from your own computer, and only by the window or page that MongoMan opened itself. It makes a new key every time it starts, and refuses programs and websites that don't have it. A program running under your own account could still find that key, as it could read your other files.
+- It only talks to the servers you connect. Once a day it also asks GitHub which version is the newest, without sending anything about you or your data. You can turn that off in **Settings**.
 
 Backups are only encrypted if you lock them with a password, and exports never are, so keep them somewhere safe. Make a backup before any migration, whichever tool you use.
 
@@ -323,7 +324,7 @@ To change the interface:
 
 ```sh
 npm run ui:install
-npm run ui:dev     # live preview. Run "npm start" next to it
+npm run ui:dev     # live preview. Run "node src/server.js" next to it, which starts the app without a key
 npm run ui:build   # writes the files in public. Commit them with your change
 ```
 

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { APP_NAME, createApp } from './app.js';
 import { Desktop } from './desktop.js';
+import { Key, readKey } from './key.js';
 import { AppLogin, Login } from './login.js';
 import { DATA, ROOT } from './paths.js';
 import { createLog } from './shared/log.js';
@@ -13,11 +14,16 @@ const dataDir = process.env.MONGOMAN_DATA ?? DATA;
 const desktop = Number(process.env.MONGOMAN_DESKTOP) || null;
 /** The first Windows app that can show notifications itself. In an older one, the page does it while it's loaded. */
 const NOTIFIES = 2;
-delete process.env.ELECTRON_RUN_AS_NODE; // Only meant for this process, not for the programs it opens.
+const key = new Key(process.env.MONGOMAN_KEY);
+const own = { 'x-mongoman': process.env.MONGOMAN_KEY ?? '1' };
+for (const name of ['ELECTRON_RUN_AS_NODE', 'MONGOMAN_KEY']) delete process.env[name]; // Only meant for this process, not for the programs it opens.
 
-function openBrowser() {
+/** The address of the page, which lets the browser in once. */
+const address = (ticket) => (ticket ? `${url}/#/ticket/${ticket}` : url);
+
+function openBrowser(page) {
   if (process.env.NO_OPEN) return;
-  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', page]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [page]];
   spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true }).on('error', () => {}).unref();
 }
 
@@ -32,24 +38,33 @@ const shortcut = (file) => new Promise((done, fail) => {
   process.once('message', (m) => (m.shortcut ? done() : fail(new Error('Windows couldn\'t make the shortcut.'))));
   process.send({ shortcut: file });
 });
-const { server, shutdown } = createApp({ dataDir, log, onQuit: quit, updates: { root: ROOT, restart, desktop, ...feed }, login: desktop ? new AppLogin(process.execPath, shortcut) : new Login(ROOT), desktop: desktop && new Desktop(dataDir), notify: desktop >= NOTIFIES ? (notice) => process.send({ notice }) : null });
+const { server, shutdown } = createApp({ dataDir, key, log, onQuit: quit, updates: { root: ROOT, restart, desktop, ...feed }, login: desktop ? new AppLogin(process.execPath, shortcut) : new Login(ROOT), desktop: desktop && new Desktop(dataDir), notify: desktop >= NOTIFIES ? (notice) => process.send({ notice }) : null });
 /** Whether the page and the app behind it really answer. A new version is only kept once they do. */
 async function works() {
-  const [page, state] = await Promise.all([fetch(`http://127.0.0.1:${port}/`), fetch(`http://127.0.0.1:${port}/api/state`, { headers: { 'x-mongoman': '1' } })]);
+  const [page, state] = await Promise.all([fetch(`http://127.0.0.1:${port}/`), fetch(`http://127.0.0.1:${port}/api/state`, { headers: own })]);
   return page.ok && state.ok && (await state.json()).app === APP_NAME;
 }
 server.on('error', async (err) => {
   if (err.code === 'EADDRINUSE') {
-    const running = await fetch(`${url}/api/state`, { headers: { 'x-mongoman': '1' } }).then((r) => r.json()).catch(() => null);
-    if (running?.app === APP_NAME) { console.log(process.env.NO_OPEN ? 'MongoMan is already running.' : 'MongoMan is already running. Opening it.'); openBrowser(); return setTimeout(() => process.exit(0), 500); }
-    console.error(`Another program is using port ${port}. Close it, or set PORT to a different number.`);
+    const running = await fetch(`${url}/api/ticket`, { method: 'POST', headers: { 'x-mongoman': readKey(dataDir) ?? '1' } }).then((r) => r.json()).catch(() => null);
+    if (running?.app === APP_NAME && !running.locked) {
+      const page = address(running.ticket);
+      console.log(process.env.NO_OPEN ? `MongoMan is already running at ${page}` : 'MongoMan is already running. Opening it.');
+      openBrowser(page);
+      return setTimeout(() => process.exit(0), 500);
+    }
+    if (running?.locked) console.error(`MongoMan is already running from another folder, or for somebody else on this computer. Close that one, or set PORT to a different number.`);
+    else console.error(`Another program is using port ${port}. Close it, or set PORT to a different number.`);
   } else console.error(err.message);
   process.exit(1);
 });
 server.listen(port, '127.0.0.1', () => {
   const how = desktop ? 'What the app does is listed below.' : process.env.MONGOMAN_BACKGROUND ? 'It was started when you signed in, so it has no window. What it does is listed below.' : 'Keep this window open while you use it. What the app does is listed below.';
+  key.save(dataDir);
+  const page = address(key.ticket());
   console.log(`\n  MongoMan is running at ${url}\n\n  ${how}\n`);
-  openBrowser();
+  if (page !== url && !desktop && !process.env.MONGOMAN_BACKGROUND) console.log(`  If your browser doesn't open by itself, use this link. It works once, for 5 minutes:\n  ${page}\n`);
+  openBrowser(page);
   if (process.send) works().then((ok) => { if (ok) process.send('ready'); else process.exit(1); }, () => process.exit(1));
 });
 let stopping = false;

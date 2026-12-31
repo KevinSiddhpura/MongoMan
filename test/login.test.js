@@ -43,12 +43,12 @@ test('the file really starts the app, without a window or browser', { skip: proc
   for (const name of ['src', 'public', 'package.json', 'node_modules']) fs.cpSync(path.join(ROOT, name), path.join(root, name), { recursive: true });
   const port = await new Promise((r) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
   const { MONGOMAN_DATA, NO_OPEN, ...rest } = process.env;
-  const env = { ...rest, APPDATA: home, PORT: String(port), MONGOMAN_TEST_RELEASES: 'http://127.0.0.1:1' };
+  const env = { ...rest, APPDATA: home, PORT: String(port), MONGOMAN_KEY: 'a key for testing', MONGOMAN_TEST_RELEASES: 'http://127.0.0.1:1' };
   const login = new Login(root, { env });
   login.turn(true);
   const { file } = entry(root, { env });
   assert.equal(spawnSync('cmd.exe', ['/d', '/c', `.\\${path.basename(file)}`], { cwd: path.dirname(file), env, timeout: 15000 }).status, 0);
-  const call = (name, body) => fetch(`http://127.0.0.1:${port}/api/${name}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'x-mongoman': '1' } }).then((r) => r.json()).catch(() => null);
+  const call = (name, body) => fetch(`http://127.0.0.1:${port}/api/${name}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'x-mongoman': env.MONGOMAN_KEY } }).then((r) => r.json()).catch(() => null);
   await waitFor(() => call('state'), 'the app', 20000);
   assert.equal((await call('login')).on, true);
   assert.equal((await call('login', { on: false })).on, false);

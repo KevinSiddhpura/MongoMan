@@ -31,8 +31,9 @@ MongoMan is a small Node.js server that only this computer can reach, and an int
 - **The source is only read.** Moves, backups, exports and Health never write to it.
 - **Nothing is replaced by surprise.** A move only changes collections it made itself, unless the person types a confirmation. Imports and restores never replace anything.
 - **Passwords are never readable on disk.** They stay in memory, or encrypted if the person ticks "Remember the password". They're kept out of logs and error messages.
-- **Passwords never go to the page.** Any program on the computer can ask the server something, so no answer has a password in it. "Copy with password" is done by `clipboard.js`, which starts a small PowerShell script that puts the address on the clipboard, and takes it off again when its input closes.
+- **Passwords never go to the page.** The page doesn't need them, so no answer has a password in it. "Copy with password" is done by `clipboard.js`, which starts a small PowerShell script that puts the address on the clipboard, and takes it off again when its input closes.
 - **Only this computer can connect.** The server listens on 127.0.0.1 and refuses requests from other sites.
+- **Only our own page gets an answer.** `start.js` or `MongoMan.exe` makes a key at every start and hands it to the server, and each request needs it. The window adds it by itself. A browser is opened with a ticket, which it trades for the key once, because other people on the computer can see the address a browser is started with. It isn't a cookie, because programs on other ports would get those too. Without a key in `MONGOMAN_KEY` the server lets every program on this computer in. That's how it runs in an older `MongoMan.exe`, during development and in most tests.
 
 ## Decisions worth knowing
 

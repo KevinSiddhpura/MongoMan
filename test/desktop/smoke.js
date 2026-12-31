@@ -11,6 +11,7 @@ import { tempDir, waitFor } from '../helpers/harness.js';
 import { packApp, release } from '../helpers/release.js';
 
 const PACKED = path.resolve(process.env.MONGOMAN_PACKED ?? path.join(import.meta.dirname, '../../release/MongoMan'));
+const KEY = 'a key for testing';
 const windows = process.env.SystemRoot ?? 'C:\\Windows';
 const freePort = () => new Promise((r) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 const made = [];
@@ -26,11 +27,11 @@ function unzipped() {
 }
 async function startApp(home, base = 'http://127.0.0.1:1', more = {}) {
   const port = await freePort();
-  const env = { SystemRoot: windows, PATH: `${windows}\\System32`, TEMP: process.env.TEMP, USERPROFILE: process.env.USERPROFILE, LOCALAPPDATA: tempDir(), APPDATA: tempDir(), PORT: String(port), MONGOMAN_TEST_RELEASES: base, ...more };
+  const env = { SystemRoot: windows, PATH: `${windows}\\System32`, TEMP: process.env.TEMP, USERPROFILE: process.env.USERPROFILE, LOCALAPPDATA: tempDir(), APPDATA: tempDir(), PORT: String(port), MONGOMAN_TEST_RELEASES: base, MONGOMAN_KEY: KEY, ...more };
   const begun = Date.now();
   const child = spawn(path.join(home, 'MongoMan.exe'), ['--background'], { env, stdio: 'ignore' });
   const ended = new Promise((r) => child.on('exit', r));
-  const call = (name, body) => fetch(`http://127.0.0.1:${port}/api/${name}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'x-mongoman': '1' } }).then((r) => r.json()).catch(() => null);
+  const call = (name, body) => fetch(`http://127.0.0.1:${port}/api/${name}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'x-mongoman': KEY } }).then((r) => r.json()).catch(() => null);
   const log = () => { try { return fs.readFileSync(path.join(home, 'data/mongoman.log'), 'utf8'); } catch { return 'no log'; } };
   const up = (f = () => true) => waitFor(async () => { if (child.exitCode !== null) throw new Error('It closed'); const v = await call('update'); return v && f(v); }, 'the app', 30000).catch((err) => { throw new Error(`${err.message}\n${log()}`); });
   await up();
@@ -41,6 +42,7 @@ test('it needs no Node.js, keeps its things next to MongoMan.exe, and closes com
   const home = unzipped();
   const app = await startApp(home);
   t.diagnostic(`It answered after ${app.took} ms`);
+  assert.equal((await fetch(`http://127.0.0.1:${app.env.PORT}/api/state`, { headers: { 'x-mongoman': 'another program' } })).status, 401);
   assert.deepEqual(await app.call('desktop'), { tray: true, busy: null });
   assert.equal((await app.call('state')).folders.backup, path.join(home, 'backups'));
   assert.equal((await app.call('state')).notices.native, true, 'it shows notifications without a page');
