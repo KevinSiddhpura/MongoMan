@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { newKey } from './key.js';
 import { DATA } from './paths.js';
 import { supervise } from './update/supervise.js';
 
@@ -18,6 +19,7 @@ if (process.argv[2] === '--background') {
   process.exit(0);
 }
 
+process.env.MONGOMAN_KEY ??= newKey(); // Stays the same while this runs, so a page that's open still works after an update.
 let child = null;
 // Closing the window or pressing Ctrl+C reaches the app as well. This only has to wait until it's done.
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { if (signal === 'SIGTERM') child?.kill(signal); });

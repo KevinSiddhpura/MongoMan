@@ -27,6 +27,7 @@ import { CompareJob, sideOf } from './move/compare.js';
 import { Guard } from './servers/guard.js';
 import { Servers } from './servers/servers.js';
 import { Watch } from './servers/watch.js';
+import { Key } from './key.js';
 import { Notices } from './notices.js';
 import { allNews } from './update/news.js';
 import { SMALL, Updater } from './update/update.js';
@@ -48,7 +49,7 @@ const KINDS = {
 };
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
-export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null, notify = null, clipboard = new Clipboard() }) {
+export function createApp({ dataDir, key = new Key(), onQuit = () => {}, log = () => {}, keeper, show = openFolder, reveal = revealFile, updates = null, login = null, desktop = null, notify = null, clipboard = new Clipboard() }) {
   const notices = new Notices(notify);
   const store = new Store(dataDir);
   const connections = new Connections(dataDir, keeper);
@@ -260,7 +261,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     'POST /api/connections/remove': async ({ id }) => { schedules.forget(id); searches.forget(id); connections.remove(id); guard.forget(id); await part(id); return {}; },
     // For a saved connection by its `id`, or for the server on a `side`.
     'POST /api/connections/address': ({ id, side }) => ({ address: id ? connections.shareable(id) : shareable(seen(side).uri) }),
-    // Any program on this computer can ask for this, so the answer never has the password in it. It only goes on the clipboard.
+    // The answer never has the password in it. It only goes on the clipboard.
     'POST /api/connections/copy': async (body) => {
       const { id, side } = body;
       const link = id ? null : seen(side);
@@ -421,6 +422,7 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       store.remove(String(id));
       return {};
     },
+    'POST /api/ticket': () => ({ app: APP_NAME, ticket: key.ticket() }),
     'GET /api/news': () => allNews(),
     ...(updater ? {
       'GET /api/update': () => updater.view(),
@@ -455,10 +457,10 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
     await servers.close();
   }
 
-  function send(res, status, type, body, extra = {}) {
+  function send(res, status, type, body) {
     res.writeHead(status, {
       'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", ...extra,
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     });
     res.end(body);
   }
@@ -476,17 +478,21 @@ export function createApp({ dataDir, onQuit = () => {}, log = () => {}, keeper, 
       const { port } = server.address();
       if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) return send(res, 403, 'text/plain', 'Forbidden');
       const url = new URL(req.url, 'http://localhost');
-      if (url.pathname === '/api/report') {
-        const kinds = { html: ['text/html', reportHtml], csv: ['text/csv', reportCsv], json: ['application/json', reportJson] };
-        const format = url.searchParams.get('format') ?? 'html';
-        if (!Object.hasOwn(kinds, format)) return send(res, 404, 'text/plain', 'Not found');
-        const [type, make] = kinds[format];
-        return send(res, 200, type, make(store.load(url.searchParams.get('id') ?? '')), { 'Content-Disposition': `attachment; filename="migration-report.${format}"` });
-      }
       if (url.pathname.startsWith('/api/')) {
+        const given = req.headers['x-mongoman'];
+        if (!given) return send(res, 403, 'text/plain', 'Forbidden');
+        const locked = () => send(res, 401, 'application/json', JSON.stringify({ app: APP_NAME, locked: true }));
+        if (url.pathname === '/api/key') { const value = key.trade((await readBody(req)).ticket); return value ? send(res, 200, 'application/json', JSON.stringify({ key: value })) : locked(); }
+        if (!key.fits(given)) return locked();
+        if (url.pathname === '/api/report') {
+          const kinds = { html: ['text/html', reportHtml], csv: ['text/csv', reportCsv], json: ['application/json', reportJson] };
+          const format = url.searchParams.get('format') ?? 'html';
+          if (!Object.hasOwn(kinds, format)) return send(res, 404, 'text/plain', 'Not found');
+          const [type, make] = kinds[format];
+          return send(res, 200, type, make(store.load(url.searchParams.get('id') ?? '')));
+        }
         const handler = routes[`${req.method} ${url.pathname}`];
         if (!handler) return send(res, 404, 'application/json', '{}');
-        if (req.headers['x-mongoman'] !== '1') return send(res, 403, 'text/plain', 'Forbidden');
         let body = {};
         const gone = new AbortController(); // Whoever asked has left, or pressed Stop.
         res.once('close', () => { if (!res.writableFinished) gone.abort(); });

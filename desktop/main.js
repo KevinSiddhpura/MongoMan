@@ -4,12 +4,13 @@
 // raise only SHELL, so nobody has to download everything again. The server is told which one it runs in.
 import { app, BrowserWindow, dialog, Menu, Notification, screen, shell, Tray } from 'electron';
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { supervise } from '../src/update/supervise.js';
 
-const SHELL = 3; // 2 shows notifications itself, also when the window was never opened. 3 has a menu for text boxes.
+const SHELL = 4; // 2 shows notifications itself, also when the window was never opened. 3 has a menu for text boxes. 4 gives the server a key.
 /** The folder somebody unzipped, or this project while it's being worked on. */
 const HOME = app.isPackaged ? path.dirname(process.execPath) : process.env.MONGOMAN_HOME ?? path.join(import.meta.dirname, '..');
 const ROOT = app.isPackaged ? path.join(HOME, 'app') : path.join(import.meta.dirname, '..');
@@ -17,6 +18,7 @@ const DATA = path.join(HOME, 'data');
 const LOG = path.join(DATA, 'mongoman.log');
 const ICON = path.join(import.meta.dirname, 'icon.ico');
 const BACKGROUND = '--background';
+const KEY = process.env.MONGOMAN_KEY ?? randomBytes(32).toString('hex'); // Every request to the server needs it, so other programs can't give it orders.
 
 let win = null;
 let tray = null;
@@ -67,7 +69,7 @@ function start(port, env) {
   const { MONGOMAN_DATA, NO_OPEN, ...rest } = process.env;
   child = spawn(process.execPath, [path.join(ROOT, 'src', 'server.js')], {
     cwd: ROOT, windowsHide: true, stdio: ['ignore', lines, lines, 'ipc'],
-    env: { ...rest, ...env, NO_OPEN: '1', PORT: String(port), ELECTRON_RUN_AS_NODE: '1', MONGOMAN_HOME: HOME, MONGOMAN_DESKTOP: String(SHELL) },
+    env: { ...rest, ...env, NO_OPEN: '1', PORT: String(port), ELECTRON_RUN_AS_NODE: '1', MONGOMAN_HOME: HOME, MONGOMAN_DESKTOP: String(SHELL), MONGOMAN_KEY: KEY },
   });
   child.once('exit', () => { up = false; });
   // The server asks for the shortcut that starts MongoMan at sign-in, because only this process can make one.
@@ -91,7 +93,7 @@ function announce({ title, text }) {
 /** The setting for closing the window, and what's running now. */
 async function status() {
   if (up) try {
-    const res = await fetch(`${url}/api/desktop`, { headers: { 'x-mongoman': '1' }, signal: AbortSignal.timeout(3000) });
+    const res = await fetch(`${url}/api/desktop`, { headers: { 'x-mongoman': KEY }, signal: AbortSignal.timeout(3000) });
     if (res.ok) return await res.json();
   } catch { /* It may be too busy to answer, so that counts as running. */ }
   let tray = true;
@@ -158,6 +160,7 @@ function makeWindow() {
   const allowed = (permission) => ['notifications', 'clipboard-sanitized-write'].includes(permission);
   page.session.setPermissionRequestHandler((_, permission, answer, about) => answer(allowed(permission) && ours(about.requestingUrl)));
   page.session.setPermissionCheckHandler((_, permission, origin) => allowed(permission) && ours(origin));
+  page.session.webRequest.onBeforeSendHeaders({ urls: [`${url}/api/*`] }, ({ requestHeaders }, answer) => answer({ requestHeaders: { ...requestHeaders, 'x-mongoman': KEY } }));
   page.setWindowOpenHandler((about) => { if (ours(about.url)) open(); else outside(about.url); return { action: 'deny' }; }); // The page asks for itself when its notification is clicked.
   for (const event of ['will-navigate', 'will-redirect']) page.on(event, (e) => { if (!ours(e.url)) { e.preventDefault(); outside(e.url); } });
   page.on('did-change-theme-color', (_, next) => { if (!/^#[0-9a-f]{6}/i.test(next ?? '')) return; const now = next.slice(0, 7); win.setTitleBarOverlay(bar(now)); win.setBackgroundColor(now); if (now !== notes.color) note({ color: now }); });

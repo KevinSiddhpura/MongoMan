@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { button, connectTo, inBrowser, part, visit } from '../helpers/browser.js';
 import { dst, rs } from '../helpers/setup.js';
 
@@ -33,6 +34,9 @@ inBrowser('a database is moved under another name, and compared', async (page) =
   assert.equal(await dst.client.db('shop_new').collection('orders').countDocuments(), 0, 'nothing is copied before it\'s confirmed');
   await button(review, 'Start copying').click();
   await both(page);
+  const [report] = await Promise.all([page.waitForEvent('download'), button(page, 'Download the report as CSV').click()]);
+  assert.equal(report.suggestedFilename(), 'migration-report.csv');
+  assert.match(fs.readFileSync(await report.path(), 'utf8'), /Match/);
 
   const moved = dst.client.db('shop_new').collection('orders');
   assert.deepEqual(await moved.find().sort({ _id: 1 }).toArray(), orders);

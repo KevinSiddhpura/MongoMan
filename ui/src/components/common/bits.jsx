@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUpRight, CircleAlert, CircleCheck, Info, TriangleAlert 
 import { cn } from 'cn';
 import { backTo } from '@/lib/pages';
 import { useSettings } from '@/lib/settings';
-import { goBack, showError, useApp } from '@/lib/store';
+import { download, goBack, showError, useApp } from '@/lib/store';
 import { Art, Dots } from '@/components/common/pixels';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -176,7 +176,7 @@ export function ReportLinks({ id }) {
   return (
     <div role="group" aria-label="Download the report" className="flex flex-wrap">
       {[['html', 'Report'], ['csv', 'CSV'], ['json', 'JSON']].map(([f, name], i) => (
-        <Button key={f} asChild variant="outline" className="not-first:-ml-px not-first:rounded-l-none not-last:rounded-r-none"><a href={`/api/report?id=${encodeURIComponent(id)}&format=${f}`} download aria-label={`Download the report${i ? ` as ${name}` : ''}`}>{name}{!i && <ArrowUpRight aria-hidden="true" />}</a></Button>
+        <Act key={f} variant="outline" className="not-first:-ml-px not-first:rounded-l-none not-last:rounded-r-none" aria-label={`Download the report${i ? ` as ${name}` : ''}`} onAct={() => download(`report?id=${encodeURIComponent(id)}&format=${f}`, `migration-report.${f}`)} onError={showError}>{name}{!i && <ArrowUpRight aria-hidden="true" />}</Act>
       ))}
     </div>
   );
